@@ -2,13 +2,18 @@
 Traverser is the class that takes in the MoveTree and allows for user interaction.
 
 Commands emulate navigation of a filesystem using the terminal; directories are MoveTrees.
+The Traverser is the controller: it parses commands, works out what to show, and prints it.
+All text is produced by views.py.
 """
 from typing import Optional
-from move_tree import MoveTree
-from chess_data import percentify
-from display_config import PADDING_RATES, PADDING_NEXT_MOVE, PADDING_NAME, PADDING_COMMAND
 
-COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols']
+from move_tree import MoveTree
+from views import (format_help, format_move_table, format_path, format_stats, format_timecontrols,
+                   format_tree)
+
+EXIT_COMMANDS = ('exit', 'quit')
+COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols', *EXIT_COMMANDS]
+LS_PARAMETERS = ('asc', 'desc', 'played')
 
 
 class Traverser:
@@ -20,12 +25,12 @@ class Traverser:
     # Private Instance Attributes:
     # - _home: The "home directory". That is, the default MoveTree Node
     # - _current: The MoveTree node that the traverser currently is in
-    # - _path: The current path from the true root to _current
-    # - _timecontrol: The current timecontrol set for this MoveTree.
+    # - _timecontrol: The current global timecontrol, or None if none has been set yet.
+    #   Every command that needs one resolves it to a plain int first (see _resolve_tc), so
+    #   nothing below that point has to deal with None.
     _home: MoveTree
-    _path: list[str]
     _current: MoveTree
-    _timecontrol: Optional[int] = None
+    _timecontrol: Optional[int]
 
     def __init__(self, home: MoveTree, default_tc: Optional[int] = None) -> None:
         """
@@ -35,18 +40,25 @@ class Traverser:
         set.
         """
         self._home = home
-        self._path = home.get_path()
         self._current = home
         self._timecontrol = default_tc
 
     def interactive(self) -> None:
         """
         Start the interactivitiy of the Traverser, allowing for user input to navigate through the
-        binded MoveTree.
+        binded MoveTree. Ends on 'exit'/'quit', end of input, or Ctrl-C.
         """
         while True:
-            raw_user_input = input(f"{self._path_to_str()}: ").strip()
+            try:
+                raw_user_input = input(f"{self._path_to_str()}: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                break
             base, parameter = parse_command(raw_user_input)
+            if not base:  # blank line
+                continue
+            if base in EXIT_COMMANDS:
+                break
             if validate_command(base):
                 self.handle_input(base, parameter)
             else:
@@ -57,161 +69,155 @@ class Traverser:
         Attempts to handle the command and parameter.
         """
         if command == 'ls':
-            if param and param not in {'asc', 'desc', 'played'}:  # If the parameter was invalid
-                print(f"ls: Expected no parameter or one of ['asc', 'desc', 'played'], got {param}")
+            if param and param not in LS_PARAMETERS:  # If the parameter was invalid
+                print(f"ls: Expected no parameter or one of {list(LS_PARAMETERS)}, got {param}")
                 return
             self.ls(param)
         elif command in {'info', 'stats'}:
-            tc = self._extract_tc(param)
-            if not tc:
-                print(f"info: Expected positive int or no parameter, got {param}")
-                return
-            self.output_stats(tc)
+            tc = self._resolve_tc(command, param)
+            if tc is not None:
+                self.output_stats(tc)
         elif command == 'help':
             self.output_help()
         elif command == 'tree':
-            self.output_tree()
+            self._handle_tree(param)
         elif command == 'settc':
-            tc = self._extract_tc(param)
-            if not tc or not param:  # also if error in casting or no parameter given do nothing
-                print(f"settc: Expected positive int, got {param}")
-                return
-            self._timecontrol = tc
-            print(f"Set global timecontrol to {tc}.")
+            self._handle_settc(param)
         elif command == 'cd':
             self.apply_traverse(param)
         elif command == 'timecontrols':
             self.timecontrols()
 
-    def _extract_tc(self, param: Optional[str] = None) -> Optional[int]:
-        """
-        From the parameter, attempt to extract a time control value (integer). If no parameter, will return
-        the global one.
-
-        If the parsed time control is negative, return None
-        If the parameter was provided and FAILS to cast to an integer, returns None.
-        """
+    def _handle_tree(self, param: Optional[str]) -> None:
+        """Handle 'tree [depth]'."""
         if not param:
-            return self._timecontrol
-        else:
-            try:
-                tc = int(param)
-                return tc if tc > 0 else None
-            except ValueError:
-                return None
+            self.output_tree()
+            return
+        depth = parse_positive_int(param)
+        if depth is None:
+            print(f"tree: Expected positive int or no parameter, got {param}")
+            return
+        self.output_tree(depth)
+
+    def _handle_settc(self, param: Optional[str]) -> None:
+        """Handle 'settc (tc)'."""
+        tc = parse_positive_int(param) if param else None
+        if tc is None:
+            print(f"settc: Expected positive int, got {param}")
+            return
+        self._timecontrol = tc
+        print(f"Set global timecontrol to {tc}.")
+        if tc not in self._home.data.time_controls:
+            print(f"Warning: no games with time control {tc} in this dataset (see 'timecontrols').")
+
+    def _resolve_tc(self, command: str, param: Optional[str] = None) -> Optional[int]:
+        """
+        Return the time control that command should use: the one given in param if there is
+        one, otherwise the global one.
+
+        If there is no usable time control (param is not a positive int, or param is missing
+        and no global time control is set), print why and return None.
+        """
+        if param:
+            tc = parse_positive_int(param)
+            if tc is None:
+                print(f"{command}: Expected positive int or no parameter, got {param}")
+            return tc
+        if self._timecontrol is None:
+            print(f"{command}: No time control is set. Use 'settc (tc)' first (see 'timecontrols').")
+        return self._timecontrol
 
     def output_help(self) -> None:
         """
         Print out help information.
         """
-        print("Note: tc means time control (game duration in seconds). [] is optional parameter. () is required.")
-        print("Commands:")
-        print(f"  {'ls [asc|desc|played]':<{PADDING_COMMAND}}- List common moves from the current position. "
-              f"Optional filters based on playrate.")
-        print(f"  {'cd (move)':<{PADDING_COMMAND}}- Move to the position after a specified move")
-        print(f"  {'cd ..':<{PADDING_COMMAND}}- Move back to the previous position")
-        print(f"  {'stats [tc]':<{PADDING_COMMAND}}- Display winrate and best move calculations")
-        print(f"  {'help':<{PADDING_COMMAND}}- Display the help menu")
-        print(f"  {'settc (tc)':<{PADDING_COMMAND}}- Set the global time control")
-        print(f"  {'timecontrols':<{PADDING_COMMAND}}- Display the time controls available")
-        print(f"  {'tree':<{PADDING_COMMAND}}- Display the move tree constructed")
+        print(format_help())
 
     def timecontrols(self) -> None:
         """
-        Gives the user the 4 avaiable time controls
+        Print the time controls that appear in the loaded games. (-1 marks games with an
+        unknown time control; it is not one you can choose.)
         """
-        print("Time controls available: 60 sec, 180 sec, 300 sec, 600 sec")
+        print(format_timecontrols(tc for tc in self._home.data.time_controls if tc > 0))
 
-    def output_tree(self) -> None:
+    def output_tree(self, max_depth: Optional[int] = None) -> None:
         """
-        Output the MoveTree, RELATIVE to the current node.
+        Output the MoveTree, RELATIVE to the current node, optionally only max_depth levels deep.
         """
-        print(self._current)
+        print(format_tree(self._current, max_depth))
 
-    def output_stats(self, tc: Optional[int] = None) -> None:
+    def output_stats(self, tc: int) -> None:
         """
         Print out the statistics for the current MoveTree node, for the given time control.
         """
-        if not tc:
-            tc = self._timecontrol  # set to global version
-        self._current.print_stats(tc)
+        print(format_stats(self._current.data, tc))
 
     def ls(self, param: Optional[str] = None) -> None:
         """
-        List-moves that are one level deeper tha n current, using global timecontrol
+        List-moves that are one level deeper than current, using global timecontrol
 
         Given the param, output in a specific way. If no param given, just output without any
         changes
 
         Preconditions:
-         - param in {'asc', 'desc', 'played'}
+         - param is None or param in {'asc', 'desc', 'played'}
         """
+        tc = self._resolve_tc('ls')
+        if tc is None:
+            return
+
         next_moves = self._current.next_moves
         if param == "asc":
-            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(self._timecontrol))
+            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(tc))
         elif param == "desc":
-            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(self._timecontrol), reverse=True)
+            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(tc), reverse=True)
         elif param == "played":
-            next_moves = [move for move in next_moves if move.data.playrate[self._timecontrol] != 0]
+            next_moves = [move for move in next_moves if move.data.get_plays(tc) > 0]
 
-        self._print_moves(next_moves)
+        print(format_move_table(next_moves, tc))
 
-    def _print_moves(self, moves: list[MoveTree], tc: Optional[int] = None) -> None:
-        """
-        Print out the moves in a pretty formatted manner. If not given any tc, use default.
-        """
-        if not moves:
-            print("There's no more moves to list...")
-            return
-        if not tc:
-            tc = self._timecontrol
-        print(f"{'NEXT MOVE':<{PADDING_NEXT_MOVE}}"
-              f"{'PLAYRATE':<{PADDING_RATES}}"
-              f"{'WHITE WIN':<{PADDING_RATES}}"
-              f"{'BLACK WIN':<{PADDING_RATES}}"
-              f"{'DRAW':<{PADDING_RATES}}"
-              f"{'NAME':<{PADDING_NAME}}")
-
-        for move in moves:
-            print(f"{move.move:<{PADDING_NEXT_MOVE}}"
-                  f"{percentify(move.data.get_playrate(tc), 2):<{PADDING_RATES}}"
-                  f"{percentify(move.data.get_winrate("white", tc), 2):<{PADDING_RATES}}"
-                  f"{percentify(move.data.get_winrate("black", tc), 2):<{PADDING_RATES}}"
-                  f"{percentify(move.data.get_winrate("draw", tc), 2):<{PADDING_RATES}}"
-                  f"{move.data.get_name():<{PADDING_NAME}}")
-
-    def apply_traverse(self, param: str) -> None:
+    def apply_traverse(self, param: Optional[str]) -> bool:
         """
         Attempt to traverse through the given path, just like how a cd in the terminal would.
+        Return whether the traverser moved.
+
+        - No parameter goes home, like a bare cd.
+        - '/' separates moves. '~' is home, '..' is the parent (staying put at the top), '.' and
+          empty parts (a trailing or doubled '/') do nothing.
+        - A path starting with '/' is absolute (from home), so a path copied from the prompt works.
+        - The move is all-or-nothing: if any part of the path is invalid, say so and stay where
+          you are.
         """
-        moves = param.split("/")
-        test = self._current
-        test_path = self._path.copy()
-        for move in moves:
-            if move == "~":
-                test = self._home
-                test_path = self._home.get_path()
-            elif move == ".." and test.parent:
-                test = test.parent
-                test_path.pop()
+        target = self._resolve_path(param)
+        if target is None:
+            print(f"cd: Could not navigate path {param}")
+            return False
+        self._current = target
+        return True
+
+    def _resolve_path(self, param: Optional[str]) -> Optional[MoveTree]:
+        """Return the node that the path param leads to, or None if it doesn't exist. Moves nothing."""
+        if param is None or not param.strip():
+            return self._home
+        node = self._home if param.startswith('/') else self._current
+        for part in param.split('/'):
+            part = part.strip()
+            if part in ('', '.'):
+                continue
+            if part == '~':
+                node = self._home
+            elif part == '..':
+                node = node.parent if node.parent is not None else node
             else:
-                valid = False
-                for subtree in test.next_moves:
-                    if subtree.move == move:
-                        test = subtree
-                        valid = True
-                        test_path.append(move)
-                        break
-                if not valid:
-                    print(f"cd: Could not navigate path {param}")
-                    return
-            if test:
-                self._current = test
-                self._path = test_path
+                child = node.get_child(part)
+                if child is None:
+                    return None
+                node = child
+        return node
 
     def _path_to_str(self) -> str:
-
-        return "/" + "/".join(self._path)
+        """Return the current position as a path, e.g. '/e4/e5'."""
+        return format_path(self._current.get_path())
 
 
 def parse_command(command: str) -> tuple[str, Optional[str]]:
@@ -227,6 +233,8 @@ def parse_command(command: str) -> tuple[str, Optional[str]]:
     ('ls', None)
     >>> parse_command("apples 40")
     ('apples', '40')
+    >>> parse_command("  ls   desc  ")
+    ('ls', 'desc')
     """
     split = command.split(maxsplit=1)
     choice, param = "", None
@@ -235,7 +243,7 @@ def parse_command(command: str) -> tuple[str, Optional[str]]:
     if len(split) == 1:
         choice = split[0]
     elif len(split) == 2:  # len(split) == 2 as max due to maxsplit=1
-        choice, param = split[0], split[1]
+        choice, param = split[0], split[1].strip()
     return choice, param
 
 
@@ -250,24 +258,19 @@ def validate_command(cmd: str) -> bool:
     return cmd in COMMANDS
 
 
-if __name__ == '__main__':
-    pass
-    # import doctest
-    # doctest.testmod(verbose=True)
-    # import python_ta
+def parse_positive_int(text: str) -> Optional[int]:
+    """
+    Return text as a positive int, or None if it isn't one.
 
-    # python_ta.check_all(config={
-    #     'max-line-length': 120,
-    #     'disable': ['E1136', 'W0221'],
-    #     'extra-imports': ['move_tree', 'percentify', 'Optional', 'chess_data'],
-    #     'allowed-io': ['Traverser._print_moves',
-    #                    'Traverser.output_tree',
-    #                    'Traverser.output_help',
-    #                    'Traverser.output_stats',
-    #                    'Traverser.ls',
-    #                    'Traverser.apply_traverse',
-    #                    'Traverser.handle_input',
-    #                    'Traverser.timecontrols',
-    #                    'Traverser.interactive'],
-    #     'max-nested-blocks': 4
-    # })
+    >>> parse_positive_int('180')
+    180
+    >>> parse_positive_int('-5') is None
+    True
+    >>> parse_positive_int('abc') is None
+    True
+    """
+    try:
+        value = int(text)
+    except ValueError:
+        return None
+    return value if value > 0 else None

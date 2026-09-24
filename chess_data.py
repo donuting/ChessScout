@@ -1,131 +1,84 @@
 """
-ChessData stores data for each chess game, including win rates, play rates, and play counts.
+ChessData stores the game statistics for one position (a sequence of moves).
 
-The statistics are calculated for each time control and opening sequences.
+It only holds counts and derives rates from them. It does no I/O and no formatting;
+see views.py for turning these numbers into text.
 """
 from __future__ import annotations
+
 from typing import Optional
 
-import pandas as pd
-
-from display_config import PADDING_STATS
+# The game outcomes that get their own win rate. Anything else (e.g. unfinished games,
+# recorded as "N/A") still counts as a play, but not as a win for anybody.
+WINNERS = ("white", "black", "draw")
 
 
 class ChessData:
     """
-    A class that stores data about a chess state
+    Statistics for a single position, kept separately for every time control.
+
+    Instance Attributes:
+    - name: The opening's name, or None if this sequence is not a documented opening
+    - move_sequence: The moves played to reach this position
     """
     name: Optional[str]
-    win_data: dict[int, dict[str, float]]
-    playrate: dict[int, float]
-    plays: dict[int, float]
     move_sequence: list[str]
+    _plays: dict[int, int]
+    _wins: dict[int, dict[str, int]]
+    _parent: Optional[ChessData]
 
-    def __init__(self, move_sequence: list[str], data: pd.DataFrame, name: Optional[str] = None) -> None:
+    def __init__(self, move_sequence: list[str], name: Optional[str] = None,
+                 parent: Optional[ChessData] = None) -> None:
+        """
+        Create empty statistics for the given move sequence.
+
+        parent is the data of the position one move earlier. A move's play rate is defined
+        relative to it (how often was this move chosen from there?), so it is needed to
+        compute get_playrate. The starting position has no parent.
+        """
         self.name = name
-        self.move_sequence = move_sequence
-        self._calc_data(move_sequence, data)
+        self.move_sequence = list(move_sequence)
+        self._parent = parent
+        self._plays = {}
+        self._wins = {}
 
-    def _calc_data(self, move_sequence: list[str], data: pd.DataFrame) -> None:
-        """Calculate the win rate if this move is played for different time controls."""
-        win_data = {}
-        playrate = {}
-        plays = {}
-        tcs = data['time_control'].unique()
+    def record_game(self, tc: int, winner: str) -> None:
+        """Count one game that reached this position, with time control tc and the given winner."""
+        self._plays[tc] = self._plays.get(tc, 0) + 1
+        if winner in WINNERS:
+            wins = self._wins.setdefault(tc, {})
+            wins[winner] = wins.get(winner, 0) + 1
 
-        for tc in tcs:
-            # Filter by time control first
-            filtered_curr = data[(data['time_control'] == tc)
-                                 & (data['moves'].apply(lambda moves: isinstance(moves, list) and moves[:len(
-                                     move_sequence)] == move_sequence))]
+    @property
+    def time_controls(self) -> list[int]:
+        """Return the (sorted) time controls that at least one game reaching this position used."""
+        return sorted(self._plays)
 
-            plays[tc] = len(filtered_curr)
-            win_data[tc] = {}
-            for winner in ["white", "black", "draw"]:
-                # Avoid NaN values
-                win_data[tc][winner] = len(filtered_curr[filtered_curr['winner'] == winner]) / len(filtered_curr) \
-                    if not filtered_curr.empty else 0.0
-            # Previous move sequence filtering
-            filtered_prev = data[(data['time_control'] == tc)
-                                 & (data['moves'].apply(lambda moves: isinstance(moves, list) and moves[:max(len(
-                                     move_sequence) - 1, 0)] == move_sequence[:-1]))]
-            # Avoid division by zero
-            playrate[tc] = len(filtered_curr) / len(filtered_prev) if len(filtered_prev) > 0 else 0.0
+    def get_plays(self, tc: int) -> int:
+        """Return how many games reached this position with the given time control (0 if none)."""
+        return self._plays.get(tc, 0)
 
-        self.win_data = win_data
-        self.playrate = playrate
-        self.plays = plays
-
-    def output_stats(self, tc: int) -> None:
-        """Print out the stats for this board state, given the time control."""
-        print(f"{self.name if self.name else "Not an opening"}")
-        print(f"Move sequence: {str(self.move_sequence)}")
-        print(f"Chosen Timecontrol: {tc}")
-        if tc not in self.win_data:
-            print(f"<NO DATA FOR TC {tc} SECONDS>")
-            return
-
-        print(f"{'GAME RESULT':>{PADDING_STATS}}{'PERCENT':>{PADDING_STATS}}")
-
-        win_dat = self.win_data[tc]
-        for winner in win_dat:
-            print(f"{winner:>{PADDING_STATS}}{f"{percentify(win_dat[winner], 2)}":>{PADDING_STATS}}")
-
-        print(f"PLAYS: {self.plays[tc]}")
-        if self.move_sequence:  # special case. It doesn't make sense to have a previous move.
-            print(f"Players played this {percentify(self.playrate[tc], 2)} of the time after the previous move.")
-
-    def get_name(self) -> str:
+    def get_playrate(self, tc: int) -> float:
         """
-        Return whether this seuqence of moves has a name. That is, whether this sequence is a
-        documented opening. Return "(None)" if it is not.
-        """
-        return self.name if self.name else "(None)"
+        Return the fraction of games that, having reached the previous position, then played
+        into this one, for the given time control.
 
-    def get_playrate(self, tc: Optional[int]) -> float:
+        Return 0.0 if there is no data (this also covers the previous position having no games,
+        so nothing here divides by zero). The starting position has a play rate of 1.0 if any
+        games exist.
         """
-        Return the play rate (% of games that played this after the last move) for the given timecontrol.
-        Return 0.0 if no data.
-        """
-        return self.playrate.get(tc, 0.0)
+        plays = self.get_plays(tc)
+        reached_previous = self._parent.get_plays(tc) if self._parent else plays
+        return plays / reached_previous if reached_previous > 0 else 0.0
 
     def get_winrate(self, winner: str, tc: int) -> float:
         """
-        Return the win rate for the winner (yes, draw is a player but yeah) for the given
-        timecontorl.
+        Return the fraction of games at this position, for the given time control, won by winner
+        (yes, "draw" counts as a winner here).
 
-        Return 0.0 if no data for the timecontrol.
-
-        Preconditions:
-        - winner in {'black', 'white', 'draw'}
+        Return 0.0 if there are no games for the time control, or winner is not one of WINNERS.
         """
-        data = self.win_data.get(tc, None)
-        if not data:
+        plays = self.get_plays(tc)
+        if plays == 0:
             return 0.0
-        else:
-            return data.get(winner, 0.0)
-
-
-def percentify(val: float, dp: int) -> str:
-    """
-    Return the value as a string percentange, rounded to dp decimal points.
-
-    >>> percentify(0.7321, 2)
-    '73.21%'
-    """
-    return f"{round(val * 100, dp)}%"
-
-
-if __name__ == '__main__':
-    pass
-    # import doctest
-    # doctest.testmod(verbose=True)
-    # import python_ta
-
-    # python_ta.check_all(config={
-    #     'max-line-length': 120,
-    #     'disable': ['E1136', 'W0221'],
-    #     'extra-imports': ['move_tree', 'percentify', 'Optional', 'chess_data', 'pandas'],
-    #     'allowed-io': ['ChessData.output_stats'],
-    #     'max-nested-blocks': 4
-    # })
+        return self._wins.get(tc, {}).get(winner, 0) / plays

@@ -27,9 +27,8 @@ RAPID_ONLY = [
     "data/games/lichess_tournament_2025.03.25_OvDcYlTU_daily-rapid.pgn"
 ]
 
-# Maps the numeric menu choice (as shown to the user in both main.py and
-# proj2_simulation.py) to its file list and the time control that dataset's
-# stats should default to.
+# Maps the numeric menu choice (as shown to the user in main.py) to its file list and the
+# time control that dataset's stats should default to.
 DATASET_CHOICES: dict[int, tuple[list[str], int]] = {
     1: (ALL_GAMES, 180),
     2: (BLITZ_ONLY, 180),

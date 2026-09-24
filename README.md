@@ -1,9 +1,8 @@
 # ChessExplorer
-Project for a certain computer science course in a certain university for the 2025 academic school year.
+Personal passion project based upon my interests in chess and opening analysis.
 
-No further planned work will be done here, although there are definitely potential places to improve.
 # Installation
-Just have `python` installed to some reasonable version
+Have Python 3.10 or newer installed.
 
 `git clone` this
 
@@ -12,16 +11,21 @@ do some `pip install -r requirements.txt` inside the project folder (with these 
 And run `main.py`.
 
 # Sourcing and Using datasets
-I believe that these chess datasets were taken from [lichess.com games database](https://database.lichess.org/) but all you really need are `.pgn` files from anywhere you want.
+The explorer builds its move tree from the games themselves: a position is in the tree if at least one game reached it, and documented openings (from the ECO files in `data/openings`) just give names to the positions that match them. Games come from `.pgn` files, which can be from anywhere, or from Lichess directly.
 
-In `main.py`, as it was designed with some existing sample datasets in mind, you will need to remove some existing starter code. I believe this code should work somewhat, with `<tc>` being a timecontrol of your choice:
+When you start `main.py` you choose where the games come from:
 
-```python3
-def select_dataset():
-  # Remove everything else that was here before
-  return "path_to_your_chess_database.pgn", <tc>
-```
-*Note: I'm not fully familiar with how chess time controls work, but I believe they're the length of the game, in seconds. Choose a value that exists in your dataset.*
+| CHOICE | SOURCE |
+| ------ | ------ |
+| 1-4 | The sample `.pgn` datasets listed in `datasets.py` (all games / blitz / bullet / rapid). |
+| 5 | **Lichess tournament(s)**, downloaded by id or URL (e.g. `45UeSiXu` or `https://lichess.org/tournament/45UeSiXu`). |
+| 6 | **A Lichess user's recent games**, downloaded, optionally limited to some speeds (e.g. `blitz` or `bullet,blitz`). |
+
+To use your own `.pgn` files, add a list of paths to `datasets.py` (or call `game_reader.read_pgn([...])`). Downloads are saved in `data/games/` and reused on later runs. Public games need no login, but you can set a personal token in the `LICHESS_TOKEN` environment variable for a higher rate limit.
+
+*Note: a time control is the length of a game in seconds. The explorer starts on the one most common in your games, and `timecontrols` lists the ones present.*
+
+**Tournament tagging.** Every game is tagged with the Lichess tournament it was played in (taken from its `Event` header, or from the file name for downloads such as `lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn`). If your games come from several tournaments, you are asked whether to restrict them to some of them before the tree is built.
 
 # Usage
 Run `main.py`. You can use stuff like VSCode or PyCharm to do so, or use the terminal directly (`python main.py`).
@@ -30,8 +34,8 @@ Due to how we structured the data as a tree, we chose to make the ChessExplorer 
 
 ## Starting
 These instructions assume that `main.py` was not modified (using the sample code). Follow the prompts given.
-- **Maximum # of opening moves:** Determines the maximum "levels", or moves deep in a game the ChessExplorer considers. We limited it to a max of 5 due to... performance concerns, but this limit can be removed by editing the `max_moves` function in `main.py`.
-- **Dataset to load:** Determines which sample datasets to analyze.
+- **Maximum # of opening moves:** Determines the maximum "levels", or moves deep in a game (counting each player's move separately) the ChessExplorer considers, from 1 to 20. Statistics are counted in one pass over the games, so deeper trees are cheap; the limits are `MIN_PLIES` / `MAX_PLIES` in `main.py`.
+- **Dataset to load:** Determines where the games come from (see above).
 
 ## Traversing
 Upon finishing the loading and processing, you are presented with a prompt, and a help menu of commands:
@@ -39,14 +43,15 @@ Upon finishing the loading and processing, you are presented with a prompt, and 
 | COMMAND | DESCRIPTION | EXAMPLE | 
 | -------- | ------------ | --------- |
 |`ls [asc\|desc\|played]` | **List commonly played moves** from the current board state. Optional filter based on playrate. | `ls desc` |
-|`cd (move)` | **Play the given moves** in algebraic notation, if legal. Can chain moves as a `/`-seperated list. | `cd c4/e5`|
-|`cd ..` | **Undo** last move.| `cd ..` |
-|`cd ~` | **Reset** to initial game state. | `cd ~` |
+|`cd (move)` | **Play the given moves** in algebraic notation, if they were played in the games. Can chain moves as a `/`-seperated list. A path starting with `/` starts from the initial game state, so you can paste one from the prompt. If any part of the path is not valid you stay where you are. | `cd c4/e5`|
+|`cd ..` | **Undo** last move (stays at the start if there is nothing to undo).| `cd ..` |
+|`cd ~` or `cd` | **Reset** to initial game state. | `cd ~` |
 |`stats [tc]` | **Display data** (winrate, playrate) for current board state. Optional timecontrol override for using said timecontrol's data instead of using the `settc` command. | `stats 180`|
 |`help`| Displays help menu | `help` |
 |`settc (tc)` | **Set global default timecontrol** (for `ls`, `stats`, etc.) to given timecontrol. | `settc 300` |
-|`timecontrols` | **Display common timecontrols**. Just a reminder for folks like me who don't know chess. |`timecontrols`|
-|`tree`| **Display tree of next possible moves** from current board state. Alternative to `ls` with less data, but more deeper levels. | `tree`|
+|`timecontrols` | **Display the timecontrols** that appear in the loaded games. |`timecontrols`|
+|`tree [depth]`| **Display tree of next possible moves** from current board state. Alternative to `ls` with less data, but more deeper levels. Optionally show only `depth` levels. | `tree 2`|
+|`exit`| **Leave** the explorer (`quit` also works, as does Ctrl-D). | `exit` |
 
 The prompt contains information about the current board state (what moves were played, in order) and allows you to input one of the commands above. It looks like a string of
 moves in algebraic notation, seperated by a slash `/` and ends with a colon `:`. Examples being:
@@ -69,9 +74,27 @@ d5            32.62%      45.65%        54.35%        0.0%       Zukertort Openi
 ```
 So it seems that _for the used game dataset(s) and games with a timecontrol of 300_, the most common move played after a first move of `Nf3` is `d5`, with ~33% players facing said situation playing `d5`.
 
+# Development
+The code follows a small model / view / controller split:
+
+| MODULE | ROLE |
+| ------ | ---- |
+| `chess_data.py`, `move_tree.py` | The data: per-position counts and rates, and the tree of moves. No printing. |
+| `tree_builder.py` | Builds the tree from a games dataframe. |
+| `game_reader.py`, `lichess_api.py`, `openings_reader.py` | Getting games and opening names in. |
+| `views.py` | All text shown to the user, as pure functions returning strings. |
+| `traverser.py` | The command-line controller. |
+| `datasets.py`, `display_config.py` | Shared configuration (dataset lists, column widths). |
+
+Install the dev tools with `pip install -r requirements-dev.txt`, then:
+
+```
+python -m pytest      # the test suite (needs no files from data/)
+pyright               # type check
+```
+Both run on every push and pull request via GitHub Actions (`.github/workflows/ci.yml`).
+
 # Places for Improvement
-- Rather than calculating all of the statistics and saving them in the tree itself, just calculate them by taking in the sequence of chess moves when the respective command is run. Or, only save the statistics after the initial calculation, so less time is wasted on calculating game paths that the user does not explore.
-- Code cleanup would have been nice to have, but everything seemed to work without errors during testing. So, good enough.
-- The way we structured the data in a tree (and in the `ChessData` class) should be reworked probably (a dictionary that maps to a dictionary feels bad). This is primarily because the original ChessExplorer was designed with specific time-controls in mind, so we needed to calculate the same statistics for each timecontrol. Surely, another data structure would be better, but I couldn't think of one at the time.
-- Keeping the *actual* filesystem commands was not a good move, as it would be easy to convert them to more... *thematic* commands (like `ls` -> `nextmoves`, `cd (move) -> play (move)`, `cd .. -> reset`), but it would require a lot more testing for errors, where I would not have time to do so.  
+- Keeping the *actual* filesystem commands was not a good move, as it would be easy to convert them to more... *thematic* commands (like `ls` -> `nextmoves`, `cd (move) -> play (move)`, `cd .. -> reset`), but it would require a lot more testing for errors, where I would not have time to do so.
 - It should be possible to use `python-chess` to print out a text representation of the board, as we already store the played moves (the current "directory" path), but we did not have enough time to implement it.
+- The Lichess download has only been exercised against a fake server in the tests; it has not been run against the live API.

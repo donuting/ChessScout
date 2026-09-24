@@ -3,3 +3,7 @@
 /data/games/lichess_db_standard_rated_2015-05.pgn.zst
 /__pycache__
 /.idea
+**/__pycache__/
+.pytest_cache/
+.venv/
+/data/games/lichess_user_*.pgn
