@@ -6,29 +6,7 @@ from game_reader import read_pgn
 from move_tree import MoveTree
 from chess_data import ChessData
 from traverser import Traverser
-
-ALL_GAMES = [
-    "data/games/lichess_tournament_2025.03.26_G0j0ZKLB_2000-superblitz (1).pgn",
-    "data/games/lichess_tournament_2025.03.28_bHUDi9Ci_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.24_aByKLmHE_daily-superblitz.pgn",
-    "data/games/lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn",
-    "data/games/lichess_tournament_2025.03.25_OvDcYlTU_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.25_tqzGNmOv_daily-bullet.pgn"
-]
-
-BLITZ_ONLY = [
-    "data/games/lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn",
-    "data/games/lichess_tournament_2025.03.24_aByKLmHE_daily-superblitz.pgn"
-]
-
-BULLET_ONLY = [
-    "data/games/lichess_tournament_2025.03.25_tqzGNmOv_daily-bullet.pgn"
-]
-
-RAPID_ONLY = [
-    "data/games/lichess_tournament_2025.03.28_bHUDi9Ci_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.25_OvDcYlTU_daily-rapid.pgn"
-]
+from datasets import DATASET_CHOICES
 
 
 def start() -> None:
@@ -55,17 +33,11 @@ def select_dataset() -> tuple[list[str], int]:
     print("4. Rapid Only (600s)")
     choice = input("Enter your choice (1-4): ")
 
-    if choice == "1":
-        return ALL_GAMES, 180
-    elif choice == "2":
-        return BLITZ_ONLY, 180
-    elif choice == "3":
-        return BULLET_ONLY, 60
-    elif choice == "4":
-        return RAPID_ONLY, 600
-    else:
+    try:
+        return DATASET_CHOICES[int(choice)]
+    except (ValueError, KeyError):
         print("Invalid choice. Loading all games by default.")
-        return ALL_GAMES, 180
+        return DATASET_CHOICES[1]
 
 
 def max_moves() -> int:

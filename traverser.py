@@ -6,12 +6,9 @@ Commands emulate navigation of a filesystem using the terminal; directories are 
 from typing import Optional
 from move_tree import MoveTree
 from chess_data import percentify
+from display_config import PADDING_RATES, PADDING_NEXT_MOVE, PADDING_NAME, PADDING_COMMAND
 
-PADDING_RATES = 12
-PADDING_NEXT_MOVE = 12
-PADDING_NAME = 50
-PADDING_COMMAND = 25
-COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'find', 'stats', 'timecontrols']
+COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols']
 
 
 class Traverser:
@@ -77,7 +74,7 @@ class Traverser:
         elif command == 'settc':
             tc = self._extract_tc(param)
             if not tc or not param:  # also if error in casting or no parameter given do nothing
-                print(f"stats: Expected positive int, got {param}")
+                print(f"settc: Expected positive int, got {param}")
                 return
             self._timecontrol = tc
             print(f"Set global timecontrol to {tc}.")

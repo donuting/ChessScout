@@ -75,41 +75,32 @@ class MoveTree:
         else:
             self.data.output_stats(tc)
 
-    def is_empty(self) -> bool:
-        """Return whether this MoveTree is empty"""
-        return self.move is None
-
-    # These following functions are modified from exercise 2 by CSC111 teaching team
     def __str__(self) -> str:
         """Return a string representation of this tree.
 
         For each node, its item is printed before any of its
         descendants' items. The output is nicely indented.
 
-        You may find this method helpful for debugging.
         """
         return self._str_indented(0).rstrip()
 
-    def _str_indented(self, depth: int, tc: int = 180) -> str:
+    def _str_indented(self, depth: int) -> str:
         """Return an indented string representation of this tree.
 
         The indentation level is specified by the <depth> parameter.
         """
-        if self.is_empty():
-            return ''
+        if self.move == '':
+            str_so_far = '(Root)\n'  # Don't want to print out the true root normally; handle differently
         else:
-            if self.move == '':
-                str_so_far = '(Root)\n'  # Don't want to print out the true root normally; handle differently
-            else:
-                str_so_far = '    ' * depth + '╚══ ' + f'{self.move}'
-                if self.data and self.data.name:
-                    str_so_far += ' | ' + self.data.get_name()
+            str_so_far = '    ' * depth + '╚══ ' + f'{self.move}'
+            if self.data and self.data.name:
+                str_so_far += ' | ' + self.data.get_name()
 
-                str_so_far += '\n'
+            str_so_far += '\n'
 
-            for next_move in self.next_moves:
-                str_so_far += next_move._str_indented(depth + 1, tc)
-            return str_so_far
+        for next_move in self.next_moves:
+            str_so_far += next_move._str_indented(depth + 1)
+        return str_so_far
 
 
 if __name__ == '__main__':

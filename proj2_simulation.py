@@ -13,30 +13,7 @@ from move_tree import MoveTree
 from chess_data import ChessData
 from game_reader import read_pgn
 from openings_reader import get_openings
-
-
-ALL_GAMES = [
-    "data/games/lichess_tournament_2025.03.26_G0j0ZKLB_2000-superblitz (1).pgn",
-    "data/games/lichess_tournament_2025.03.28_bHUDi9Ci_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.24_aByKLmHE_daily-superblitz.pgn",
-    "data/games/lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn",
-    "data/games/lichess_tournament_2025.03.25_OvDcYlTU_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.25_tqzGNmOv_daily-bullet.pgn"
-]
-
-BLITZ_ONLY = [
-    "data/games/lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn",
-    "data/games/lichess_tournament_2025.03.24_aByKLmHE_daily-superblitz.pgn"
-]
-
-BULLET_ONLY = [
-    "data/games/lichess_tournament_2025.03.25_tqzGNmOv_daily-bullet.pgn"
-]
-
-RAPID_ONLY = [
-    "data/games/lichess_tournament_2025.03.28_bHUDi9Ci_daily-rapid.pgn",
-    "data/games/lichess_tournament_2025.03.25_OvDcYlTU_daily-rapid.pgn"
-]
+from datasets import DATASET_CHOICES
 
 
 @dataclass
@@ -85,21 +62,15 @@ class ChessExplorerSimulation:
 
     @staticmethod
     def _validate_command(cmd: str) -> bool:
-        return cmd in {'ls', 'cd', 'tree', 'info', 'settc', 'help', 'find', 'stats', 'timecontrols'}
+        return cmd in {'ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols'}
 
     @staticmethod
     def _select_dataset(choice: int) -> list[str]:
-        if choice == 1:
-            return ALL_GAMES
-        elif choice == 2:
-            return BLITZ_ONLY
-        elif choice == 3:
-            return BULLET_ONLY
-        elif choice == 4:
-            return RAPID_ONLY
+        if choice in DATASET_CHOICES:
+            return DATASET_CHOICES[choice][0]
         else:
             print("Invalid choice. Defaulting to all games.")
-            return ALL_GAMES
+            return DATASET_CHOICES[1][0]
 
 
 if __name__ == '__main__':

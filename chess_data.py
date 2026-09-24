@@ -8,7 +8,7 @@ from typing import Optional
 
 import pandas as pd
 
-PADDING = 12
+from display_config import PADDING_STATS
 
 
 class ChessData:
@@ -65,11 +65,11 @@ class ChessData:
             print(f"<NO DATA FOR TC {tc} SECONDS>")
             return
 
-        print(f"{'GAME RESULT':>{PADDING}}{'PERCENT':>{PADDING}}")
+        print(f"{'GAME RESULT':>{PADDING_STATS}}{'PERCENT':>{PADDING_STATS}}")
 
         win_dat = self.win_data[tc]
         for winner in win_dat:
-            print(f"{winner:>{PADDING}}{f"{percentify(win_dat[winner], 2)}":>{PADDING}}")
+            print(f"{winner:>{PADDING_STATS}}{f"{percentify(win_dat[winner], 2)}":>{PADDING_STATS}}")
 
         print(f"PLAYS: {self.plays[tc]}")
         if self.move_sequence:  # special case. It doesn't make sense to have a previous move.

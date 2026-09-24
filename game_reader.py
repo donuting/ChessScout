@@ -49,10 +49,23 @@ def _build_headers(headers: list[str]) -> dict:
 
 def _get_timecontrol(tc: str) -> int:
     """
+    Return the numeric time control (in seconds) parsed from a PGN TimeControl
+    header, e.g. "300+17" -> 300.
+
+    Some games are missing this header entirely or have a non-numeric value
+    (e.g. "N/A", "-"). Rather than let int() raise and crash the whole
+    pipeline over one bad game, return -1 for "unknown", which
+    simply won't match any real time control.
+
     >>> _get_timecontrol("300+17")
     300
+    >>> _get_timecontrol("N/A")
+    -1
     """
-    return int(tc.partition("+")[0])
+    try:
+        return int(tc.partition("+")[0])
+    except (ValueError, AttributeError):
+        return -1
 
 
 def _get_moves(game: chess.pgn.Game) -> list[str]:
