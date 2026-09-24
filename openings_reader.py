@@ -36,19 +36,3 @@ def _clean_moves(moves: str) -> list[str]:
     """
     return [move for move in moves.split() if move[-1] != '.']
 
-
-if __name__ == "__main__":
-    pass
-    # import doctest
-
-    # doctest.testmod(verbose=True)
-
-    # import python_ta
-
-    # python_ta.check_all(config={
-    #     'max-line-length': 120,
-    #     'disable': ['E1136', 'W0221'],
-    #     'extra-imports': ['csv'],
-    #     'allowed-io': ['get_openings'],
-    #     'max-nested-blocks': 4
-    # })
