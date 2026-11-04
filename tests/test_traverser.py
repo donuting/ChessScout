@@ -3,7 +3,7 @@ import builtins
 
 import pytest
 
-from traverser import (COMMANDS, Traverser, parse_command, parse_positive_int, validate_command)
+from chessscout.traverser import (COMMANDS, Traverser, parse_command, parse_positive_int, validate_command)
 
 
 def where(t: Traverser) -> str:
@@ -214,23 +214,23 @@ def test_ls_played_hides_moves_with_no_games_for_this_tc(traverser, capsys):
     assert [row.split()[0] for row in rows] == ["e5"]
 
 
-def test_ls_played_with_a_time_control_missing_from_the_data_does_not_raise(tree, capsys):
-    """Regression: playrate[tc] raised KeyError (the Pylance 'int | None' error, at runtime)."""
-    t = Traverser(tree, default_tc=300)
+def test_ls_played_with_a_time_control_missing_from_the_data_does_not_raise(graph, capsys):
+    """Regression: a time control with no games used to raise KeyError."""
+    t = Traverser(graph, default_tc=300)
     t.handle_input("ls", "played")
     assert "There's no more moves to list" in capsys.readouterr().out
 
 
-def test_ls_with_a_time_control_missing_from_the_data_shows_zero_rates(tree, capsys):
-    t = Traverser(tree, default_tc=300)
+def test_ls_with_a_time_control_missing_from_the_data_shows_zero_rates(graph, capsys):
+    t = Traverser(graph, default_tc=300)
     t.handle_input("ls")
     rows = capsys.readouterr().out.splitlines()[1:]
     assert all(row.split()[1] == "0.0%" for row in rows)
 
 
-def test_ls_without_a_time_control_asks_for_one(tree, capsys):
+def test_ls_without_a_time_control_asks_for_one(graph, capsys):
     """Regression: with no time control set, 'ls played' used to raise KeyError(None)."""
-    t = Traverser(tree)
+    t = Traverser(graph)
     t.handle_input("ls", "played")
     assert "No time control is set" in capsys.readouterr().out
 
@@ -289,8 +289,8 @@ def test_stats_rejects_bad_time_control(traverser, capsys, param):
     assert "Expected positive int" in capsys.readouterr().out
 
 
-def test_stats_without_any_time_control_says_so(tree, capsys):
-    Traverser(tree).handle_input("stats")
+def test_stats_without_any_time_control_says_so(graph, capsys):
+    Traverser(graph).handle_input("stats")
     assert "No time control is set" in capsys.readouterr().out
 
 
@@ -306,8 +306,8 @@ def test_settc_sets_the_global_time_control(traverser, capsys):
     assert "Chosen Timecontrol: 60" in capsys.readouterr().out
 
 
-def test_settc_works_when_none_was_set(tree, capsys):
-    t = Traverser(tree)
+def test_settc_works_when_none_was_set(graph, capsys):
+    t = Traverser(graph)
     t.handle_input("settc", "180")
     t.handle_input("stats")
     assert "PLAYS: 6" in capsys.readouterr().out
@@ -334,9 +334,9 @@ def test_timecontrols_come_from_the_data(traverser, capsys):
 
 
 def test_timecontrols_hide_the_unknown_marker(games, capsys):
-    from tree_builder import build_tree
+    from chessscout.graph_builder import build_graph
     games.loc[len(games)] = [["e4"], -1, "white", "AAAAAAAA"]
-    Traverser(build_tree(games)).handle_input("timecontrols")
+    Traverser(build_graph(games)).handle_input("timecontrols")
     assert "-1" not in capsys.readouterr().out
 
 
@@ -367,6 +367,27 @@ def test_help_prints_the_menu(traverser, capsys):
 
 # ---------------------------------------------------------------- interactive
 
+def test_cd_back_returns_along_the_route_taken(transposed):
+    t = Traverser(transposed, default_tc=180)
+    t.apply_traverse("c4/Nf6/d4/e6")
+    t.apply_traverse("..")
+    assert where(t) == "/c4/Nf6/d4"  # not /d4/Nf6/c4, the other way into the same position
+    t.apply_traverse("~")
+    t.apply_traverse("d4/Nf6/c4/e6")
+    t.apply_traverse("../..")
+    assert where(t) == "/d4/Nf6"
+
+
+def test_ls_and_stats_at_a_merged_position_show_all_move_orders(transposed, capsys):
+    t = Traverser(transposed, default_tc=180)
+    t.apply_traverse("d4/Nf6/c4/e6")
+    t.handle_input("stats")
+    assert "PLAYS: 3" in capsys.readouterr().out
+    t.handle_input("ls", "desc")
+    rows = capsys.readouterr().out.splitlines()[1:]
+    assert [row.split()[:2] for row in rows] == [["Nc3", "66.67%"], ["Nf3", "33.33%"]]
+
+
 def scripted_input(monkeypatch, lines):
     prompts = []
     feed = iter(lines)
@@ -390,7 +411,7 @@ def test_interactive_runs_commands_until_exit(traverser, monkeypatch, capsys):
     traverser.interactive()
     out = capsys.readouterr().out
     assert prompts == ["/: ", "/e4: ", "/e4/e5: ", "/e4/e5: ", "/e4/e5: ", "/e4/e5: "]
-    assert "stkfsh: command not found: bogus" in out
+    assert "chessscout: command not found: bogus" in out
     assert "PLAYS: 2" in out
     assert "Commands:" not in out  # 'help' came after 'exit'
 

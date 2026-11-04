@@ -1,16 +1,17 @@
 """
-main is where the program is run.
+The command-line app: asks where the games come from, builds the graph, and hands over to the
+Traverser.
 """
-from typing import Optional
+import io
+import sys
 
 import pandas as pd
 
-from datasets import DATASET_CHOICES
-from game_reader import filter_games, list_tournaments, most_common_time_control, read_pgn
-from lichess_api import LichessError, fetch_tournament_games, fetch_user_games
-from openings_reader import get_openings
-from traverser import Traverser
-from tree_builder import build_tree
+from chessscout.game_reader import filter_games, list_tournaments, most_common_time_control, read_pgn
+from chessscout.graph_builder import build_graph
+from chessscout.lichess_api import LichessError, fetch_tournament_games, fetch_user_games
+from chessscout.openings_reader import get_openings
+from chessscout.traverser import Traverser
 
 MIN_PLIES = 1
 MAX_PLIES = 20
@@ -23,40 +24,52 @@ def start() -> None:
     print("\n=== Welcome to the Chess Opening Explorer ===")
     print(
         "You can navigate through chess openings, view statistics, "
-        "and explore move trees under different time controls.\n")
+        "and explore moves under different time controls.\n")
     print("Type 'help' to view a list of available commands.\n")
     print("Starting Traverser...\n")
 
 
-def select_source() -> tuple[pd.DataFrame, Optional[int]]:
+def load_openings(plies: int) -> dict[tuple[str, ...], str]:
+    """Return the bundled opening names. Without them the app still works, just with no names."""
+    try:
+        return get_openings(max_moves=plies)
+    except FileNotFoundError:
+        print("Opening names are not available, so positions won't be named.")
+        return {}
+
+
+def select_source() -> pd.DataFrame:
     """
-    Ask where the games come from, and load them. Also return the time control to start with
-    (None to pick one from the games).
+    Ask where the games come from, and load them.
 
     If loading fails (bad id, no network, missing file...), say why and ask again.
     """
     while True:
-        print("Select dataset to load:")
-        print("1. All Games (60s, 180s, 300s, 600s)")
-        print("2. Blitz Only (180s, 300s)")
-        print("3. Bullet Only (60s)")
-        print("4. Rapid Only (600s)")
-        print("5. Lichess tournament(s), downloaded by id or URL")
-        print("6. Lichess user's recent games, downloaded")
-        choice = input("Enter your choice (1-6): ").strip()
-        if choice not in {"1", "2", "3", "4", "5", "6"}:
-            print("Invalid choice. Loading all games by default.")
-            choice = "1"
+        print("Select games to load:")
+        print("1. Your own .pgn file(s)")
+        print("2. Lichess tournament(s), downloaded by id or URL")
+        print("3. A Lichess user's recent games, downloaded")
+        choice = input("Enter your choice (1-3): ").strip()
 
         try:
-            if choice == "5":
-                return load_lichess_tournaments(), None
-            if choice == "6":
-                return load_lichess_user(), None
-            files, tc = DATASET_CHOICES[int(choice)]
-            return read_pgn(files), tc
+            if choice == "1":
+                return load_pgn_files()
+            if choice == "2":
+                return load_lichess_tournaments()
+            if choice == "3":
+                return load_lichess_user()
+            print("Invalid choice.\n")
         except (ValueError, LichessError, OSError) as error:
             print(f"Could not load games: {error}\n")
+
+
+def load_pgn_files() -> pd.DataFrame:
+    """Ask for paths to .pgn files, and read them all."""
+    raw = input("Paths to .pgn files, separated by commas: ")
+    paths = [part.strip().strip('"') for part in raw.split(",") if part.strip()]
+    if not paths:
+        raise ValueError("no files given")
+    return read_pgn(paths)
 
 
 def load_lichess_tournaments() -> pd.DataFrame:
@@ -119,34 +132,38 @@ def max_moves() -> int:
     return choice
 
 
-def pick_default_tc(games: pd.DataFrame, preferred: Optional[int]) -> Optional[int]:
-    """Return preferred if any game uses it, otherwise the most common time control in games."""
-    if preferred is not None and (games['time_control'] == preferred).any():
-        return preferred
-    return most_common_time_control(games)
-
-
-def main() -> None:
-    """Load everything, build the tree, and hand over to the user."""
+def run() -> None:
+    """Load everything, build the graph, and hand over to the user."""
     start()
     plies = max_moves()
     print("Loading openings...")
-    openings_database = get_openings("data/openings", plies)
+    openings_database = load_openings(plies)
     print("Finished loading openings")
-    games_database, preferred_tc = select_source()
-    games_database = choose_tournaments(games_database)
+    games_database = choose_tournaments(select_source())
     if games_database.empty:
         print("No games were loaded, so there is nothing to explore.")
         return
     print(f"Loaded {len(games_database)} games.")
 
-    print("Building tree...")
-    tree = build_tree(games_database, openings_database, plies)
-    print("Finished building tree.")
+    print("Building graph...")
+    root = build_graph(games_database, openings_database, plies)
+    print("Finished building graph.")
 
-    traverser = Traverser(tree, pick_default_tc(games_database, preferred_tc))
+    traverser = Traverser(root, most_common_time_control(games_database))
     traverser.output_help()
     traverser.interactive()
+
+
+def main() -> None:
+    """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
+    # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
+    # characters that 'tree' draws, so printing them would crash.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        run()
+    except (EOFError, KeyboardInterrupt):
+        print()
 
 
 if __name__ == '__main__':

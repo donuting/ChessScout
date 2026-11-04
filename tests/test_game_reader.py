@@ -2,8 +2,8 @@
 import pandas as pd
 import pytest
 
-import game_reader
-from game_reader import (HEADERS, filter_games, list_tournaments, most_common_time_control, read_pgn,
+from chessscout import game_reader
+from chessscout.game_reader import (HEADERS, filter_games, list_tournaments, most_common_time_control, read_pgn,
                          read_pgn_text, tournament_from_filename)
 from tests.conftest import make_games
 
@@ -150,11 +150,6 @@ def test_default_tags_games_without_a_tournament_in_their_event():
 ])
 def test_tournament_from_filename(name, expected):
     assert tournament_from_filename(name) == expected
-
-
-def test_every_bundled_dataset_filename_yields_a_tournament_id():
-    from datasets import ALL_GAMES
-    assert all(tournament_from_filename(path) for path in ALL_GAMES)
 
 
 # ---------------------------------------------------------------- reading files

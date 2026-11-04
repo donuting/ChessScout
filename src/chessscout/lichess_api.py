@@ -15,7 +15,7 @@ from typing import Any, Callable, Mapping, Optional
 
 import pandas as pd
 
-from game_reader import read_pgn, read_pgn_text
+from chessscout.game_reader import read_pgn, read_pgn_text
 
 API_ROOT = "https://lichess.org/api"
 USER_AGENT = "ChessOpeningAnalyzer/1.0"

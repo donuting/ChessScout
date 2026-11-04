@@ -1,5 +1,0 @@
--r requirements.txt
-pytest>=8,<9
-pyright>=1.1.380
-# Optional, and not needed by CI: only referenced by the commented-out python_ta.check_all blocks.
-# python-ta~=2.9.1

@@ -1,12 +1,10 @@
-"""
-End-to-end: PGN text -> dataframe -> games-driven tree -> scripted CLI session.
-This takes over the job of the old proj2_simulation.py, but as assertions instead of a printout.
-"""
+"""End-to-end: PGN text -> dataframe -> games-driven graph -> scripted CLI session."""
 import builtins
 
-from game_reader import read_pgn_text
-from traverser import Traverser
-from tree_builder import build_tree
+from chessscout.game_reader import filter_games, list_tournaments, read_pgn_text
+from chessscout.graph_builder import build_graph
+from chessscout.traverser import Traverser
+from tests.conftest import follow
 
 GAMES = "".join(
     f'[Event "Rated Blitz tournament https://lichess.org/tournament/{tid}"]\n[TimeControl "{tc}+0"]\n'
@@ -24,7 +22,7 @@ ECO = {("e4",): "King's Pawn Game", ("e4", "e5"): "Open Game", ("d4",): "Queen's
 
 def run_session(monkeypatch, capsys, commands, max_plies=5):
     games = read_pgn_text(GAMES)
-    session = Traverser(build_tree(games, ECO, max_plies), default_tc=180)
+    session = Traverser(build_graph(games, ECO, max_plies), default_tc=180)
     feed = iter(commands + ["exit"])
     monkeypatch.setattr(builtins, "input", lambda prompt="": next(feed))
     session.interactive()
@@ -52,19 +50,15 @@ def test_scripted_session(monkeypatch, capsys):
 
 
 def test_tournament_tags_flow_through_to_filtering():
-    from game_reader import filter_games, list_tournaments
     games = read_pgn_text(GAMES)
     assert list_tournaments(games) == {"AAAAAAAA": 3, "BBBBBBBB": 2}
-    only_b = build_tree(filter_games(games, tournaments=["BBBBBBBB"]), ECO)
-    assert sorted(child.move for child in only_b.next_moves) == ["d4", "e4"]
-    assert only_b.data.get_plays(180) == 0
-    assert only_b.data.get_plays(60) == 2
+    only_b = build_graph(filter_games(games, tournaments=["BBBBBBBB"]), ECO)
+    assert sorted(edge.san for edge in only_b.moves) == ["d4", "e4"]
+    assert only_b.stats.get_plays(180) == 0
+    assert only_b.stats.get_plays(60) == 2
 
 
-def test_tree_is_driven_by_the_games_not_the_opening_book():
-    tree = build_tree(read_pgn_text(GAMES), ECO, max_plies=5)
-    e4 = tree.get_child("e4")
-    assert e4 is not None
-    c5 = e4.get_child("c5")  # not a named opening, but it was played
-    assert c5 is not None and c5.data.name is None
-    assert tree.get_child("c4") is None  # never played as a first move
+def test_graph_is_driven_by_the_games_not_the_opening_book():
+    root = build_graph(read_pgn_text(GAMES), ECO, max_plies=5)
+    assert follow(root, "e4", "c5").name is None  # not a named opening, but it was played
+    assert root.get_move("c4") is None  # never played as a first move
