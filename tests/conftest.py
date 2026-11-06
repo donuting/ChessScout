@@ -1,10 +1,10 @@
 """Shared fixtures. Everything is built in memory, so the tests need no game files."""
-import pandas as pd
 import pytest
 
-from chessscout.graph_builder import build_graph
-from chessscout.position_graph import Position
-from chessscout.traverser import Traverser
+from chessscout.domain.game import Game, Result
+from chessscout.interfaces.cli.shell import Traverser
+from chessscout.services.graph_builder import build_graph
+from chessscout.services.position_graph import Position
 
 # (moves, time control, winner, tournament)
 GAME_ROWS = [
@@ -14,8 +14,8 @@ GAME_ROWS = [
     (["d4", "d5"], 180, "white", "BBBBBBBB"),
     (["e4", "e5"], 60, "white", "BBBBBBBB"),
     (["d4"], 60, "black", "BBBBBBBB"),
-    (["e4"], 180, "N/A", "BBBBBBBB"),  # unfinished game
-    ([], 180, "N/A", "BBBBBBBB"),  # game with no moves
+    (["e4"], 180, None, "BBBBBBBB"),  # unfinished game
+    ([], 180, None, "BBBBBBBB"),  # game with no moves
 ]
 
 OPENINGS = {
@@ -39,15 +39,10 @@ CYCLE_ROWS = [
 ]
 
 
-def make_games(rows=GAME_ROWS) -> pd.DataFrame:
-    """Return a games dataframe with the columns the graph builder and filters use."""
-    columns: dict[str, list] = {"moves": [], "time_control": [], "winner": [], "tournament": []}
-    for moves, tc, winner, tournament in rows:
-        columns["moves"].append(moves)
-        columns["time_control"].append(tc)
-        columns["winner"].append(winner)
-        columns["tournament"].append(tournament)
-    return pd.DataFrame(columns)
+def make_games(rows=GAME_ROWS) -> list[Game]:
+    """Return a Game for each (moves, time control, winner, tournament) row."""
+    return [Game(moves=tuple(moves), time_control=tc, result=Result(winner) if winner else None, tournament=tournament)
+            for moves, tc, winner, tournament in rows]
 
 
 def follow(position: Position, *moves: str) -> Position:
@@ -60,7 +55,7 @@ def follow(position: Position, *moves: str) -> Position:
 
 
 @pytest.fixture
-def games() -> pd.DataFrame:
+def games() -> list[Game]:
     return make_games()
 
 

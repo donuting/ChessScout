@@ -1,9 +1,10 @@
-"""openings_reader: parsing the ECO .tsv files."""
+"""ingest.openings: parsing the ECO .tsv files."""
 import chess
 import pytest
 
-from chessscout.graph_builder import index_openings_by_position, position_key
-from chessscout.openings_reader import _clean_moves, get_openings
+from chessscout.domain.position import position_key
+from chessscout.ingest.openings import _clean_moves, get_openings
+from chessscout.services.graph_builder import index_openings_by_position
 
 
 def write_eco(folder, rows_by_letter):

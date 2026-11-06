@@ -1,7 +1,8 @@
 """Position and MoveEdge: the structure only."""
 import pytest
 
-from chessscout.position_graph import Position
+from chessscout.domain.game import Result
+from chessscout.services.position_graph import Position
 
 
 def test_new_position_has_no_moves():
@@ -47,27 +48,27 @@ def test_a_position_can_have_several_incoming_moves():
 def test_playrate_is_relative_to_the_source_position():
     start, after = Position("start"), Position("after")
     edge = start.add_move("e4", after)
-    for winner in ("white", "black", "white"):
+    for winner in (Result.WHITE, Result.BLACK, Result.WHITE):
         start.stats.record_game(180, winner)
-    edge.stats.record_game(180, "white")
-    edge.stats.record_game(180, "white")
+    edge.stats.record_game(180, Result.WHITE)
+    edge.stats.record_game(180, Result.WHITE)
     assert edge.get_playrate(180) == pytest.approx(2 / 3)
 
 
 def test_playrate_is_zero_when_the_source_has_no_games_for_that_tc():
     start, after = Position("start"), Position("after")
     edge = start.add_move("e4", after)
-    edge.stats.record_game(180, "white")
+    edge.stats.record_game(180, Result.WHITE)
     assert edge.get_playrate(180) == 0.0
 
 
 def test_playrate_per_time_control_is_independent():
     start, after = Position("start"), Position("after")
     edge = start.add_move("e4", after)
-    start.stats.record_game(180, "white")
-    start.stats.record_game(180, "white")
-    start.stats.record_game(60, "white")
-    edge.stats.record_game(180, "white")
-    edge.stats.record_game(60, "white")
+    start.stats.record_game(180, Result.WHITE)
+    start.stats.record_game(180, Result.WHITE)
+    start.stats.record_game(60, Result.WHITE)
+    edge.stats.record_game(180, Result.WHITE)
+    edge.stats.record_game(60, Result.WHITE)
     assert edge.get_playrate(180) == 0.5
     assert edge.get_playrate(60) == 1.0

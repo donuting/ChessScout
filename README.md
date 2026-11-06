@@ -110,24 +110,23 @@ Install the package in editable mode with the dev tools, then run the tests and 
 pip install -e ".[dev]"
 python -m pytest
 pyright
+lint-imports
 ```
 
 The tests need no game files. They cover command parsing, navigation, edge cases such as missing time controls and unusual PGN headers, and merging of positions. The graph is also checked against a brute-force count that replays every game on a board. The Lichess download code is tested against a fake server.
 
-Both checks run on every push and pull request through GitHub Actions (`.github/workflows/ci.yml`), on Python 3.10, 3.11 and 3.12.
+`lint-imports` fails if an import breaks the layering described below. All three run on every push and pull request through GitHub Actions (`.github/workflows/ci.yml`), on Python 3.10, 3.11 and 3.12.
 
 ### Code layout
 
-The code in `src/chessscout/` follows a small model / view / controller split:
+The code in `src/chessscout/` is organised in layers, and imports only point downwards. [docs/architecture.md](docs/architecture.md) explains the design and where it's heading.
 
-| MODULE | ROLE |
-| ------ | ---- |
-| `stats.py`, `position_graph.py` | The data: game counts and rates, and the graph of positions and moves. No printing. |
-| `graph_builder.py` | Builds the graph from the games. |
-| `game_reader.py`, `lichess_api.py`, `openings_reader.py` | Getting games and opening names in. |
-| `views.py`, `display_config.py` | All text shown to the user, written as functions that return strings. |
-| `traverser.py` | The explorer's commands. |
-| `cli.py` | The app itself: prompts, loading, and starting the explorer. |
+| LAYER | ROLE |
+| ----- | ---- |
+| `interfaces/` | Ways of using the app. Currently the CLI: prompts, commands and all text shown to the user. |
+| `services/` | What the app does: loading and choosing games, and exploring positions. |
+| `ingest/` | Getting games and opening names in: PGN files, the Lichess API and its cache. |
+| `domain/` | Core chess concepts: games, results and position identity. |
 
 ## Roadmap
 

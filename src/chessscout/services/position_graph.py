@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from chessscout.stats import GameStats
+from chessscout.services.stats import GameStats
 
 
 class Position:

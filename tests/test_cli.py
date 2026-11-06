@@ -1,4 +1,4 @@
-"""The app's helper functions (the interactive prompts are driven by a scripted input())."""
+"""interfaces.cli.app: the helper functions (the interactive prompts are driven by a scripted input())."""
 import builtins
 import os
 import subprocess
@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from chessscout import cli
-from chessscout.lichess_api import LichessError
+from chessscout.domain.errors import GameSourceError
+from chessscout.interfaces.cli import app as cli
 from tests.conftest import make_games
 
 
@@ -34,10 +34,10 @@ def test_max_moves_accepts_the_limits(monkeypatch, edge):
 
 
 def test_load_openings_without_the_files_warns_and_carries_on(monkeypatch, capsys):
-    def missing(max_moves):
+    def missing(plies):
         raise FileNotFoundError("a.tsv")
 
-    monkeypatch.setattr(cli, "get_openings", missing)
+    monkeypatch.setattr(cli, "opening_names", missing)
     assert cli.load_openings(5) == {}
     assert "Opening names are not available" in capsys.readouterr().out
 
@@ -55,7 +55,7 @@ def test_choose_tournaments_blank_keeps_everything(monkeypatch, games):
 
 def test_choose_tournaments_filters(monkeypatch, games):
     feed_inputs(monkeypatch, ["AAAAAAAA"])
-    assert set(cli.choose_tournaments(games)["tournament"]) == {"AAAAAAAA"}
+    assert {game.tournament for game in cli.choose_tournaments(games)} == {"AAAAAAAA"}
 
 
 def test_choose_tournaments_accepts_commas_and_spaces(monkeypatch, games):
@@ -76,21 +76,21 @@ def test_select_source_reads_the_given_pgn_files(monkeypatch):
         loaded.append(files)
         return make_games()
 
-    monkeypatch.setattr(cli, "read_pgn", fake_read_pgn)
+    monkeypatch.setattr(cli.game_service, "load_pgn_files", fake_read_pgn)
     feed_inputs(monkeypatch, ["1", 'mine.pgn, "folder with spaces/other (1).pgn"'])
     cli.select_source()
     assert loaded == [["mine.pgn", "folder with spaces/other (1).pgn"]]
 
 
 def test_select_source_invalid_choice_asks_again(monkeypatch, capsys):
-    monkeypatch.setattr(cli, "read_pgn", lambda files: make_games())
+    monkeypatch.setattr(cli.game_service, "load_pgn_files", lambda files: make_games())
     feed_inputs(monkeypatch, ["nonsense", "1", "mine.pgn"])
     cli.select_source()
     assert "Invalid choice." in capsys.readouterr().out
 
 
 def test_select_source_with_no_files_asks_again(monkeypatch, capsys):
-    monkeypatch.setattr(cli, "read_pgn", lambda files: make_games())
+    monkeypatch.setattr(cli.game_service, "load_pgn_files", lambda files: make_games())
     feed_inputs(monkeypatch, ["1", " , ", "1", "mine.pgn"])
     cli.select_source()
     assert "Could not load games: no files given" in capsys.readouterr().out
@@ -106,10 +106,10 @@ def test_select_source_reports_a_missing_file_and_asks_again(monkeypatch, capsys
 
 
 def test_select_source_lichess_tournament_path(monkeypatch):
-    monkeypatch.setattr(cli, "fetch_tournament_games",
+    monkeypatch.setattr(cli.game_service, "download_tournament",
                         lambda tournament: make_games([(["e4"], 180, "white", tournament)]))
     feed_inputs(monkeypatch, ["2", "45UeSiXu, tqzGNmOv"])
-    assert sorted(cli.select_source()["tournament"]) == ["45UeSiXu", "tqzGNmOv"]
+    assert [game.tournament for game in cli.select_source()] == ["45UeSiXu", "tqzGNmOv"]
 
 
 def test_select_source_lichess_user_path(monkeypatch):
@@ -119,18 +119,18 @@ def test_select_source_lichess_user_path(monkeypatch):
         calls.append((username, count, speeds))
         return make_games()
 
-    monkeypatch.setattr(cli, "fetch_user_games", fake_fetch)
+    monkeypatch.setattr(cli.game_service, "download_user_games", fake_fetch)
     feed_inputs(monkeypatch, ["3", "someone", "", "blitz"])
     cli.select_source()
     assert calls == [("someone", 500, "blitz")]
 
 
-def test_select_source_reports_a_lichess_error_and_asks_again(monkeypatch, capsys):
+def test_select_source_reports_a_source_error_and_asks_again(monkeypatch, capsys):
     def failing(tournament):
-        raise LichessError("Lichess returned HTTP 500.")
+        raise GameSourceError("Lichess returned HTTP 500.")
 
-    monkeypatch.setattr(cli, "fetch_tournament_games", failing)
-    monkeypatch.setattr(cli, "read_pgn", lambda files: make_games())
+    monkeypatch.setattr(cli.game_service, "download_tournament", failing)
+    monkeypatch.setattr(cli.game_service, "load_pgn_files", lambda files: make_games())
     feed_inputs(monkeypatch, ["2", "45UeSiXu", "1", "mine.pgn"])
     cli.select_source()
     assert "Could not load games: Lichess returned HTTP 500." in capsys.readouterr().out

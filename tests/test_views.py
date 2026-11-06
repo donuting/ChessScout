@@ -1,11 +1,11 @@
 """The view layer: pure functions from data to text."""
 import pytest
 
-from chessscout.graph_builder import build_graph
-from chessscout.position_graph import Position
-from chessscout.traverser import COMMANDS
-from chessscout.views import (HELP_ENTRIES, format_help, format_move_table, format_path, format_stats,
-                              format_timecontrols, format_tree, percentify)
+from chessscout.interfaces.cli.shell import COMMANDS
+from chessscout.interfaces.cli.views import (HELP_ENTRIES, format_help, format_move_table, format_path, format_stats,
+                                             format_timecontrols, format_tree, percentify)
+from chessscout.services.graph_builder import build_graph
+from chessscout.services.position_graph import Position
 from tests.conftest import CYCLE_ROWS, follow, make_games
 
 

@@ -3,7 +3,8 @@ import builtins
 
 import pytest
 
-from chessscout.traverser import (COMMANDS, Traverser, parse_command, parse_positive_int, validate_command)
+from chessscout.interfaces.cli.shell import (COMMANDS, Traverser, parse_command, parse_positive_int, validate_command)
+from tests.conftest import make_games
 
 
 def where(t: Traverser) -> str:
@@ -334,10 +335,10 @@ def test_timecontrols_come_from_the_data(traverser, capsys):
 
 
 def test_timecontrols_hide_the_unknown_marker(games, capsys):
-    from chessscout.graph_builder import build_graph
-    games.loc[len(games)] = [["e4"], -1, "white", "AAAAAAAA"]
+    from chessscout.services.graph_builder import build_graph
+    games = games + make_games([(["e4"], None, "white", "AAAAAAAA")])
     Traverser(build_graph(games)).handle_input("timecontrols")
-    assert "-1" not in capsys.readouterr().out
+    assert capsys.readouterr().out.strip() == "Time controls available: 60 sec, 180 sec"
 
 
 # ---------------------------------------------------------------- tree / help

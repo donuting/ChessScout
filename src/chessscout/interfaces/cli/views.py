@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from typing import Iterable, Optional, Sequence
 
-from chessscout.display_config import (PADDING_COMMAND, PADDING_NAME, PADDING_NEXT_MOVE, PADDING_RATES,
-                                       PADDING_STATS)
-from chessscout.position_graph import MoveEdge, Position
-from chessscout.stats import WINNERS
+from chessscout.domain.game import Result
+from chessscout.services.position_graph import MoveEdge, Position
+
+# Column widths
+PADDING_STATS = 12
+PADDING_RATES = 12
+PADDING_NEXT_MOVE = 12
+PADDING_NAME = 50
+PADDING_COMMAND = 25
 
 UNNAMED = "(None)"
 NOT_AN_OPENING = "Not an opening"
@@ -72,9 +77,9 @@ def format_stats(position: Position, tc: int, route: Sequence[MoveEdge] = ()) ->
         return "\n".join(lines)
 
     lines.append(f"{'GAME RESULT':>{PADDING_STATS}}{'PERCENT':>{PADDING_STATS}}")
-    for winner in WINNERS:
-        percent = percentify(data.get_winrate(winner, tc), 2)
-        lines.append(f"{winner:>{PADDING_STATS}}{percent:>{PADDING_STATS}}")
+    for result in Result:
+        percent = percentify(data.get_winrate(result, tc), 2)
+        lines.append(f"{result.value:>{PADDING_STATS}}{percent:>{PADDING_STATS}}")
 
     lines.append(f"PLAYS: {data.get_plays(tc)}")
     if route:  # the starting position has no previous move to compare against
@@ -102,9 +107,9 @@ def format_move_table(moves: Sequence[MoveEdge], tc: int) -> str:
         name = edge.target.name
         row = (f"{edge.san:<{PADDING_NEXT_MOVE}}"
                f"{percentify(edge.get_playrate(tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate('white', tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate('black', tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate('draw', tc), 2):<{PADDING_RATES}}"
+               f"{percentify(data.get_winrate(Result.WHITE, tc), 2):<{PADDING_RATES}}"
+               f"{percentify(data.get_winrate(Result.BLACK, tc), 2):<{PADDING_RATES}}"
+               f"{percentify(data.get_winrate(Result.DRAW, tc), 2):<{PADDING_RATES}}"
                f"{name if name else UNNAMED:<{PADDING_NAME}}")
         lines.append(row.rstrip())
     return "\n".join(lines)
