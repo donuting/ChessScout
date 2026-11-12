@@ -2,9 +2,13 @@
 File with methods that involve reading the chess openings .tsv files.
 """
 import csv
+from pathlib import Path
+
+# The opening names that ship with the package
+BUNDLED_OPENINGS = str(Path(__file__).parent / "resources" / "openings")
 
 
-def get_openings(path: str, max_moves: int = -1) -> dict[tuple[str, ...], str]:
+def get_openings(path: str = BUNDLED_OPENINGS, max_moves: int = -1) -> dict[tuple[str, ...], str]:
     """
     Return a dictionary mapping between TUPLES of moves to the name of the opening,
     restricted to the max number of moves given from the ECO .tsv files located in the given PATH (directory)
@@ -16,7 +20,8 @@ def get_openings(path: str, max_moves: int = -1) -> dict[tuple[str, ...], str]:
     mapping = {}
     for letter in "abcde":  # quick way to read from each file
         filepath = f"{path}/{letter}.tsv"
-        with open(filepath) as file:
+        # The encoding must be explicit: Windows would otherwise garble names like Grünfeld.
+        with open(filepath, encoding="utf-8", newline="") as file:
             reader = csv.reader(file, delimiter="\t")
             next(reader)  # clear headers
             for row in reader:
@@ -35,4 +40,3 @@ def _clean_moves(moves: str) -> list[str]:
     ['d4', 'f5', 'c4', 'Nf6', 'g3', 'e6', 'Bg2', 'Be7', 'Nf3', 'O-O', 'O-O', 'd5']
     """
     return [move for move in moves.split() if move[-1] != '.']
-

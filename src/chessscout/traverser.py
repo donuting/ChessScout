@@ -1,15 +1,15 @@
 """
-Traverser is the class that takes in the MoveTree and allows for user interaction.
+Traverser is the class that takes in a position graph and allows for user interaction.
 
-Commands emulate navigation of a filesystem using the terminal; directories are MoveTrees.
+Commands emulate navigation of a filesystem using the terminal; directories are positions.
 The Traverser is the controller: it parses commands, works out what to show, and prints it.
 All text is produced by views.py.
 """
 from typing import Optional
 
-from move_tree import MoveTree
-from views import (format_help, format_move_table, format_path, format_stats, format_timecontrols,
-                   format_tree)
+from chessscout.position_graph import MoveEdge, Position
+from chessscout.views import (format_help, format_move_table, format_path, format_stats,
+                              format_timecontrols, format_tree)
 
 EXIT_COMMANDS = ('exit', 'quit')
 COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols', *EXIT_COMMANDS]
@@ -18,35 +18,41 @@ LS_PARAMETERS = ('asc', 'desc', 'played')
 
 class Traverser:
     """
-    A class that binds with a MoveTree to allow for user traversal and displaying stats.
+    A class that binds with a position graph to allow for user traversal and displaying stats.
 
     Different timecontrols can be selected when displaying stats.
     """
     # Private Instance Attributes:
-    # - _home: The "home directory". That is, the default MoveTree Node
-    # - _current: The MoveTree node that the traverser currently is in
+    # - _home: The "home directory". That is, the starting position
+    # - _route: The moves taken from _home to the current position. A position can be reached
+    #   in several ways, so this is what tells 'cd ..' which way we came.
     # - _timecontrol: The current global timecontrol, or None if none has been set yet.
     #   Every command that needs one resolves it to a plain int first (see _resolve_tc), so
     #   nothing below that point has to deal with None.
-    _home: MoveTree
-    _current: MoveTree
+    _home: Position
+    _route: list[MoveEdge]
     _timecontrol: Optional[int]
 
-    def __init__(self, home: MoveTree, default_tc: Optional[int] = None) -> None:
+    def __init__(self, home: Position, default_tc: Optional[int] = None) -> None:
         """
-        Create and bind a Traverser's home node to the given MoveTree.
+        Create and bind a Traverser's home to the given position.
 
         Sets the default time control to the given one, if provided. Otherwise, have no timecontrol
         set.
         """
         self._home = home
-        self._current = home
+        self._route = []
         self._timecontrol = default_tc
+
+    @property
+    def _current(self) -> Position:
+        """Return the position the traverser is currently in."""
+        return self._route[-1].target if self._route else self._home
 
     def interactive(self) -> None:
         """
         Start the interactivitiy of the Traverser, allowing for user input to navigate through the
-        binded MoveTree. Ends on 'exit'/'quit', end of input, or Ctrl-C.
+        binded graph. Ends on 'exit'/'quit', end of input, or Ctrl-C.
         """
         while True:
             try:
@@ -62,7 +68,7 @@ class Traverser:
             if validate_command(base):
                 self.handle_input(base, parameter)
             else:
-                print(f"stkfsh: command not found: {base}")
+                print(f"chessscout: command not found: {base}")
 
     def handle_input(self, command: str, param: Optional[str] = None) -> None:
         """
@@ -107,7 +113,7 @@ class Traverser:
             return
         self._timecontrol = tc
         print(f"Set global timecontrol to {tc}.")
-        if tc not in self._home.data.time_controls:
+        if tc not in self._home.stats.time_controls:
             print(f"Warning: no games with time control {tc} in this dataset (see 'timecontrols').")
 
     def _resolve_tc(self, command: str, param: Optional[str] = None) -> Optional[int]:
@@ -138,19 +144,20 @@ class Traverser:
         Print the time controls that appear in the loaded games. (-1 marks games with an
         unknown time control; it is not one you can choose.)
         """
-        print(format_timecontrols(tc for tc in self._home.data.time_controls if tc > 0))
+        print(format_timecontrols(tc for tc in self._home.stats.time_controls if tc > 0))
 
     def output_tree(self, max_depth: Optional[int] = None) -> None:
         """
-        Output the MoveTree, RELATIVE to the current node, optionally only max_depth levels deep.
+        Output the moves RELATIVE to the current position, optionally only max_depth levels deep.
         """
-        print(format_tree(self._current, max_depth))
+        move = self._route[-1].san if self._route else None
+        print(format_tree(self._current, max_depth, move))
 
     def output_stats(self, tc: int) -> None:
         """
-        Print out the statistics for the current MoveTree node, for the given time control.
+        Print out the statistics for the current position, for the given time control.
         """
-        print(format_stats(self._current.data, tc))
+        print(format_stats(self._current, tc, self._route))
 
     def ls(self, param: Optional[str] = None) -> None:
         """
@@ -166,13 +173,13 @@ class Traverser:
         if tc is None:
             return
 
-        next_moves = self._current.next_moves
+        next_moves = self._current.moves
         if param == "asc":
-            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(tc))
+            next_moves = sorted(next_moves, key=lambda edge: edge.get_playrate(tc))
         elif param == "desc":
-            next_moves = sorted(next_moves, key=lambda move: move.data.get_playrate(tc), reverse=True)
+            next_moves = sorted(next_moves, key=lambda edge: edge.get_playrate(tc), reverse=True)
         elif param == "played":
-            next_moves = [move for move in next_moves if move.data.get_plays(tc) > 0]
+            next_moves = [edge for edge in next_moves if edge.stats.get_plays(tc) > 0]
 
         print(format_move_table(next_moves, tc))
 
@@ -182,42 +189,42 @@ class Traverser:
         Return whether the traverser moved.
 
         - No parameter goes home, like a bare cd.
-        - '/' separates moves. '~' is home, '..' is the parent (staying put at the top), '.' and
-          empty parts (a trailing or doubled '/') do nothing.
+        - '/' separates moves. '~' is home, '..' is the previous position (staying put at the
+          top), '.' and empty parts (a trailing or doubled '/') do nothing.
         - A path starting with '/' is absolute (from home), so a path copied from the prompt works.
         - The move is all-or-nothing: if any part of the path is invalid, say so and stay where
           you are.
         """
-        target = self._resolve_path(param)
-        if target is None:
+        route = self._resolve_path(param)
+        if route is None:
             print(f"cd: Could not navigate path {param}")
             return False
-        self._current = target
+        self._route = route
         return True
 
-    def _resolve_path(self, param: Optional[str]) -> Optional[MoveTree]:
-        """Return the node that the path param leads to, or None if it doesn't exist. Moves nothing."""
+    def _resolve_path(self, param: Optional[str]) -> Optional[list[MoveEdge]]:
+        """Return the route that the path param leads to, or None if it doesn't exist. Moves nothing."""
         if param is None or not param.strip():
-            return self._home
-        node = self._home if param.startswith('/') else self._current
+            return []
+        route = [] if param.startswith('/') else list(self._route)
         for part in param.split('/'):
             part = part.strip()
             if part in ('', '.'):
                 continue
             if part == '~':
-                node = self._home
+                route = []
             elif part == '..':
-                node = node.parent if node.parent is not None else node
+                route = route[:-1]
             else:
-                child = node.get_child(part)
-                if child is None:
+                edge = (route[-1].target if route else self._home).get_move(part)
+                if edge is None:
                     return None
-                node = child
-        return node
+                route.append(edge)
+        return route
 
     def _path_to_str(self) -> str:
-        """Return the current position as a path, e.g. '/e4/e5'."""
-        return format_path(self._current.get_path())
+        """Return the current route as a path, e.g. '/e4/e5'."""
+        return format_path([edge.san for edge in self._route])
 
 
 def parse_command(command: str) -> tuple[str, Optional[str]]:
@@ -250,7 +257,7 @@ def parse_command(command: str) -> tuple[str, Optional[str]]:
 def validate_command(cmd: str) -> bool:
     """
     Return whether the command (the base command, without parameters) is a valid command.
-    >>> validate_command('balls')
+    >>> validate_command('apples')
     False
     >>> validate_command('ls')
     True

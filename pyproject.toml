@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "chessscout"
+version = "0.1.0"
+description = "Explore how chess openings are really played, position by position, from your own or Lichess games."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "chess>=1.11,<2",
+    "pandas>=2.2,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+    "pyright>=1.1.380",
+]
+
+[project.scripts]
+chessscout = "chessscout.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chessscout"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.10"
+typeCheckingMode = "standard"

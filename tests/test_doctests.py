@@ -3,14 +3,10 @@ import doctest
 
 import pytest
 
-import game_reader
-import lichess_api
-import openings_reader
-import traverser
-import views
+from chessscout import game_reader, graph_builder, lichess_api, openings_reader, traverser, views
 
 
-@pytest.mark.parametrize("module", [game_reader, lichess_api, openings_reader, traverser, views])
+@pytest.mark.parametrize("module", [game_reader, graph_builder, lichess_api, openings_reader, traverser, views])
 def test_docstring_examples(module):
     result = doctest.testmod(module)
     assert result.failed == 0

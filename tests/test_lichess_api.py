@@ -4,8 +4,8 @@ import urllib.error
 
 import pytest
 
-import lichess_api
-from lichess_api import (LichessError, build_url, fetch_pgn, fetch_tournament_games, fetch_user_games,
+from chessscout import lichess_api
+from chessscout.lichess_api import (LichessError, build_url, fetch_pgn, fetch_tournament_games, fetch_user_games,
                          parse_tournament_id)
 
 PGN = """[Event "Rated Blitz game"]
