@@ -1,12 +1,14 @@
-"""lichess_api: URL building, error mapping, caching and tagging. No test touches the network."""
+"""ingest.lichess: URL building, error mapping, caching and tagging. No test touches the network."""
 import io
 import urllib.error
 
 import pytest
 
-from chessscout import lichess_api
-from chessscout.lichess_api import (LichessError, build_url, fetch_pgn, fetch_tournament_games, fetch_user_games,
-                         parse_tournament_id)
+from chessscout.domain.errors import GameSourceError
+from chessscout.domain.game import Result
+from chessscout.ingest import lichess
+from chessscout.ingest.lichess import (LichessError, build_url, fetch_pgn, fetch_tournament_games, fetch_user_games,
+                                    parse_tournament_id)
 
 PGN = """[Event "Rated Blitz game"]
 [TimeControl "180+0"]
@@ -88,7 +90,7 @@ def test_fetch_pgn_returns_the_body_and_sends_expected_headers():
     request, timeout = opener.requests[0]
     assert request.get_header("Accept") == "application/x-chess-pgn"
     assert "ChessOpeningAnalyzer" in request.get_header("User-agent")
-    assert timeout == lichess_api.DEFAULT_TIMEOUT
+    assert timeout == lichess.DEFAULT_TIMEOUT
 
 
 def test_fetch_pgn_sends_a_token_only_when_given(monkeypatch):
@@ -114,6 +116,11 @@ def test_http_errors_become_readable_lichess_errors(code, fragment):
         fetch_pgn("https://lichess.org/api/x", opener=FakeOpener(error=http_error(code)))
 
 
+def test_lichess_errors_are_game_source_errors():
+    """Interfaces handle this general error, without knowing about Lichess."""
+    assert issubclass(LichessError, GameSourceError)
+
+
 def test_network_failure_becomes_a_lichess_error():
     error = urllib.error.URLError("name resolution failed")
     with pytest.raises(LichessError, match="Could not reach Lichess: name resolution failed"):
@@ -129,10 +136,10 @@ def test_timeout_becomes_a_lichess_error():
 
 def test_fetch_tournament_games_tags_every_game_with_the_id():
     opener = FakeOpener()
-    frame = fetch_tournament_games("https://lichess.org/tournament/45UeSiXu", cache_dir=None, opener=opener)
-    assert frame["tournament"].tolist() == ["45UeSiXu", "45UeSiXu"]
-    assert frame["moves"].tolist() == [["e4", "e5"], ["d4", "d5"]]
-    assert frame["winner"].tolist() == ["white", "black"]
+    games = fetch_tournament_games("https://lichess.org/tournament/45UeSiXu", cache_dir=None, opener=opener)
+    assert [game.tournament for game in games] == ["45UeSiXu", "45UeSiXu"]
+    assert [game.moves for game in games] == [("e4", "e5"), ("d4", "d5")]
+    assert [game.result for game in games] == [Result.WHITE, Result.BLACK]
     url = opener.requests[0][0].full_url
     assert url.startswith("https://lichess.org/api/tournament/45UeSiXu/games?")
     assert "moves=true" in url
@@ -151,7 +158,8 @@ def test_tournament_download_is_cached_and_reused(tmp_path):
     assert (tmp_path / "lichess_tournament_45UeSiXu.pgn").read_text(encoding="utf-8") == PGN
     second = fetch_tournament_games("45UeSiXu", cache_dir=str(tmp_path), opener=opener)
     assert len(opener.requests) == 1  # second call came from disk
-    assert second["tournament"].tolist() == first["tournament"].tolist() == ["45UeSiXu", "45UeSiXu"]
+    assert second == first
+    assert [game.tournament for game in second] == ["45UeSiXu", "45UeSiXu"]
 
 
 def test_refresh_downloads_again(tmp_path):
@@ -177,8 +185,8 @@ def test_failed_download_leaves_no_cache_file(tmp_path):
 
 def test_fetch_user_games_builds_the_request():
     opener = FakeOpener()
-    frame = fetch_user_games("some_user-1", max_games=50, perf_type="blitz,bullet", cache_dir=None, opener=opener)
-    assert len(frame) == 2
+    games = fetch_user_games("some_user-1", max_games=50, perf_type="blitz,bullet", cache_dir=None, opener=opener)
+    assert len(games) == 2
     url = opener.requests[0][0].full_url
     assert url.startswith("https://lichess.org/api/games/user/some_user-1?")
     assert "max=50" in url and "perfType=blitz%2Cbullet" in url and "finished=true" in url
@@ -192,8 +200,8 @@ def test_fetch_user_games_omits_perf_type_when_not_given():
 
 def test_user_games_tag_tournaments_named_in_the_event_header():
     body = PGN.replace('[Event "Rated Blitz game"]', '[Event "Rated Blitz tournament https://lichess.org/tournament/45UeSiXu"]', 1)
-    frame = fetch_user_games("someone", cache_dir=None, opener=FakeOpener(body))
-    assert frame["tournament"].tolist() == ["45UeSiXu", "N/A"]
+    games = fetch_user_games("someone", cache_dir=None, opener=FakeOpener(body))
+    assert [game.tournament for game in games] == ["45UeSiXu", None]
 
 
 @pytest.mark.parametrize("name", ["", "a", "has space", "slash/name", "semi;colon", "x" * 31, "../x"])

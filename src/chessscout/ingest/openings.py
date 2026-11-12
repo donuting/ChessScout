@@ -5,7 +5,7 @@ import csv
 from pathlib import Path
 
 # The opening names that ship with the package
-BUNDLED_OPENINGS = str(Path(__file__).parent / "resources" / "openings")
+BUNDLED_OPENINGS = str(Path(__file__).parent.parent / "resources" / "openings")
 
 
 def get_openings(path: str = BUNDLED_OPENINGS, max_moves: int = -1) -> dict[tuple[str, ...], str]:

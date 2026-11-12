@@ -2,15 +2,16 @@
 from typing import Iterator
 
 import chess
-import pandas as pd
 import pytest
 
-from chessscout.graph_builder import build_graph, index_openings_by_position, position_key
-from chessscout.position_graph import MoveEdge, Position
+from chessscout.domain.game import Game, Result
+from chessscout.domain.position import position_key
+from chessscout.services.graph_builder import build_graph, index_openings_by_position
+from chessscout.services.position_graph import MoveEdge, Position
 from tests.conftest import CYCLE_ROWS, GAME_ROWS, OPENINGS, TRANSPOSITION_ROWS, follow, make_games
 
 
-def keys_of_game(moves: list[str]) -> list[str]:
+def keys_of_game(moves: tuple[str, ...]) -> list[str]:
     """Return the key of every position a game passes through, by replaying it on a board."""
     board = chess.Board()
     keys = [position_key(board)]
@@ -20,18 +21,19 @@ def keys_of_game(moves: list[str]) -> list[str]:
     return keys
 
 
-def brute_position(games: pd.DataFrame, key: str, tc: int, winner: str | None = None) -> int:
+def brute_position(games: list[Game], key: str, tc: int, result: Result | None = None) -> int:
     """Count the games that passed through the position, the slow and obvious way."""
-    return sum(1 for moves, game_tc, result in zip(games["moves"], games["time_control"], games["winner"])
-               if game_tc == tc and (winner is None or result == winner) and key in keys_of_game(moves))
+    return sum(1 for game in games
+               if game.time_control == tc and (result is None or game.result == result)
+               and key in keys_of_game(game.moves))
 
 
-def brute_move(games: pd.DataFrame, source: str, target: str, tc: int) -> int:
+def brute_move(games: list[Game], source: str, target: str, tc: int) -> int:
     """Count the games that went directly from source to target, the slow and obvious way."""
     count = 0
-    for moves, game_tc in zip(games["moves"], games["time_control"]):
-        keys = keys_of_game(moves)
-        if game_tc == tc and any(pair == (source, target) for pair in zip(keys, keys[1:])):
+    for game in games:
+        keys = keys_of_game(game.moves)
+        if game.time_control == tc and any(pair == (source, target) for pair in zip(keys, keys[1:])):
             count += 1
     return count
 
@@ -57,9 +59,9 @@ def test_every_position_and_move_matches_brute_force_counts(rows):
             target = edge.target.key
             plays = brute_position(games, target, tc)
             assert edge.target.stats.get_plays(tc) == plays
-            for winner in ("white", "black", "draw"):
-                expected = brute_position(games, target, tc, winner) / plays if plays else 0.0
-                assert edge.target.stats.get_winrate(winner, tc) == pytest.approx(expected)
+            for result in Result:
+                expected = brute_position(games, target, tc, result) / plays if plays else 0.0
+                assert edge.target.stats.get_winrate(result, tc) == pytest.approx(expected)
             through = brute_move(games, edge.source.key, target, tc)
             assert edge.stats.get_plays(tc) == through
             reached = brute_position(games, edge.source.key, tc)
@@ -91,7 +93,7 @@ def test_moves_from_a_merged_position_combine_all_move_orders(transposed):
     assert nc3 is not None and nf3 is not None
     assert nc3.stats.get_plays(180) == 2
     assert nc3.get_playrate(180) == pytest.approx(2 / 3)
-    assert nc3.stats.get_winrate("white", 180) == 0.5
+    assert nc3.stats.get_winrate(Result.WHITE, 180) == 0.5
     assert nf3.get_playrate(180) == pytest.approx(1 / 3)
 
 
@@ -218,6 +220,7 @@ def test_empty_games_give_an_empty_root():
     assert root.stats.time_controls == []
 
 
-def test_rows_without_a_move_list_are_skipped():
-    rows = GAME_ROWS + [(float("nan"), 180, "white", "AAAAAAAA")]
-    assert build_graph(make_games(rows), OPENINGS).stats.get_plays(180) == 6  # unchanged
+def test_games_with_no_time_control_are_followed_but_counted_apart():
+    root = build_graph(make_games([(["e4"], None, "white", "A")]))
+    assert follow(root, "e4").stats.get_plays(None) == 1
+    assert root.stats.time_controls == []

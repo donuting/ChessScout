@@ -5,13 +5,12 @@ Traverser.
 import io
 import sys
 
-import pandas as pd
-
-from chessscout.game_reader import filter_games, list_tournaments, most_common_time_control, read_pgn
-from chessscout.graph_builder import build_graph
-from chessscout.lichess_api import LichessError, fetch_tournament_games, fetch_user_games
-from chessscout.openings_reader import get_openings
-from chessscout.traverser import Traverser
+from chessscout.domain.errors import GameSourceError
+from chessscout.domain.game import Game
+from chessscout.interfaces.cli.shell import Traverser
+from chessscout.services import games as game_service
+from chessscout.services.explorer import opening_names
+from chessscout.services.graph_builder import build_graph
 
 MIN_PLIES = 1
 MAX_PLIES = 20
@@ -32,13 +31,13 @@ def start() -> None:
 def load_openings(plies: int) -> dict[tuple[str, ...], str]:
     """Return the bundled opening names. Without them the app still works, just with no names."""
     try:
-        return get_openings(max_moves=plies)
+        return opening_names(plies)
     except FileNotFoundError:
         print("Opening names are not available, so positions won't be named.")
         return {}
 
 
-def select_source() -> pd.DataFrame:
+def select_source() -> list[Game]:
     """
     Ask where the games come from, and load them.
 
@@ -59,47 +58,47 @@ def select_source() -> pd.DataFrame:
             if choice == "3":
                 return load_lichess_user()
             print("Invalid choice.\n")
-        except (ValueError, LichessError, OSError) as error:
+        except (ValueError, GameSourceError, OSError) as error:
             print(f"Could not load games: {error}\n")
 
 
-def load_pgn_files() -> pd.DataFrame:
+def load_pgn_files() -> list[Game]:
     """Ask for paths to .pgn files, and read them all."""
     raw = input("Paths to .pgn files, separated by commas: ")
     paths = [part.strip().strip('"') for part in raw.split(",") if part.strip()]
     if not paths:
         raise ValueError("no files given")
-    return read_pgn(paths)
+    return game_service.load_pgn_files(paths)
 
 
-def load_lichess_tournaments() -> pd.DataFrame:
+def load_lichess_tournaments() -> list[Game]:
     """Ask for tournament ids or URLs, and download them all."""
     raw = input("Tournament ids or URLs, separated by commas: ")
     ids = [part for part in raw.replace(",", " ").split() if part]
     if not ids:
         raise ValueError("no tournaments given")
-    frames = []
+    games: list[Game] = []
     for tournament in ids:
         print(f"Downloading {tournament}...")
-        frames.append(fetch_tournament_games(tournament))
-    return pd.concat(frames, ignore_index=True)
+        games.extend(game_service.download_tournament(tournament))
+    return games
 
 
-def load_lichess_user() -> pd.DataFrame:
+def load_lichess_user() -> list[Game]:
     """Ask for a username (and how many games / which speeds), and download their games."""
     username = input("Lichess username: ").strip()
     count = input("How many recent games (default 500): ").strip()
     speeds = input("Only these speeds, e.g. blitz or bullet,blitz (blank = all): ").strip()
     print(f"Downloading games of {username}...")
-    return fetch_user_games(username, int(count) if count else 500, speeds or None)
+    return game_service.download_user_games(username, int(count) if count else 500, speeds or None)
 
 
-def choose_tournaments(games: pd.DataFrame) -> pd.DataFrame:
+def choose_tournaments(games: list[Game]) -> list[Game]:
     """
     If the games come from several tournaments, let the user restrict them to some of them.
     Return the (possibly filtered) games.
     """
-    tournaments = list_tournaments(games)
+    tournaments = game_service.count_by_tournament(games)
     if len(tournaments) < 2:
         return games
     print("\nTournaments in these games:")
@@ -109,8 +108,8 @@ def choose_tournaments(games: pd.DataFrame) -> pd.DataFrame:
     wanted = [part for part in raw.replace(",", " ").split() if part]
     if not wanted:
         return games
-    filtered = filter_games(games, tournaments=wanted)
-    if filtered.empty:
+    filtered = game_service.filter_games(games, tournaments=wanted)
+    if not filtered:
         print("No games in those tournaments. Using all games.")
         return games
     return filtered
@@ -140,7 +139,7 @@ def run() -> None:
     openings_database = load_openings(plies)
     print("Finished loading openings")
     games_database = choose_tournaments(select_source())
-    if games_database.empty:
+    if not games_database:
         print("No games were loaded, so there is nothing to explore.")
         return
     print(f"Loaded {len(games_database)} games.")
@@ -149,7 +148,7 @@ def run() -> None:
     root = build_graph(games_database, openings_database, plies)
     print("Finished building graph.")
 
-    traverser = Traverser(root, most_common_time_control(games_database))
+    traverser = Traverser(root, game_service.most_common_time_control(games_database))
     traverser.output_help()
     traverser.interactive()
 

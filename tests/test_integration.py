@@ -1,9 +1,10 @@
-"""End-to-end: PGN text -> dataframe -> games-driven graph -> scripted CLI session."""
+"""End-to-end: PGN text -> games -> games-driven graph -> scripted CLI session."""
 import builtins
 
-from chessscout.game_reader import filter_games, list_tournaments, read_pgn_text
-from chessscout.graph_builder import build_graph
-from chessscout.traverser import Traverser
+from chessscout.ingest.pgn import read_pgn_text
+from chessscout.interfaces.cli.shell import Traverser
+from chessscout.services.games import count_by_tournament, filter_games
+from chessscout.services.graph_builder import build_graph
 from tests.conftest import follow
 
 GAMES = "".join(
@@ -21,7 +22,7 @@ ECO = {("e4",): "King's Pawn Game", ("e4", "e5"): "Open Game", ("d4",): "Queen's
 
 
 def run_session(monkeypatch, capsys, commands, max_plies=5):
-    games = read_pgn_text(GAMES)
+    games = list(read_pgn_text(GAMES))
     session = Traverser(build_graph(games, ECO, max_plies), default_tc=180)
     feed = iter(commands + ["exit"])
     monkeypatch.setattr(builtins, "input", lambda prompt="": next(feed))
@@ -50,8 +51,8 @@ def test_scripted_session(monkeypatch, capsys):
 
 
 def test_tournament_tags_flow_through_to_filtering():
-    games = read_pgn_text(GAMES)
-    assert list_tournaments(games) == {"AAAAAAAA": 3, "BBBBBBBB": 2}
+    games = list(read_pgn_text(GAMES))
+    assert count_by_tournament(games) == {"AAAAAAAA": 3, "BBBBBBBB": 2}
     only_b = build_graph(filter_games(games, tournaments=["BBBBBBBB"]), ECO)
     assert sorted(edge.san for edge in only_b.moves) == ["d4", "e4"]
     assert only_b.stats.get_plays(180) == 0

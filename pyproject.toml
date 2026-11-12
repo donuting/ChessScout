@@ -10,17 +10,17 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "chess>=1.11,<2",
-    "pandas>=2.2,<3",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8,<9",
     "pyright>=1.1.380",
+    "import-linter>=2,<3",
 ]
 
 [project.scripts]
-chessscout = "chessscout.cli:main"
+chessscout = "chessscout.interfaces.cli.app:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chessscout"]
@@ -34,3 +34,19 @@ addopts = "-ra"
 include = ["src", "tests"]
 pythonVersion = "3.10"
 typeCheckingMode = "standard"
+
+[tool.importlinter]
+root_package = "chessscout"
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point one way"
+type = "layers"
+containers = ["chessscout"]
+layers = ["interfaces", "services", "ingest", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "Interfaces go through services"
+type = "forbidden"
+source_modules = ["chessscout.interfaces"]
+forbidden_modules = ["chessscout.ingest"]
+allow_indirect_imports = true

@@ -1,6 +1,6 @@
 """
-Download games from the Lichess API (https://lichess.org/api) as PGN, and read them into the
-same dataframe format as local .pgn files.
+Download games from the Lichess API (https://lichess.org/api) as PGN, and read them as Game
+objects, like local .pgn files.
 
 Only the Python standard library is used for the network. Lichess allows unauthenticated
 access to public games; a personal API token (environment variable LICHESS_TOKEN, or the token
@@ -13,9 +13,10 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Mapping, Optional
 
-import pandas as pd
-
-from chessscout.game_reader import read_pgn, read_pgn_text
+from chessscout.domain.errors import GameSourceError
+from chessscout.domain.game import Game
+from chessscout.ingest.cache import read_through
+from chessscout.ingest.pgn import read_pgn_text
 
 API_ROOT = "https://lichess.org/api"
 USER_AGENT = "ChessOpeningAnalyzer/1.0"
@@ -30,7 +31,7 @@ _USERNAME = re.compile(r"[A-Za-z0-9_-]{2,30}")
 Opener = Callable[..., Any]
 
 
-class LichessError(Exception):
+class LichessError(GameSourceError):
     """Raised with a readable message when a Lichess request can't be completed."""
 
 
@@ -101,32 +102,27 @@ def _describe_http_error(code: int) -> str:
 
 def fetch_tournament_games(tournament: str, cache_dir: Optional[str] = DEFAULT_CACHE_DIR,
                            refresh: bool = False, token: Optional[str] = None,
-                           opener: Opener = urllib.request.urlopen) -> pd.DataFrame:
+                           opener: Opener = urllib.request.urlopen) -> list[Game]:
     """
-    Download every game of a Lichess tournament (id or URL) and return them as a dataframe,
-    all tagged with the tournament's id.
+    Download every game of a Lichess tournament (id or URL) and return them, all tagged with the
+    tournament's id.
 
     If cache_dir is given, the PGN is saved there as lichess_tournament_<id>.pgn and reused
     on later calls instead of downloading again, unless refresh is True.
     """
     tournament_id = parse_tournament_id(tournament)
-    cache_path = os.path.join(cache_dir, f"lichess_tournament_{tournament_id}.pgn") if cache_dir else None
-    if cache_path and not refresh and os.path.exists(cache_path):
-        return read_pgn([cache_path])
-
     url = build_url(f"/tournament/{tournament_id}/games",
                     {"moves": True, "tags": True, "opening": True, "clocks": False, "evals": False})
-    pgn = fetch_pgn(url, token, opener)
-    if cache_path:
-        _write_cache(cache_path, pgn)
-    return read_pgn_text(pgn, tournament=tournament_id)
+    pgn = read_through(_cache_path(cache_dir, f"lichess_tournament_{tournament_id}.pgn"),
+                       lambda: fetch_pgn(url, token, opener), refresh)
+    return list(read_pgn_text(pgn, tournament=tournament_id))
 
 
 def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[str] = None,
                      cache_dir: Optional[str] = DEFAULT_CACHE_DIR, refresh: bool = False,
-                     token: Optional[str] = None, opener: Opener = urllib.request.urlopen) -> pd.DataFrame:
+                     token: Optional[str] = None, opener: Opener = urllib.request.urlopen) -> list[Game]:
     """
-    Download up to max_games of a user's most recent finished games and return them as a dataframe.
+    Download up to max_games of a user's most recent finished games and return them.
 
     perf_type restricts them to some speeds, e.g. "blitz" or "bullet,blitz". Games that were
     played in a tournament are tagged with it when Lichess names the tournament in their Event
@@ -141,21 +137,13 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
                                  "opening": True, "clocks": False, "evals": False}
     if perf_type:
         params["perfType"] = perf_type
-    cache_path = None
-    if cache_dir:
-        speeds = perf_type.replace(",", "-") if perf_type else "all"
-        cache_path = os.path.join(cache_dir, f"lichess_user_{username}_{speeds}_{max_games}.pgn")
-        if not refresh and os.path.exists(cache_path):
-            return read_pgn([cache_path])
-
-    pgn = fetch_pgn(build_url(f"/games/user/{username}", params), token, opener)
-    if cache_path:
-        _write_cache(cache_path, pgn)
-    return read_pgn_text(pgn)
+    url = build_url(f"/games/user/{username}", params)
+    speeds = perf_type.replace(",", "-") if perf_type else "all"
+    pgn = read_through(_cache_path(cache_dir, f"lichess_user_{username}_{speeds}_{max_games}.pgn"),
+                       lambda: fetch_pgn(url, token, opener), refresh)
+    return list(read_pgn_text(pgn))
 
 
-def _write_cache(path: str, pgn: str) -> None:
-    """Save downloaded PGN text at path, creating its folder if needed."""
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(pgn)
+def _cache_path(cache_dir: Optional[str], filename: str) -> Optional[str]:
+    """Return where a download is cached, or None if caching is off."""
+    return os.path.join(cache_dir, filename) if cache_dir else None

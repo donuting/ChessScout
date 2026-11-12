@@ -7,13 +7,13 @@ All text is produced by views.py.
 """
 from typing import Optional
 
-from chessscout.position_graph import MoveEdge, Position
-from chessscout.views import (format_help, format_move_table, format_path, format_stats,
-                              format_timecontrols, format_tree)
+from chessscout.interfaces.cli.views import (format_help, format_move_table, format_path, format_stats,
+                                             format_timecontrols, format_tree)
+from chessscout.services.explorer import MOVE_VIEWS, available_time_controls, list_moves
+from chessscout.services.position_graph import MoveEdge, Position
 
 EXIT_COMMANDS = ('exit', 'quit')
 COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols', *EXIT_COMMANDS]
-LS_PARAMETERS = ('asc', 'desc', 'played')
 
 
 class Traverser:
@@ -75,8 +75,8 @@ class Traverser:
         Attempts to handle the command and parameter.
         """
         if command == 'ls':
-            if param and param not in LS_PARAMETERS:  # If the parameter was invalid
-                print(f"ls: Expected no parameter or one of {list(LS_PARAMETERS)}, got {param}")
+            if param and param not in MOVE_VIEWS:  # If the parameter was invalid
+                print(f"ls: Expected no parameter or one of {list(MOVE_VIEWS)}, got {param}")
                 return
             self.ls(param)
         elif command in {'info', 'stats'}:
@@ -141,10 +141,9 @@ class Traverser:
 
     def timecontrols(self) -> None:
         """
-        Print the time controls that appear in the loaded games. (-1 marks games with an
-        unknown time control; it is not one you can choose.)
+        Print the time controls that appear in the loaded games.
         """
-        print(format_timecontrols(tc for tc in self._home.stats.time_controls if tc > 0))
+        print(format_timecontrols(available_time_controls(self._home)))
 
     def output_tree(self, max_depth: Optional[int] = None) -> None:
         """
@@ -173,15 +172,7 @@ class Traverser:
         if tc is None:
             return
 
-        next_moves = self._current.moves
-        if param == "asc":
-            next_moves = sorted(next_moves, key=lambda edge: edge.get_playrate(tc))
-        elif param == "desc":
-            next_moves = sorted(next_moves, key=lambda edge: edge.get_playrate(tc), reverse=True)
-        elif param == "played":
-            next_moves = [edge for edge in next_moves if edge.stats.get_plays(tc) > 0]
-
-        print(format_move_table(next_moves, tc))
+        print(format_move_table(list_moves(self._current, tc, param), tc))
 
     def apply_traverse(self, param: Optional[str]) -> bool:
         """

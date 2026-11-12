@@ -9,24 +9,13 @@ Statistics are counted while walking each game through the graph once. A board i
 the first time a move is seen from a position, so building costs about
 (number of games) x (max_plies) dictionary lookups, plus one board update per distinct move.
 """
-from typing import Mapping, Optional
+from typing import Iterable, Mapping, Optional
 
 import chess
-import pandas as pd
 
-from chessscout.position_graph import Position
-
-
-def position_key(board: chess.Board) -> str:
-    """
-    Return a string identifying the board's position: piece placement, side to move, castling
-    rights and any legal en passant capture. These decide which moves are possible. Move counters
-    are left out, so the same position reached by different move orders has the same key.
-
-    >>> position_key(chess.Board())
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
-    """
-    return board.epd(en_passant="legal")
+from chessscout.domain.game import Game
+from chessscout.domain.position import position_key
+from chessscout.services.position_graph import Position
 
 
 def index_openings_by_position(openings: Mapping[tuple[str, ...], str]) -> dict[str, str]:
@@ -49,13 +38,11 @@ def index_openings_by_position(openings: Mapping[tuple[str, ...], str]) -> dict[
     return names
 
 
-def build_graph(games: pd.DataFrame, openings: Optional[Mapping[tuple[str, ...], str]] = None,
+def build_graph(games: Iterable[Game], openings: Optional[Mapping[tuple[str, ...], str]] = None,
                 max_plies: int = 5) -> Position:
     """
     Return the starting Position of the graph for the given games, following each game for at
     most max_plies moves (a "ply" is one player's move, so 1. e4 e5 is two plies).
-
-    games needs the columns 'moves' (a list of moves), 'time_control' and 'winner'.
 
     openings maps move sequences to opening names, used to name the matching positions.
     """
@@ -64,15 +51,13 @@ def build_graph(games: pd.DataFrame, openings: Optional[Mapping[tuple[str, ...],
     root = Position(start_key, names.get(start_key))
     positions = {start_key: root}
 
-    for moves, tc, winner in zip(games['moves'].tolist(), games['time_control'].tolist(),
-                                 games['winner'].tolist()):
-        if isinstance(moves, list):  # otherwise a game with no readable moves
-            _record_game(root, moves[:max_plies], tc, winner, positions, names)
+    for game in games:
+        _record_game(root, game, max_plies, positions, names)
     return root
 
 
-def _record_game(root: Position, moves: list[str], tc: int, winner: str,
-                 positions: dict[str, Position], names: Mapping[str, str]) -> None:
+def _record_game(root: Position, game: Game, max_plies: int, positions: dict[str, Position],
+                 names: Mapping[str, str]) -> None:
     """
     Walk one game through the graph, counting it on every position and move it passes.
 
@@ -80,10 +65,10 @@ def _record_game(root: Position, moves: list[str], tc: int, winner: str,
     it already visited. So the play rates of the moves from a position can never add up to more
     than 100%. The walk also ends at an illegal move, keeping what was counted before it.
     """
-    root.stats.record_game(tc, winner)
+    root.stats.record_game(game.time_control, game.result)
     visited = {root.key}
     node = root
-    for san in moves:
+    for san in game.moves[:max_plies]:
         edge = node.get_move(san)
         target = edge.target if edge is not None else _position_after(node, san, positions, names)
         if target is None or target.key in visited:
@@ -91,8 +76,8 @@ def _record_game(root: Position, moves: list[str], tc: int, winner: str,
         if edge is None:
             edge = node.add_move(san, target)
         visited.add(target.key)
-        edge.stats.record_game(tc, winner)
-        target.stats.record_game(tc, winner)
+        edge.stats.record_game(game.time_control, game.result)
+        target.stats.record_game(game.time_control, game.result)
         node = target
 
 

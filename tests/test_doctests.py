@@ -3,10 +3,12 @@ import doctest
 
 import pytest
 
-from chessscout import game_reader, graph_builder, lichess_api, openings_reader, traverser, views
+from chessscout.domain import position
+from chessscout.ingest import lichess, openings, pgn
+from chessscout.interfaces.cli import shell, views
 
 
-@pytest.mark.parametrize("module", [game_reader, graph_builder, lichess_api, openings_reader, traverser, views])
+@pytest.mark.parametrize("module", [lichess, openings, pgn, position, shell, views])
 def test_docstring_examples(module):
     result = doctest.testmod(module)
     assert result.failed == 0
