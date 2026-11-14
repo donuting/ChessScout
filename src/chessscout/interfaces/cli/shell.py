@@ -1,5 +1,5 @@
 """
-Traverser is the class that takes in a position graph and allows for user interaction.
+Traverser is the class that lets the user move through the positions the games reached.
 
 Commands emulate navigation of a filesystem using the terminal; directories are positions.
 The Traverser is the controller: it parses commands, works out what to show, and prints it.
@@ -9,8 +9,7 @@ from typing import Optional
 
 from chessscout.interfaces.cli.views import (format_help, format_move_table, format_path, format_stats,
                                              format_timecontrols, format_tree)
-from chessscout.services.explorer import MOVE_VIEWS, available_time_controls, list_moves
-from chessscout.services.position_graph import MoveEdge, Position
+from chessscout.services.explorer import MOVE_VIEWS, Explorer
 
 EXIT_COMMANDS = ('exit', 'quit')
 COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols', *EXIT_COMMANDS]
@@ -18,41 +17,36 @@ COMMANDS = ['ls', 'cd', 'tree', 'info', 'settc', 'help', 'stats', 'timecontrols'
 
 class Traverser:
     """
-    A class that binds with a position graph to allow for user traversal and displaying stats.
+    A class that binds with an Explorer to allow for user traversal and displaying stats.
 
     Different timecontrols can be selected when displaying stats.
     """
     # Private Instance Attributes:
-    # - _home: The "home directory". That is, the starting position
-    # - _route: The moves taken from _home to the current position. A position can be reached
-    #   in several ways, so this is what tells 'cd ..' which way we came.
+    # - _explorer: Answers every question about the games
+    # - _route: The moves played from the start to the current position. A position can be
+    #   reached in several ways, so this is what tells 'cd ..' which way we came.
     # - _timecontrol: The current global timecontrol, or None if none has been set yet.
     #   Every command that needs one resolves it to a plain int first (see _resolve_tc), so
     #   nothing below that point has to deal with None.
-    _home: Position
-    _route: list[MoveEdge]
+    _explorer: Explorer
+    _route: list[str]
     _timecontrol: Optional[int]
 
-    def __init__(self, home: Position, default_tc: Optional[int] = None) -> None:
+    def __init__(self, explorer: Explorer, default_tc: Optional[int] = None) -> None:
         """
-        Create and bind a Traverser's home to the given position.
+        Create a Traverser at the starting position of the explorer's games.
 
         Sets the default time control to the given one, if provided. Otherwise, have no timecontrol
         set.
         """
-        self._home = home
+        self._explorer = explorer
         self._route = []
         self._timecontrol = default_tc
-
-    @property
-    def _current(self) -> Position:
-        """Return the position the traverser is currently in."""
-        return self._route[-1].target if self._route else self._home
 
     def interactive(self) -> None:
         """
         Start the interactivitiy of the Traverser, allowing for user input to navigate through the
-        binded graph. Ends on 'exit'/'quit', end of input, or Ctrl-C.
+        positions. Ends on 'exit'/'quit', end of input, or Ctrl-C.
         """
         while True:
             try:
@@ -113,7 +107,7 @@ class Traverser:
             return
         self._timecontrol = tc
         print(f"Set global timecontrol to {tc}.")
-        if tc not in self._home.stats.time_controls:
+        if tc not in self._explorer.time_controls():
             print(f"Warning: no games with time control {tc} in this dataset (see 'timecontrols').")
 
     def _resolve_tc(self, command: str, param: Optional[str] = None) -> Optional[int]:
@@ -143,20 +137,19 @@ class Traverser:
         """
         Print the time controls that appear in the loaded games.
         """
-        print(format_timecontrols(available_time_controls(self._home)))
+        print(format_timecontrols(self._explorer.time_controls()))
 
     def output_tree(self, max_depth: Optional[int] = None) -> None:
         """
         Output the moves RELATIVE to the current position, optionally only max_depth levels deep.
         """
-        move = self._route[-1].san if self._route else None
-        print(format_tree(self._current, max_depth, move))
+        print(format_tree(self._explorer.tree(tuple(self._route), max_depth)))
 
     def output_stats(self, tc: int) -> None:
         """
         Print out the statistics for the current position, for the given time control.
         """
-        print(format_stats(self._current, tc, self._route))
+        print(format_stats(self._explorer.position(tuple(self._route), tc), tc))
 
     def ls(self, param: Optional[str] = None) -> None:
         """
@@ -172,7 +165,7 @@ class Traverser:
         if tc is None:
             return
 
-        print(format_move_table(list_moves(self._current, tc, param), tc))
+        print(format_move_table(self._explorer.moves(tuple(self._route), tc, param)))
 
     def apply_traverse(self, param: Optional[str]) -> bool:
         """
@@ -193,7 +186,7 @@ class Traverser:
         self._route = route
         return True
 
-    def _resolve_path(self, param: Optional[str]) -> Optional[list[MoveEdge]]:
+    def _resolve_path(self, param: Optional[str]) -> Optional[list[str]]:
         """Return the route that the path param leads to, or None if it doesn't exist. Moves nothing."""
         if param is None or not param.strip():
             return []
@@ -207,15 +200,14 @@ class Traverser:
             elif part == '..':
                 route = route[:-1]
             else:
-                edge = (route[-1].target if route else self._home).get_move(part)
-                if edge is None:
+                if not self._explorer.can_play(tuple(route), part):
                     return None
-                route.append(edge)
+                route.append(part)
         return route
 
     def _path_to_str(self) -> str:
         """Return the current route as a path, e.g. '/e4/e5'."""
-        return format_path([edge.san for edge in self._route])
+        return format_path(self._route)
 
 
 def parse_command(command: str) -> tuple[str, Optional[str]]:

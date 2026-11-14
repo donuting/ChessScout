@@ -109,7 +109,9 @@ def test_select_source_lichess_tournament_path(monkeypatch):
     monkeypatch.setattr(cli.game_service, "download_tournament",
                         lambda tournament: make_games([(["e4"], 180, "white", tournament)]))
     feed_inputs(monkeypatch, ["2", "45UeSiXu, tqzGNmOv"])
-    assert [game.tournament for game in cli.select_source()] == ["45UeSiXu", "tqzGNmOv"]
+    games = cli.select_source()
+    assert isinstance(games, list)
+    assert [game.tournament for game in games] == ["45UeSiXu", "tqzGNmOv"]
 
 
 def test_select_source_lichess_user_path(monkeypatch):
@@ -141,7 +143,7 @@ def test_main_runs_end_to_end_from_a_pgn_file(monkeypatch, capsys, tmp_path):
     pgn.write_text('[TimeControl "300+0"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'
                    '[TimeControl "300+0"]\n[Result "0-1"]\n\n1. d4 d5 0-1\n', encoding="utf-8")
     feed_inputs(monkeypatch, ["4", "1", str(pgn), "cd e4", "stats", "exit"])
-    cli.main()
+    cli.main([])
     out = capsys.readouterr().out
     assert "Loaded 2 games." in out
     assert "Chosen Timecontrol: 300" in out
@@ -164,4 +166,45 @@ def test_main_leaves_quietly_when_input_ends(monkeypatch, interrupt):
         raise interrupt
 
     monkeypatch.setattr(builtins, "input", stop)
-    cli.main()  # must simply return
+    cli.main([])  # must simply return
+
+
+def test_build_table_command(tmp_path, capsys):
+    pgn = tmp_path / "games.pgn"
+    pgn.write_text('[TimeControl "300+0"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'
+                   '[TimeControl "300+0"]\n[Result "0-1"]\n\n1. d4 d5 0-1\n', encoding="utf-8")
+    out = str(tmp_path / "moves")
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["build-table", str(pgn), "--out", out, "--max-plies", "4"])
+    assert exit_info.value.code == 0
+    assert "Wrote 6 rows from 2 games" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exit_info:  # the table is there now
+        cli.main(["build-table", str(pgn), "--out", out])
+    assert exit_info.value.code == 1
+    assert "already has data" in capsys.readouterr().err
+
+
+def test_select_source_opens_a_moves_table(monkeypatch, tmp_path):
+    from chessscout.storage.moves_table import write_games
+    write_games(str(tmp_path / "moves"), make_games(), 5)
+    feed_inputs(monkeypatch, ["4", str(tmp_path / "moves")])
+    assert cli.select_source() == str(tmp_path / "moves")
+
+
+def test_select_source_rejects_a_folder_without_a_table(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(cli.game_service, "load_pgn_files", lambda files: make_games())
+    feed_inputs(monkeypatch, ["4", str(tmp_path / "empty"), "1", "mine.pgn"])
+    cli.select_source()
+    assert "Could not load games: no moves table in" in capsys.readouterr().out
+
+
+def test_main_explores_a_table_built_with_build_table(monkeypatch, capsys, tmp_path):
+    pgn = tmp_path / "games.pgn"
+    pgn.write_text('[TimeControl "300+0"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n'
+                   '[TimeControl "300+0"]\n[Result "0-1"]\n\n1. e4 c5 0-1\n', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cli.main(["build-table", str(pgn), "--out", str(tmp_path / "moves")])
+    feed_inputs(monkeypatch, ["4", "4", str(tmp_path / "moves"), "cd e4", "ls", "exit"])
+    cli.main([])
+    out = capsys.readouterr().out
+    assert "e5" in out and "c5" in out and "50.0%" in out

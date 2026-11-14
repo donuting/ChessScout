@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Optional
 
@@ -19,11 +20,14 @@ class Game:
     One game of chess. Anything a source doesn't provide is None.
 
     Attributes:
-    - moves: The moves in standard algebraic notation
+    - moves: The moves in standard algebraic notation. A reader may keep only the first few.
     - result: How the game ended, or None if it is unfinished or unknown
     - time_control: Starting time per player, in seconds
     - increment: Seconds added per move
+    - white, black: The players' names
     - white_rating, black_rating: The players' ratings
+    - played_at: When the game started, in UTC
+    - game_id: The source's id for the game (Lichess's 8-character id)
     - opening: The opening's name, according to the source
     - termination: How the game ended, according to the source (e.g. "Normal")
     - tournament: The id of the Lichess tournament the game was played in
@@ -32,8 +36,12 @@ class Game:
     result: Optional[Result] = None
     time_control: Optional[int] = None
     increment: Optional[int] = None
+    white: Optional[str] = None
+    black: Optional[str] = None
     white_rating: Optional[int] = None
     black_rating: Optional[int] = None
+    played_at: Optional[datetime] = None
+    game_id: Optional[str] = None
     opening: Optional[str] = None
     termination: Optional[str] = None
     tournament: Optional[str] = None

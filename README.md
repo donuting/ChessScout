@@ -36,6 +36,9 @@ When you start the app, you choose where the games come from:
 | 1 | **Your own `.pgn` files**, as a comma-separated list of paths. |
 | 2 | **Lichess tournament(s)**, downloaded by id or URL (e.g. `45UeSiXu` or `https://lichess.org/tournament/45UeSiXu`). |
 | 3 | **A Lichess user's recent games**, optionally limited to some speeds (e.g. `blitz` or `bullet,blitz`). |
+| 4 | **A moves table** made with `chessscout build-table` (see [Building the moves table](#building-the-moves-table)), for data too large to load each time. |
+
+Games from choices 1 to 3 are stored as a temporary moves table for the session, so every choice is explored the same way.
 
 **Lichess downloads.** Downloaded games are saved in `data/games/` under the folder you run from, and reused on later runs. Public games need no login. If you want a higher rate limit, set a personal token in the `LICHESS_TOKEN` environment variable.
 
@@ -75,8 +78,9 @@ The explorer uses filesystem commands to move between positions. If you've used 
 
 - A **position's** numbers (`stats`) cover every game that reached it, by any move order. If several moves lead to it, `stats` says so.
 - A **move's** numbers (a row of `ls`) cover the games that played that move from this position. Its playrate is the share of the games at this position that chose it.
+- `ls` and `tree` list moves most played first, over all time controls.
 - `tree` writes out each position's moves once. If a position comes up again through another move order, it's marked `(transposition, see above)`.
-- A game counts once per position. If it returns to a position it has already visited, it stops being counted there.
+- A game counts once per position. If it returns to a position it has already visited, it stops being counted from there. The move that led back still counts, as it was played from the position before.
 
 ### Reading the prompt
 
@@ -102,6 +106,16 @@ d5            32.62%      45.65%        54.35%        0.0%       Zukertort Openi
 
 So _for these games, at this time control_, the most common reply to `Nf3` is `d5`, chosen about 33% of the time.
 
+## Building the moves table
+
+For larger data, such as the monthly dumps at [database.lichess.org](https://database.lichess.org), `build-table` writes a moves table of Parquet files that DuckDB queries directly. Explore it with choice 4.
+
+```
+chessscout build-table lichess_db_standard_rated_2026-10.pgn.zst --out data/moves --workers 4 --max-games 1000000
+```
+
+Each game is followed for 20 moves by default (`--max-plies`). Add `--allow-truncated` to read a partly downloaded file, and `--append` to add to an existing table. When it finishes, each month is merged into one sorted file, which makes lookups about 5 times faster. That needs free disk space about the size of the month, and `--no-compact` skips it.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:
@@ -113,7 +127,7 @@ pyright
 lint-imports
 ```
 
-The tests need no game files. They cover command parsing, navigation, edge cases such as missing time controls and unusual PGN headers, and merging of positions. The graph is also checked against a brute-force count that replays every game on a board. The Lichess download code is tested against a fake server.
+The tests need no game files. They cover command parsing, navigation, edge cases such as missing time controls and unusual PGN headers, and merging of positions. The moves table is also checked against a brute-force count that replays every game on a board. The Lichess download code is tested against a fake server.
 
 `lint-imports` fails if an import breaks the layering described below. All three run on every push and pull request through GitHub Actions (`.github/workflows/ci.yml`), on Python 3.10, 3.11 and 3.12.
 
@@ -125,7 +139,8 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 | ----- | ---- |
 | `interfaces/` | Ways of using the app. Currently the CLI: prompts, commands and all text shown to the user. |
 | `services/` | What the app does: loading and choosing games, and exploring positions. |
-| `ingest/` | Getting games and opening names in: PGN files, the Lichess API and its cache. |
+| `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
+| `storage/` | The moves table: Parquet files, written and queried with DuckDB. |
 | `domain/` | Core chess concepts: games, results and position identity. |
 
 ## Roadmap
@@ -133,7 +148,7 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 The goal is an opponent scout: enter a Lichess username, and see what that player is likely to play and where they underperform, with an honest measure of confidence.
 
 - [x] **Foundation:** installable package, works from a fresh clone, position-based statistics.
-- [ ] **Data pipeline:** process Lichess database files at scale, keeping ratings and clock times.
+- [x] **Data pipeline:** a Parquet moves table built from Lichess database files, queried with DuckDB, which the explorer runs on.
 - [ ] **Baselines:** measure how well move popularity and a player's own history predict their next move.
 - [ ] **Neural model:** predict human moves from the position and rating.
 - [ ] **Personalisation:** adapt predictions to one player from a limited number of games.

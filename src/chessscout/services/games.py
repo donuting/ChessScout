@@ -5,6 +5,7 @@ from typing import Iterable, Optional
 from chessscout.domain.game import Game
 from chessscout.ingest.lichess import fetch_tournament_games, fetch_user_games
 from chessscout.ingest.pgn import read_pgn
+from chessscout.storage.moves_table import WriteResult, write_games
 
 # How a game with no tournament appears when listing and choosing tournaments
 NO_TOURNAMENT = "N/A"
@@ -25,6 +26,11 @@ def download_user_games(username: str, max_games: int, speeds: Optional[str] = N
     return fetch_user_games(username, max_games, speeds)
 
 
+def store_games(games: Iterable[Game], folder: str, max_plies: int) -> WriteResult:
+    """Write the games to a moves table in folder, following each for at most max_plies moves."""
+    return write_games(folder, games, max_plies)
+
+
 def filter_games(games: list[Game], tournaments: Optional[Iterable[str]] = None,
                  time_controls: Optional[Iterable[int]] = None) -> list[Game]:
     """
@@ -42,10 +48,3 @@ def count_by_tournament(games: Iterable[Game]) -> dict[str, int]:
     """Return how many games each tournament has, most games first."""
     return dict(Counter(game.tournament or NO_TOURNAMENT for game in games).most_common())
 
-
-def most_common_time_control(games: Iterable[Game]) -> Optional[int]:
-    """Return the known time control that most games used (ties: the smaller one), or None."""
-    counts = Counter(game.time_control for game in games if game.time_control)
-    if not counts:
-        return None
-    return min(counts, key=lambda tc: (-counts[tc], tc))

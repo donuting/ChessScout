@@ -1,12 +1,12 @@
-"""The view layer: pure functions from data to text."""
+"""The view layer: pure functions from reports to text."""
 import pytest
 
 from chessscout.interfaces.cli.shell import COMMANDS
 from chessscout.interfaces.cli.views import (HELP_ENTRIES, format_help, format_move_table, format_path, format_stats,
                                              format_timecontrols, format_tree, percentify)
-from chessscout.services.graph_builder import build_graph
-from chessscout.services.position_graph import Position
-from tests.conftest import CYCLE_ROWS, follow, make_games
+from chessscout.services.explorer import PositionReport
+from chessscout.storage.moves_table import Outcomes
+from tests.conftest import CYCLE_ROWS
 
 
 @pytest.mark.parametrize("value, expected", [(0.7321, "73.21%"), (0.0, "0.0%"), (1.0, "100.0%"), (0.25, "25.0%")])
@@ -28,10 +28,8 @@ def cells(text: str, row: int) -> list[str]:
     return text.splitlines()[row].split()
 
 
-def test_format_stats_for_a_named_opening(graph):
-    edge = graph.get_move("e4")
-    out = format_stats(edge.target, 180, [edge])
-    lines = out.splitlines()
+def test_format_stats_for_a_named_opening(explorer):
+    lines = format_stats(explorer.position(("e4",), 180), 180).splitlines()
     assert lines[0] == "King's Pawn Game"
     assert lines[1] == "Move sequence: ['e4']"
     assert lines[2] == "Chosen Timecontrol: 180"
@@ -43,36 +41,38 @@ def test_format_stats_for_a_named_opening(graph):
     assert lines[8] == "Players played this 66.67% of the time after the previous move."
 
 
-def test_format_stats_unnamed_position_says_not_an_opening(graph):
-    assert format_stats(follow(graph, "e4", "c5"), 180).splitlines()[0] == "Not an opening"
+def test_format_stats_unnamed_position_says_not_an_opening(explorer):
+    assert format_stats(explorer.position(("e4", "c5"), 180), 180).splitlines()[0] == "Not an opening"
 
 
-def test_format_stats_root_has_no_previous_move_line(graph):
-    out = format_stats(graph, 180)
+def test_format_stats_root_has_no_previous_move_line(explorer):
+    out = format_stats(explorer.position((), 180), 180)
     assert "PLAYS: 6" in out
     assert "previous move" not in out
 
 
-def test_format_stats_with_no_games_for_the_time_control(graph):
-    out = format_stats(graph, 300)
+def test_format_stats_with_no_games_for_the_time_control(explorer):
+    out = format_stats(explorer.position((), 300), 300)
     assert out.splitlines()[-1] == "<NO DATA FOR TC 300 SECONDS>"
     assert "PERCENT" not in out
 
 
 def test_format_stats_of_an_empty_position():
-    assert "<NO DATA FOR TC 180 SECONDS>" in format_stats(Position("start"), 180)
+    report = PositionReport((), None, Outcomes(0, 0, 0, 0), None, 0)
+    assert "<NO DATA FOR TC 180 SECONDS>" in format_stats(report, 180)
 
 
 def test_format_stats_says_when_it_combines_move_orders(transposed):
-    assert "Transposition: 2 different moves lead here" in format_stats(follow(transposed, "d4", "Nf6", "c4"), 180)
+    out = format_stats(transposed.position(("d4", "Nf6", "c4"), 180), 180)
+    assert "Transposition: 2 different moves lead here" in out
 
 
-def test_format_stats_says_nothing_about_transpositions_otherwise(graph):
-    assert "Transposition" not in format_stats(follow(graph, "e4"), 180)
+def test_format_stats_says_nothing_about_transpositions_otherwise(explorer):
+    assert "Transposition" not in format_stats(explorer.position(("e4",), 180), 180)
 
 
-def test_format_move_table_rows(graph):
-    out = format_move_table(graph.moves, 180)
+def test_format_move_table_rows(explorer):
+    out = format_move_table(explorer.moves((), 180))
     assert cells(out, 0) == ["NEXT", "MOVE", "PLAYRATE", "WHITE", "WIN", "BLACK", "WIN", "DRAW", "NAME"]
     assert cells(out, 1)[:5] == ["e4", "66.67%", "25.0%", "25.0%", "25.0%"]
     assert cells(out, 1)[5:] == ["King's", "Pawn", "Game"]
@@ -81,30 +81,29 @@ def test_format_move_table_rows(graph):
 
 def test_format_move_table_reports_the_games_that_played_the_move(transposed):
     """A move's results are its own games', not those of every game reaching the next position."""
-    # c4 reaches the merged position too, but only 1 of its 3 games went through d4's route.
-    row = format_move_table(transposed.moves, 180).splitlines()
-    by_move = {line.split()[0]: line.split() for line in row[1:]}
+    rows = format_move_table(transposed.moves((), 180)).splitlines()
+    by_move = {line.split()[0]: line.split() for line in rows[1:]}
     assert by_move["d4"][1:3] == ["33.33%", "100.0%"]
     assert by_move["c4"][1:3] == ["66.67%", "0.0%"]
 
 
-def test_format_move_table_has_no_trailing_whitespace(graph):
-    assert all(line == line.rstrip() for line in format_move_table(graph.moves, 180).splitlines())
+def test_format_move_table_has_no_trailing_whitespace(explorer):
+    assert all(line == line.rstrip() for line in format_move_table(explorer.moves((), 180)).splitlines())
 
 
 def test_format_move_table_empty():
-    assert format_move_table([], 180) == "There's no more moves to list..."
+    assert format_move_table([]) == "There's no more moves to list..."
 
 
-def test_format_move_table_marks_unnamed_moves(graph):
-    rows = format_move_table(follow(graph, "e4").moves, 180).splitlines()[1:]
+def test_format_move_table_marks_unnamed_moves(explorer):
+    rows = format_move_table(explorer.moves(("e4",), 180)).splitlines()[1:]
     by_move = {row.split()[0]: row for row in rows}
     assert by_move["c5"].endswith("(None)")
     assert by_move["e5"].endswith("Open Game")
 
 
-def test_format_tree_from_the_root(graph):
-    assert format_tree(graph).splitlines() == [
+def test_format_tree_from_the_root(explorer):
+    assert format_tree(explorer.tree(())).splitlines() == [
         "(Root)",
         "    ╚══ e4 | King's Pawn Game",
         "        ╚══ e5 | Open Game",
@@ -115,12 +114,12 @@ def test_format_tree_from_the_root(graph):
     ]
 
 
-def test_format_tree_from_inside_starts_at_indent_zero(graph):
-    assert format_tree(follow(graph, "e4"), move="e4").splitlines()[0] == "╚══ e4 | King's Pawn Game"
+def test_format_tree_from_inside_starts_at_indent_zero(explorer):
+    assert format_tree(explorer.tree(("e4",))).splitlines()[0] == "╚══ e4 | King's Pawn Game"
 
 
-def test_format_tree_depth_limit_marks_cut_branches(graph):
-    assert format_tree(graph, 1).splitlines() == [
+def test_format_tree_depth_limit_marks_cut_branches(explorer):
+    assert format_tree(explorer.tree((), 1)).splitlines() == [
         "(Root)",
         "    ╚══ e4 | King's Pawn Game",
         "        ...",
@@ -129,32 +128,32 @@ def test_format_tree_depth_limit_marks_cut_branches(graph):
     ]
 
 
-def test_format_tree_depth_zero_shows_only_the_node(graph):
-    assert format_tree(graph, 0).splitlines() == ["(Root)", "    ..."]
+def test_format_tree_depth_zero_shows_only_the_node(explorer):
+    assert format_tree(explorer.tree((), 0)).splitlines() == ["(Root)", "    ..."]
 
 
-def test_format_tree_depth_limit_beyond_the_graph_changes_nothing(graph):
-    assert format_tree(graph, 50) == format_tree(graph)
+def test_format_tree_depth_limit_beyond_the_games_changes_nothing(explorer):
+    assert format_tree(explorer.tree((), 50)) == format_tree(explorer.tree(()))
 
 
 def test_format_tree_writes_a_transposed_position_once(transposed):
-    assert format_tree(transposed).splitlines() == [
+    # Most played first: c4 (2 games) before d4 (1 game).
+    assert format_tree(transposed.tree(())).splitlines() == [
         "(Root)",
-        "    ╚══ d4",
+        "    ╚══ c4",
         "        ╚══ Nf6",
-        "            ╚══ c4",
+        "            ╚══ d4",
         "                ╚══ e6",
         "                    ╚══ Nc3",
         "                    ╚══ Nf3",
-        "    ╚══ c4",
+        "    ╚══ d4",
         "        ╚══ Nf6",
-        "            ╚══ d4 (transposition, see above)",
+        "            ╚══ c4 (transposition, see above)",
     ]
 
 
-def test_format_tree_finishes_on_a_cycle():
-    root = build_graph(make_games(CYCLE_ROWS), max_plies=20)
-    assert "(transposition, see above)" in format_tree(root)
+def test_format_tree_finishes_on_a_cycle(explorer_for):
+    assert "(transposition, see above)" in format_tree(explorer_for(CYCLE_ROWS, None, 20).tree(()))
 
 
 def test_format_timecontrols():

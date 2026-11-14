@@ -1,17 +1,24 @@
 """
-Read .pgn games, from files or from text, as Game objects.
+Read .pgn games, from files (plain or Zstandard-compressed, as Lichess publishes them) or from
+text, as Game objects.
 
 Games are produced one at a time, so a large file doesn't have to fit in memory. Nothing is
 read until the games are consumed, including opening the files.
+
+For an opening tool, most of a game's moves are never used, and working out each move is the
+slow part of reading. So readers take max_plies: the moves after that are skipped, not parsed.
 """
 import io
 import os
 import re
-from typing import Iterable, Iterator, Optional, TextIO
+from datetime import datetime, timezone
+from typing import BinaryIO, Iterable, Iterator, Optional, TextIO, Union
 
 import chess
 import chess.pgn
+import zstandard
 
+from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game, Result
 
 _RESULTS = {"1-0": Result.WHITE, "0-1": Result.BLACK, "1/2-1/2": Result.DRAW}
@@ -20,29 +27,128 @@ _RESULTS = {"1-0": Result.WHITE, "0-1": Result.BLACK, "1/2-1/2": Result.DRAW}
 _TIME_CONTROL = re.compile(r"(\d+)(?:\+(\d+))?")
 # Lichess tournament ids are 8 alphanumeric characters
 _TOURNAMENT_URL = re.compile(r"lichess\.org/tournament/([A-Za-z0-9]{8})")
+# A game's own page: https://lichess.org/AbCd1234
+_GAME_URL = re.compile(r"lichess\.org/([A-Za-z0-9]{8})(?![A-Za-z0-9/])")
 # lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn  (the date part is optional)
 _TOURNAMENT_FILENAME = re.compile(r"lichess_tournament_(?:\d{4}\.\d{2}\.\d{2}_)?([A-Za-z0-9]{8})(?![A-Za-z0-9])")
 
 
-def read_pgn(filenames: Iterable[str]) -> Iterator[Game]:
+class TruncatedFileError(GameSourceError):
+    """Raised when a compressed file ends in the middle, e.g. a partial download."""
+
+
+def read_pgn(filenames: Iterable[str], max_plies: Optional[int] = None,
+             allow_truncated: bool = False) -> Iterator[Game]:
     """
-    Yield the games in the given .pgn files.
+    Yield the games in the given .pgn or .pgn.zst files, keeping at most max_plies moves of each.
 
     Each game is tagged with its tournament: the id in its Event header if it has one, otherwise
     the id in the file's name (Lichess names downloads lichess_tournament_<date>_<id>_<name>.pgn).
+
+    A compressed file that ends in the middle raises TruncatedFileError, unless allow_truncated
+    is True: then reading just stops there.
     """
     for filename in filenames:
-        with open(filename, 'r', encoding='utf-8') as f:
-            yield from _read_games(f, tournament_from_filename(filename))
+        with open_pgn(filename, allow_truncated) as handle:
+            yield from _read_games(handle, tournament_from_filename(filename), max_plies)
 
 
-def read_pgn_text(text: str, tournament: Optional[str] = None) -> Iterator[Game]:
+def read_pgn_text(text: str, tournament: Optional[str] = None, max_plies: Optional[int] = None) -> Iterator[Game]:
     """
     Yield the games in PGN text (e.g. a Lichess API response).
 
     tournament tags every game that doesn't name its own tournament in its Event header.
     """
-    yield from _read_games(io.StringIO(text), tournament)
+    yield from _read_games(io.StringIO(text), tournament, max_plies)
+
+
+def open_pgn(filename: str, allow_truncated: bool = False) -> TextIO:
+    """
+    Open a .pgn file for reading, decompressing it on the fly if it ends in .zst.
+
+    A compressed file that ends in the middle raises TruncatedFileError when that point is
+    reached, unless allow_truncated is True: then the text just ends there.
+    """
+    if filename.endswith(".zst"):
+        reader = _ZstdReader(open(filename, "rb"), filename, allow_truncated)
+        return io.TextIOWrapper(io.BufferedReader(reader, 1 << 20), encoding="utf-8", errors="replace")
+    return open(filename, "r", encoding="utf-8")
+
+
+class _ZstdReader(io.RawIOBase):
+    """
+    Decompresses a Zstandard file as it is read. Unlike zstandard's own stream reader, it notices
+    when the file stops before its last frame is complete.
+    """
+
+    def __init__(self, raw: BinaryIO, filename: str, allow_truncated: bool) -> None:
+        self._raw = raw
+        self._filename = filename
+        self._allow_truncated = allow_truncated
+        self._decompressor = zstandard.ZstdDecompressor().decompressobj()
+        self._complete = False  # whether the data so far ends exactly at the end of a frame
+        self._buffer = b""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:  # type: ignore[override]
+        while not self._buffer:
+            if self._decompressor.eof:  # a frame has ended: whatever follows starts the next one
+                pending = self._decompressor.unused_data
+                self._decompressor = zstandard.ZstdDecompressor().decompressobj()
+            else:
+                pending = b""
+            data = pending or self._raw.read(1 << 20)
+            if not data:
+                if not self._complete and not self._allow_truncated:
+                    raise TruncatedFileError(f"{self._filename} ends in the middle")
+                return 0
+            try:
+                self._buffer = self._decompressor.decompress(data)
+            except zstandard.ZstdError as error:
+                raise TruncatedFileError(f"{self._filename} is damaged: {error}") from error
+            self._complete = self._decompressor.eof and not self._decompressor.unused_data
+        size = min(len(buffer), len(self._buffer))
+        buffer[:size] = self._buffer[:size]
+        self._buffer = self._buffer[size:]
+        return size
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+def split_pgn(filename: str, games_per_chunk: int, allow_truncated: bool = False) -> Iterator[tuple[int, str]]:
+    """
+    Yield the file's PGN text in pieces of at most games_per_chunk whole games, with how many
+    games each holds, without parsing it, so the pieces can be read in parallel.
+    """
+    with open_pgn(filename, allow_truncated) as handle:
+        yield from _split_lines(iter(handle), games_per_chunk)
+
+
+def split_pgn_text(text: str, games_per_chunk: int) -> Iterator[tuple[int, str]]:
+    """Like split_pgn, for PGN text already in memory."""
+    yield from _split_lines(iter(text.splitlines(keepends=True)), games_per_chunk)
+
+
+def _split_lines(lines: Iterator[str], games_per_chunk: int) -> Iterator[tuple[int, str]]:
+    """Group PGN lines into pieces of whole games. A game starts at a header line after a non-header line."""
+    chunk: list[str] = []
+    games = 0
+    previous_was_header = False
+    for line in lines:
+        is_header = line.startswith("[")
+        if is_header and not previous_was_header:
+            if games == games_per_chunk:
+                yield games, "".join(chunk)
+                chunk, games = [], 0
+            games += 1
+        previous_was_header = is_header
+        chunk.append(line)
+    if chunk:
+        yield games, "".join(chunk)
 
 
 def tournament_from_filename(filename: str) -> Optional[str]:
@@ -58,29 +164,90 @@ def tournament_from_filename(filename: str) -> Optional[str]:
     return match.group(1) if match else None
 
 
-def _read_games(handle: TextIO, default_tournament: Optional[str]) -> Iterator[Game]:
+_SKIPPED = object()  # what the visitor returns for a game it doesn't read
+
+
+class _GameVisitor(chess.pgn.BaseVisitor[Union[Game, object]]):
     """
-    Yield every game from the open PGN handle.
+    Turns one PGN game into a Game, reading only the mainline's first max_plies moves.
 
-    Games from a variant other than standard chess (Chess960, Crazyhouse, ...) are skipped, as
-    their move sequences aren't comparable openings.
+    Skipped entirely: games of other variants (Chess960, Crazyhouse, ...) and games that start
+    from a set-up position, as their moves aren't comparable openings. Reading stops at the first
+    illegal move, keeping the moves before it.
     """
-    while (game := chess.pgn.read_game(handle)) is not None:
-        if game.headers.get('Variant', 'Standard').lower() == 'standard':
-            yield _to_game(game, default_tournament)
+
+    def __init__(self, default_tournament: Optional[str], max_plies: Optional[int]) -> None:
+        self._default_tournament = default_tournament
+        self._max_plies = max_plies
+        self._headers: dict[str, str] = {}
+        self._moves: list[str] = []
+        self._done = False
+        self._skip = False
+
+    def begin_game(self) -> None:
+        self._headers, self._moves = {}, []
+        self._done = self._max_plies == 0
+        self._skip = False
+
+    def visit_header(self, tagname: str, tagvalue: str) -> None:
+        self._headers[tagname] = tagvalue
+
+    def end_headers(self) -> Optional[chess.pgn.SkipType]:
+        variant = self._headers.get("Variant", "Standard").lower()
+        set_up = self._headers.get("SetUp") == "1" or "FEN" in self._headers
+        if variant != "standard" or set_up:
+            self._skip = True
+            return chess.pgn.SKIP
+        return None
+
+    def begin_variation(self) -> Optional[chess.pgn.SkipType]:
+        return chess.pgn.SKIP
+
+    def parse_san(self, board: chess.Board, san: str) -> chess.Move:
+        if self._done:
+            return chess.Move.null()  # cheap: the moves after max_plies are never used
+        return board.parse_san(san)
+
+    def visit_move(self, board: chess.Board, move: chess.Move) -> None:
+        if self._done:
+            return
+        self._moves.append(board.san(move))
+        if self._max_plies is not None and len(self._moves) >= self._max_plies:
+            self._done = True
+
+    def handle_error(self, error: Exception) -> None:
+        self._done = True
+
+    def result(self) -> Union[Game, object]:
+        if self._skip:
+            return _SKIPPED
+        return _to_game(self._headers, tuple(self._moves), self._default_tournament)
 
 
-def _to_game(game: chess.pgn.Game, default_tournament: Optional[str]) -> Game:
-    """Return the Game for a parsed PGN game."""
-    headers = game.headers
+def _read_games(handle: TextIO, default_tournament: Optional[str], max_plies: Optional[int]) -> Iterator[Game]:
+    """Yield every readable game from the open PGN handle."""
+    while True:
+        game = chess.pgn.read_game(handle, Visitor=lambda: _GameVisitor(default_tournament, max_plies))
+        if game is None:
+            return
+        if isinstance(game, Game):
+            yield game
+
+
+def _to_game(headers: dict[str, str], moves: tuple[str, ...], default_tournament: Optional[str]) -> Game:
+    """Return the Game for a game's headers and moves."""
     time_control, increment = _parse_time_control(headers.get('TimeControl', ''))
     return Game(
-        moves=_get_moves(game),
+        moves=moves,
         result=_RESULTS.get(headers.get('Result', '')),
         time_control=time_control,
         increment=increment,
+        white=_parse_name(headers.get('White', '')),
+        black=_parse_name(headers.get('Black', '')),
         white_rating=_parse_rating(headers.get('WhiteElo', '')),
         black_rating=_parse_rating(headers.get('BlackElo', '')),
+        played_at=_parse_played_at(headers),
+        game_id=_parse_game_id(headers.get('Site', '')),
         opening=headers.get('Opening'),
         termination=headers.get('Termination'),
         tournament=_get_tournament(headers.get('Event', ''), default_tournament),
@@ -117,6 +284,41 @@ def _parse_rating(text: str) -> Optional[int]:
     return int(text) if text.isdecimal() else None
 
 
+def _parse_name(text: str) -> Optional[str]:
+    """Return a player's name, or None for PGN's placeholder "?"."""
+    return text if text and text != "?" else None
+
+
+def _parse_played_at(headers: dict[str, str]) -> Optional[datetime]:
+    """
+    Return when the game started, from UTCDate and UTCTime (or Date), or None if unknown.
+
+    >>> _parse_played_at({"UTCDate": "2026.10.01", "UTCTime": "00:00:12"})
+    datetime.datetime(2026, 10, 1, 0, 0, 12, tzinfo=datetime.timezone.utc)
+    >>> _parse_played_at({"Date": "2026.??.??"}) is None
+    True
+    """
+    date = headers.get("UTCDate") or headers.get("Date", "")
+    time = headers.get("UTCTime", "00:00:00")
+    try:
+        return datetime.strptime(f"{date} {time}", "%Y.%m.%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _parse_game_id(site: str) -> Optional[str]:
+    """
+    Return the Lichess game id from a Site header, or None.
+
+    >>> _parse_game_id("https://lichess.org/AbCd1234")
+    'AbCd1234'
+    >>> _parse_game_id("Chess.com") is None
+    True
+    """
+    match = _GAME_URL.search(site)
+    return match.group(1) if match else None
+
+
 def _get_tournament(event: str, default: Optional[str]) -> Optional[str]:
     """
     Return the tournament id named in the Event header (Lichess writes e.g.
@@ -131,13 +333,3 @@ def _get_tournament(event: str, default: Optional[str]) -> Optional[str]:
     """
     match = _TOURNAMENT_URL.search(event)
     return match.group(1) if match else default
-
-
-def _get_moves(game: chess.pgn.Game) -> tuple[str, ...]:
-    """Return the mainline of the game as moves in standard algebraic notation."""
-    moves = []
-    board = game.board()
-    for move in game.mainline_moves():
-        moves.append(board.san(move))
-        board.push(move)
-    return tuple(moves)
