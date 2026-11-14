@@ -11,11 +11,12 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
-from chessscout.ingest.cache import read_through
+from chessscout.ingest.cache import read_text, read_through, write_text
 from chessscout.ingest.pgn import read_pgn_text
 
 API_ROOT = "https://lichess.org/api"
@@ -122,26 +123,114 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
                      cache_dir: Optional[str] = DEFAULT_CACHE_DIR, refresh: bool = False,
                      token: Optional[str] = None, opener: Opener = urllib.request.urlopen) -> list[Game]:
     """
-    Download up to max_games of a user's most recent finished games and return them.
+    Download up to max_games of a user's most recent finished games and return them, newest first.
 
     perf_type restricts them to some speeds, e.g. "blitz" or "bullet,blitz". Games that were
     played in a tournament are tagged with it when Lichess names the tournament in their Event
-    header. cache_dir and refresh work as in fetch_tournament_games.
+    header.
+
+    If cache_dir is given, every game downloaded for the user at these speeds is kept there in
+    lichess_user_<name>_<speeds>.pgn. A later call then asks Lichess only for the games started
+    since the newest one saved, plus older ones if it wants more games than are saved. refresh
+    throws the saved games away and downloads again.
     """
     if not _USERNAME.fullmatch(username):
         raise ValueError(f"Not a valid Lichess username: {username!r}")
     if max_games < 1:
         raise ValueError("max_games must be at least 1")
 
-    params: dict[str, object] = {"max": max_games, "finished": True, "moves": True, "tags": True,
+    params: dict[str, object] = {"finished": True, "moves": True, "tags": True,
                                  "opening": True, "clocks": False, "evals": False}
     if perf_type:
         params["perfType"] = perf_type
-    url = build_url(f"/games/user/{username}", params)
+
+    def download(**limits: int) -> list[str]:
+        return split_games(fetch_pgn(build_url(f"/games/user/{username}", {**params, **limits}), token, opener))
+
     speeds = perf_type.replace(",", "-") if perf_type else "all"
-    pgn = read_through(_cache_path(cache_dir, f"lichess_user_{username}_{speeds}_{max_games}.pgn"),
-                       lambda: fetch_pgn(url, token, opener), refresh)
-    return list(read_pgn_text(pgn))
+    path = _cache_path(cache_dir, f"lichess_user_{username.lower()}_{speeds}.pgn")
+    saved = [] if path is None or refresh else split_games(read_text(path) or "")
+    if not all(_started_ms(game) is not None for game in saved):
+        saved = []  # not saved by this function: without start times, download again
+    complete = path is not None and not refresh and os.path.exists(path + _COMPLETE)
+
+    if not saved:
+        games = download(max=max_games)
+        complete = len(games) < max_games
+    else:
+        newer = download(since=_known(_started_ms(saved[0])), max=max_games)
+        saved_ids = {_game_id(game) for game in saved}
+        if len(newer) >= max_games and _game_id(newer[-1]) not in saved_ids:
+            # So many new games that some between them and the saved ones may be missing: start again.
+            games, complete = newer, False
+        else:
+            games = _merge(newer, saved)
+            if len(games) < max_games and not complete:
+                # until includes the oldest saved game, so ask for one more than needed.
+                wanted = max_games - len(games)
+                older = download(until=_known(_started_ms(saved[-1])), max=wanted + 1)
+                before = len(games)
+                games = _merge(games, older)
+                complete = len(games) - before < wanted
+    if path is not None:
+        write_text(path, "".join(games))
+        _set_marker(path + _COMPLETE, complete)
+    return list(read_pgn_text("".join(games[:max_games])))
+
+
+# Saved next to a user's games when they hold the player's whole history at those speeds.
+_COMPLETE = ".complete"
+
+_GAME_START = re.compile(r"\n\s*\n(?=\[)")  # a blank line, then a header
+_HEADER = re.compile(r'^\[(\w+) "([^"]*)"\]', re.MULTILINE)
+
+
+def split_games(pgn: str) -> list[str]:
+    """
+    Return the games in a Lichess PGN export, one text per game, in order. Each ends with a blank
+    line, so joining them gives a PGN file again.
+    """
+    return [part.strip() + "\n\n\n" for part in _GAME_START.split(pgn.strip()) if part.strip()]
+
+
+def _headers(game: str) -> dict[str, str]:
+    return dict(_HEADER.findall(game.split("\n\n", 1)[0]))
+
+
+def _game_id(game: str) -> str:
+    headers = _headers(game)
+    return headers.get("GameId") or headers.get("Site", "") or game
+
+
+def _started_ms(game: str) -> Optional[int]:
+    """
+    Return when the game started, in milliseconds since 1970 as Lichess's since and until take
+    it, or None if its headers don't say.
+    """
+    headers = _headers(game)
+    try:
+        started = datetime.strptime(f"{headers.get('UTCDate')} {headers.get('UTCTime')}", "%Y.%m.%d %H:%M:%S")
+    except ValueError:
+        return None
+    return int(started.replace(tzinfo=timezone.utc).timestamp() * 1000)
+
+
+def _known(value: Optional[int]) -> int:
+    assert value is not None  # saved games were checked to have start times
+    return value
+
+
+def _merge(first: list[str], then: list[str]) -> list[str]:
+    """Return the games of first, then those of then not already in first (by game id)."""
+    seen = {_game_id(game) for game in first}
+    return first + [game for game in then if _game_id(game) not in seen]
+
+
+def _set_marker(path: str, present: bool) -> None:
+    if present:
+        open(path, "w", encoding="utf-8").close()
+    elif os.path.exists(path):
+        os.remove(path)
 
 
 def _cache_path(cache_dir: Optional[str], filename: str) -> Optional[str]:

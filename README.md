@@ -40,7 +40,7 @@ When you start the app, you choose where the games come from:
 
 Games from choices 1 to 3 are stored as a temporary moves table for the session, so every choice is explored the same way.
 
-**Lichess downloads.** Downloaded games are saved in `data/games/` under the folder you run from, and reused on later runs. Public games need no login. If you want a higher rate limit, set a personal token in the `LICHESS_TOKEN` environment variable.
+**Lichess downloads.** Downloaded games are saved in `data/games/` under the folder you run from. A tournament is reused as it is. For a user, a later run asks Lichess only for the games played since, and for older ones if you ask for more games than are saved. Public games need no login. If you want a higher rate limit, set a personal token in the `LICHESS_TOKEN` environment variable.
 
 **Time controls.** A time control is the length of a game in seconds. The explorer starts on the one most common in your games, and the `timecontrols` command lists all the ones present.
 

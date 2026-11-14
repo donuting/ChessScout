@@ -28,7 +28,8 @@ _TIME_CONTROL = re.compile(r"(\d+)(?:\+(\d+))?")
 # Lichess tournament ids are 8 alphanumeric characters
 _TOURNAMENT_URL = re.compile(r"lichess\.org/tournament/([A-Za-z0-9]{8})")
 # A game's own page: https://lichess.org/AbCd1234
-_GAME_URL = re.compile(r"lichess\.org/([A-Za-z0-9]{8})(?![A-Za-z0-9/])")
+_GAME_URL = re.compile(r"lichess\.org/(?:game/)?([A-Za-z0-9]{8})(?![A-Za-z0-9/])")
+_GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
 # lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn  (the date part is optional)
 _TOURNAMENT_FILENAME = re.compile(r"lichess_tournament_(?:\d{4}\.\d{2}\.\d{2}_)?([A-Za-z0-9]{8})(?![A-Za-z0-9])")
 
@@ -247,7 +248,7 @@ def _to_game(headers: dict[str, str], moves: tuple[str, ...], default_tournament
         white_rating=_parse_rating(headers.get('WhiteElo', '')),
         black_rating=_parse_rating(headers.get('BlackElo', '')),
         played_at=_parse_played_at(headers),
-        game_id=_parse_game_id(headers.get('Site', '')),
+        game_id=_parse_game_id(headers.get('Site', ''), headers.get('GameId', '')),
         opening=headers.get('Opening'),
         termination=headers.get('Termination'),
         tournament=_get_tournament(headers.get('Event', ''), default_tournament),
@@ -306,15 +307,22 @@ def _parse_played_at(headers: dict[str, str]) -> Optional[datetime]:
         return None
 
 
-def _parse_game_id(site: str) -> Optional[str]:
+def _parse_game_id(site: str, game_id: str = "") -> Optional[str]:
     """
-    Return the Lichess game id from a Site header, or None.
+    Return the Lichess game id from a GameId header, or else a Site header, or None. Lichess
+    has written Site both as lichess.org/<id> and lichess.org/game/<id>.
 
     >>> _parse_game_id("https://lichess.org/AbCd1234")
     'AbCd1234'
+    >>> _parse_game_id("https://lichess.org/game/E8JniiqK")
+    'E8JniiqK'
+    >>> _parse_game_id("", "E8JniiqK")
+    'E8JniiqK'
     >>> _parse_game_id("Chess.com") is None
     True
     """
+    if _GAME_ID.fullmatch(game_id):
+        return game_id
     match = _GAME_URL.search(site)
     return match.group(1) if match else None
 
