@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes where ChessScout is heading and why. The layers are in place, but the moves table isn't built yet: [Getting there](#getting-there) lists the remaining steps. Decisions marked **to validate** rest on assumptions that need measuring in Phase 1.
+This document describes ChessScout's design and why. Phase 1 is complete: the layers are in place, and the explorer runs on the moves table. Decisions marked **to validate** rest on assumptions that need measuring in Phase 1.
 
 ## What we're building
 
@@ -61,22 +61,29 @@ Online (per player): username -> fetch new games -> update their cache -> load s
 
 ### Moves table
 
-Each row is one move in one game:
+Each row is one position in one game, and the move played from it. Implemented in `storage/moves_table.py`.
 
 | Column | Notes |
 | ------ | ----- |
-| `game_id` | |
-| `ply` | Move number, counting each player's move separately |
-| `position_hash` | The position before the move (see [Position identity](#position-identity)) |
-| `move` | |
-| `player`, `color` | Who played this move |
-| `rating` | The player's rating at the time |
-| `time_control`, `increment` | The increment is currently dropped, and needs fixing |
-| `played_at` | Used for partitioning and for time-based train/test splits |
-| `result` | |
-| `is_repeat` | True if this game already visited the position |
+| `game_id` | Lichess's id, or one derived from the game's contents |
+| `ply` | How many moves were played before this position |
+| `position_hash` | The position (see [Position identity](#position-identity)) |
+| `move` | The move played from it. Empty on a game's last row: where it ended, or where we stopped reading |
+| `previous_hash` | The position before, so "how many moves lead here" is a single lookup |
+| `color`, `player`, `rating` | The side to move, and that player's name and rating |
+| `time_control`, `increment` | In seconds |
+| `played_at` | Used for time-based train/test splits |
+| `result` | `white`, `black`, `draw`, or empty |
+| `is_repeat` | True from the first position the game had already visited |
+| `month` | The partition, from `played_at` (`unknown` without a date) |
 
-Queries filter on `is_repeat = false` to keep today's rule that a game counts once per position, so playrates can't pass 100%. The rows stay available for models that want the full game.
+The last row of each game makes "games that reached this position" a plain count: every row at a position is one game that got there.
+
+**Counting rule:** a game counts once per position. Queries leave out rows with `is_repeat`, so playrates can't pass 100%. The rows stay available for models that want the full game.
+
+This differs from the in-memory graph the explorer used before, in one case. When a move returns a game to a position it already visited, the table still counts that move from the position it was played in, while the graph dropped it. The move really was played there, and positions are still counted once. Tests check the table against a brute-force replay of every game.
+
+A `max_plies` filter follows games for fewer moves than were stored: positions count up to that ply, and moves before it.
 
 Clock times may be added in Phase 3 if a model needs them.
 
@@ -88,11 +95,11 @@ Positions are stored as a 64-bit Zobrist hash (`chess.polyglot.zobrist_hash`). I
 
 **Collisions:** with 64 bits, two different positions sharing a hash is very unlikely at the scale we expect, and would only blend the stats of two positions. We accept this too.
 
-### Why a table instead of the in-memory graph
+### Why a table instead of an in-memory graph
 
 The graph precomputes counts for one fixed set of filters. Each new filter (player, colour, rating) would multiply the counts stored on every position. With a table, a filter is a `WHERE` clause. The graph also has to fit in memory, which the Lichess dumps won't.
 
-The graph's rules carry over: position identity, merging of move orders, and counting a game once per position.
+Until Phase 1, the explorer used such a graph. Its rules carried over: position identity, merging of move orders, and counting a game once per position.
 
 ## Trade-offs of this design
 
@@ -107,13 +114,25 @@ Background fetches in Phase 5 will need transactional job status and a request q
 
 ### Partitioning
 
-The dataset is partitioned by month (`played_at_month=2026-11/`), which matches how Lichess publishes its dumps and suits time-based splits. New months only add files.
+The dataset is partitioned by month (`month=2026-11/`), which matches how Lichess publishes its dumps and suits time-based splits. New months only add files.
 
-**Partitioning alone won't make our main query fast.** "What is played from this position?" usually spans every month, so no partition can be skipped. What helps is sorting rows by `position_hash` within each file, so DuckDB can skip row groups using Parquet's min/max statistics. Parquet has no indexes, so this sort order takes their place. **To validate.**
+**Partitioning alone won't make our main query fast.** "What is played from this position?" usually spans every month, so no partition can be skipped. What helps is sorting rows by `position_hash`, so DuckDB can skip row groups using Parquet's min/max statistics. Parquet has no indexes, so this sort order takes their place.
+
+**Measured on the 648,323-game slice** (13.4 million rows, 520 MB, one month):
+
+| Lookup: moves from a position | Shuffled rows | Sorted within each of 13 files | One sorted file |
+| ----------------------------- | ------------- | ------------------------------ | --------------- |
+| Starting position (647,308 games) | 429 ms | 208 ms | |
+| A position from one game, at ply 18 | 286 ms | 172 ms | |
+| After 1. e4, 180-second games rated 1500 to 1800 | 795 ms | 253 ms | |
+
+Sorting each file halves lookup time. But each file still covers every hash, so a lookup reads a row group from each one. On 4 of the files (4.1 million rows), merging them into one sorted file took lookups from 88 to 123 ms down to 18 to 21 ms, whichever the position. So `build-table` finishes by merging each month into one sorted file (`storage.moves_table.compact`). Caching Parquet metadata between queries saved another 25% (204 to 153 ms), so queries do that too.
+
+Compaction rewrites a month, so it needs free disk space about the size of that month's files. Appending more games later adds unsorted files, until the next compaction.
 
 We won't partition by rating tier at first. Combined with months, it multiplies the number of small files, and it only helps queries that filter on rating. We'd revisit this if measurements show a need.
 
-Queries over the whole population can use a derived aggregate table of counts by position, move, rating band, time-control band and month. We'll add it only if the raw table proves too slow. **To validate.**
+Queries over the whole population can use a derived aggregate table of counts by position, move, rating band, time-control band and month. At about 20 ms per lookup, we don't need one for the explorer. Phase 2 may, as training reads far more positions than a person browsing.
 
 ### Walking variations
 
@@ -121,44 +140,51 @@ Moving from pointers to SQL makes deep traversal more expensive, but the main us
 
 - **Transpositions need no traversal.** Move orders that reach the same position share a hash, so a single lookup covers them all.
 - **`ls` and `stats` are single-position lookups.** They need the current position's hash, and they can compute the next one in Python using the move.
-- **`tree` runs level by level** from Python, with a depth limit and one query per level. We'll use recursive SQL only if this proves too slow.
+- **`tree` fetches one level at a time** from Python: a single query returns the moves from every position at that depth, then Python works out the next level's positions. Each position's moves are written once, with an optional depth limit. On the 100,000-game table this took a depth-2 tree from the start (673 lines) from 5.7 s, asking for one position at a time, to 0.3 s, and a depth-3 tree after 1. e4 c5 (1,789 lines) from 14.2 s to 0.5 s, with identical output. Without a depth limit, a tree still follows every game to the end, so on a large table give it a depth. We'll use recursive SQL only if this proves too slow in practice.
 
 ## Speed limits
 
-The offline and online paths are limited by different things, so they get different fixes.
+The offline and online paths are limited by different things, so they get different fixes. All figures below were measured on 2026-11-12, on one core of a 4-core development machine, with `python-chess` 1.11.
 
-Parsing and hashing throughput, measured on one core of a development machine with 3,000 synthetic 80-ply games using `chess.pgn.read_game` and a Zobrist hash per move. Real games may differ. **To validate.**
+### What we measured
 
-| Work per game | Games per second |
-| ------------- | ---------------- |
-| Parse only | 205 |
-| Parse, then hash the first 20 plies | 146 |
-| Parse, then hash the first 40 plies | 107 |
-| Parse, then hash all 80 plies | 53 |
+**A month of Lichess data.** The October 2026 dump is 31 GB compressed. Its first 200 MB holds 648,323 games, all played on 1 October, so the whole month is roughly 96 million games if the rest of the file is similar. Nearly every game has clock times (99.7%) and both players' ratings. The median game lasts 63 plies.
 
-Parsing the whole game sets the ceiling, even when we only keep its opening.
+| Step, on 20,000 games from the dump | Games per second |
+| ----------------------------------- | ---------------- |
+| Decompress and scan the text, without parsing | 30,075 |
+| Current reader (`ingest/pgn.py`: every move parsed and written in SAN) | 169 |
+| Opening parser: a `python-chess` visitor that only works out the first 20 plies | 445 |
+| Opening parser, plus a Zobrist hash per position | 202 |
+| Opening parser, plus a Zobrist hash computed on the parser's own board | 212 |
+| Opening parser, plus hashing with a `(parent hash, move)` cache | 273 |
+
+The cache hit rate was 34% over these 20,000 games, and should rise with more games as common openings repeat. Decompression is not a bottleneck. Per move, writing SAN and hashing cost about as much as parsing, which is why the cache helps.
+
+**Downloads.** Fetching the 200 MB took 96 seconds, about 2.2 MB/s on this connection, so a whole month would take about 4 hours. Downloading the 277 finished games of the Lichess user `polnocks` through our client, without a token, ran at 24 games per second. This agrees with informal reports of about 20.
 
 ### Population data (offline)
 
-**Ingestion is the bottleneck here.** Lichess publishes tens of millions of games a month, and 10 million games at 146 games per second is about 19 hours on one core. Our options, in the order we'd try them:
+**Ingestion is the bottleneck here.** At 273 games per second, a whole month would take about 98 hours on one core, after a 4-hour download. Our options, in order:
 
-1. **Sample.** A model doesn't need every game. Stratified sampling by rating and time control also gives better balance.
-2. **Limit depth, and stop parsing there.** Store moves up to a fixed ply, and try a `python-chess` visitor that skips the rest of each game, which could lift the parsing ceiling.
-3. **Run in parallel.** Split each month's file across processes, with one Parquet file per worker.
-4. **Cache.** Look up `(parent hash, move)` before setting up a board. Openings repeat heavily, so this should cut hashing, though not parsing.
-5. **Use a faster parser** in a compiled language, if the above aren't enough.
+1. **Use the opening parser.** It is 2.6 times faster than the current reader before hashing, and stores only what the moves table needs.
+2. **Sample.** A model doesn't need 96 million games a month, and storing them would take about 77 GB at 20 plies (the slice used 0.8 KB per game). A million games takes about an hour on one core. Stratified sampling by rating and time control also gives better balance. Reading only the start of a file samples just the first day or two, so a fair monthly sample needs the whole file read, or slices from several months. **To decide in Phase 1.**
+3. **Cache positions.** Measured above at 1.35 times faster than hashing without it.
+4. **Run in parallel.** `build-table --workers` splits each file across processes. On this development machine it didn't help: 20,000 games took 80 seconds with one process, 128 with two and 165 with four, and the full slice ran at 301 games per second with four. The machine has 2 physical cores, and plain CPU work did scale on it (1.7 times on 2 processes, 2.6 on 4). But it had only 0.5 GB of its 7.8 GB of memory free, and each worker loads its own copy of the libraries, so memory pressure is the likely cause. **To retest** on a machine with more cores and memory before relying on it.
+5. **Use a faster parser** in a compiled language. Only worth it if we need many millions of games.
 
 ### A scouted player (online)
 
-**Ingestion isn't the problem here, but the download probably is.** Even a very active player has only tens of thousands of games, so parsing is bounded and stays small next to the download:
+**Ingestion isn't the problem here, but the download is.** Even a very active player has only tens of thousands of games, so parsing stays small next to the download:
 
-| Games | Parse and hash 20 plies (one core) | Download at about 20 games per second |
-| ----- | ---------------------------------- | ------------------------------------- |
-| 1,000 | 7 seconds | 50 seconds |
-| 10,000 | 70 seconds | 8 minutes |
-| 50,000 | 6 minutes | 42 minutes |
+| Games | Parse with the current reader (169 games/s) | Download at 24 games/s |
+| ----- | ------------------------------------------- | ---------------------- |
+| 277 (`polnocks`) | 2 seconds | 12 seconds |
+| 1,000 | 6 seconds | 42 seconds |
+| 10,000 | 1 minute | 7 minutes |
+| 50,000 | 5 minutes | 35 minutes |
 
-The 20 games per second comes from informal reports, as we haven't found an official figure. Lichess also asks clients to make one request at a time and to wait a full minute after an HTTP 429. **To validate** with a real download.
+We haven't measured the rate with a token. Lichess also asks clients to make one request at a time, and to wait a full minute after an HTTP 429.
 
 This shapes the online path:
 
@@ -196,21 +222,22 @@ src/chessscout/
 | `traverser.py` | `interfaces/cli/shell.py`, `services/explorer.py` | Sorting and filtering move to the service |
 | `views.py`, `display_config.py` | `interfaces/cli/views.py` | Merge the two |
 | `cli.py` | `interfaces/cli/app.py` | |
-| `position_graph.py`, `graph_builder.py`, `stats.py` | `services/` for now, then removed | Replaced by `storage/` and `services/explorer.py` |
+| `position_graph.py`, `graph_builder.py`, `stats.py` | Removed | Replaced by `storage/moves_table.py` and `services/explorer.py` |
 
-The moves above are done, apart from adding the hash, which arrives with `storage/` when something uses it. The graph lives in `services/` until the table replaces it.
+All of these moves are done.
 
 **Order of work:**
 
 1. ~~Add `domain/`, move modules into their layers, and turn on `import-linter`.~~ Done, with no change in behaviour.
-2. Test the real Lichess API, including its download rate and fetching only new games, and measure parsing speed on a real dump.
-3. Build `storage/`, then validate partitioning and sort order with real data.
-4. Move the explorer onto the table, carrying its tests over, then remove the graph.
+2. ~~Test the real Lichess API, and measure parsing speed on a real dump.~~ Done: see [What we measured](#what-we-measured). Fetching only new games is still untested.
+3. ~~Build `storage/`, then validate partitioning and sort order with real data.~~ Done: see [Partitioning](#partitioning). `chessscout build-table` builds the table.
+4. ~~Move the explorer onto the table, carrying its tests over, then remove the graph.~~ Done. A scripted session gives the same output as before, apart from moves now being listed most played first, and the counting change above.
 
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?
 - Does sorting by `position_hash` make lookups fast enough, or do we need the aggregate table?
-- How high is the cache hit rate during ingestion on real games?
-- What is the real Lichess download rate, with and without a token?
+- How does the cache hit rate grow beyond 20,000 games?
+- Does parallel building help on a machine with more cores and free memory?
+- How fast are downloads with a token?
 - How many recent games does a useful report need? That sets the default fetch limit and the wait for a first-time scout.

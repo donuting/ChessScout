@@ -4,7 +4,7 @@ import builtins
 import pytest
 
 from chessscout.interfaces.cli.shell import (COMMANDS, Traverser, parse_command, parse_positive_int, validate_command)
-from tests.conftest import make_games
+from tests.conftest import GAME_ROWS
 
 
 def where(t: Traverser) -> str:
@@ -184,7 +184,7 @@ def test_ls_default_lists_all_next_moves(traverser, capsys):
     traverser.handle_input("ls")
     out = capsys.readouterr().out.splitlines()
     assert out[0].split()[:2] == ["NEXT", "MOVE"]
-    assert [line.split()[0] for line in out[1:]] == ["e4", "d4"]  # order the games first reached them
+    assert [line.split()[0] for line in out[1:]] == ["e4", "d4"]  # most played first
 
 
 def test_ls_desc_sorts_by_playrate(traverser, capsys):
@@ -215,23 +215,23 @@ def test_ls_played_hides_moves_with_no_games_for_this_tc(traverser, capsys):
     assert [row.split()[0] for row in rows] == ["e5"]
 
 
-def test_ls_played_with_a_time_control_missing_from_the_data_does_not_raise(graph, capsys):
+def test_ls_played_with_a_time_control_missing_from_the_data_does_not_raise(explorer, capsys):
     """Regression: a time control with no games used to raise KeyError."""
-    t = Traverser(graph, default_tc=300)
+    t = Traverser(explorer, default_tc=300)
     t.handle_input("ls", "played")
     assert "There's no more moves to list" in capsys.readouterr().out
 
 
-def test_ls_with_a_time_control_missing_from_the_data_shows_zero_rates(graph, capsys):
-    t = Traverser(graph, default_tc=300)
+def test_ls_with_a_time_control_missing_from_the_data_shows_zero_rates(explorer, capsys):
+    t = Traverser(explorer, default_tc=300)
     t.handle_input("ls")
     rows = capsys.readouterr().out.splitlines()[1:]
     assert all(row.split()[1] == "0.0%" for row in rows)
 
 
-def test_ls_without_a_time_control_asks_for_one(graph, capsys):
+def test_ls_without_a_time_control_asks_for_one(explorer, capsys):
     """Regression: with no time control set, 'ls played' used to raise KeyError(None)."""
-    t = Traverser(graph)
+    t = Traverser(explorer)
     t.handle_input("ls", "played")
     assert "No time control is set" in capsys.readouterr().out
 
@@ -290,8 +290,8 @@ def test_stats_rejects_bad_time_control(traverser, capsys, param):
     assert "Expected positive int" in capsys.readouterr().out
 
 
-def test_stats_without_any_time_control_says_so(graph, capsys):
-    Traverser(graph).handle_input("stats")
+def test_stats_without_any_time_control_says_so(explorer, capsys):
+    Traverser(explorer).handle_input("stats")
     assert "No time control is set" in capsys.readouterr().out
 
 
@@ -307,8 +307,8 @@ def test_settc_sets_the_global_time_control(traverser, capsys):
     assert "Chosen Timecontrol: 60" in capsys.readouterr().out
 
 
-def test_settc_works_when_none_was_set(graph, capsys):
-    t = Traverser(graph)
+def test_settc_works_when_none_was_set(explorer, capsys):
+    t = Traverser(explorer)
     t.handle_input("settc", "180")
     t.handle_input("stats")
     assert "PLAYS: 6" in capsys.readouterr().out
@@ -334,10 +334,8 @@ def test_timecontrols_come_from_the_data(traverser, capsys):
     assert capsys.readouterr().out.strip() == "Time controls available: 60 sec, 180 sec"
 
 
-def test_timecontrols_hide_the_unknown_marker(games, capsys):
-    from chessscout.services.graph_builder import build_graph
-    games = games + make_games([(["e4"], None, "white", "AAAAAAAA")])
-    Traverser(build_graph(games)).handle_input("timecontrols")
+def test_timecontrols_hide_the_unknown_marker(explorer_for, capsys):
+    Traverser(explorer_for(GAME_ROWS + [(["e4"], None, "white", "AAAAAAAA")])).handle_input("timecontrols")
     assert capsys.readouterr().out.strip() == "Time controls available: 60 sec, 180 sec"
 
 

@@ -1,16 +1,21 @@
 """
-The command-line app: asks where the games come from, builds the graph, and hands over to the
-Traverser.
+The command-line app.
+
+With no arguments, it asks where the games come from, stores them as a moves table, and hands
+over to the Traverser. `chessscout build-table` builds the moves table from .pgn or .pgn.zst files.
 """
+import argparse
 import io
 import sys
+import tempfile
+from typing import Optional, Union
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
 from chessscout.services import games as game_service
-from chessscout.services.explorer import opening_names
-from chessscout.services.graph_builder import build_graph
+from chessscout.services.explorer import has_table, open_explorer, opening_names
+from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
 
 MIN_PLIES = 1
 MAX_PLIES = 20
@@ -37,9 +42,9 @@ def load_openings(plies: int) -> dict[tuple[str, ...], str]:
         return {}
 
 
-def select_source() -> list[Game]:
+def select_source() -> Union[list[Game], str]:
     """
-    Ask where the games come from, and load them.
+    Ask where the games come from. Return the games loaded, or the folder of a moves table.
 
     If loading fails (bad id, no network, missing file...), say why and ask again.
     """
@@ -48,7 +53,8 @@ def select_source() -> list[Game]:
         print("1. Your own .pgn file(s)")
         print("2. Lichess tournament(s), downloaded by id or URL")
         print("3. A Lichess user's recent games, downloaded")
-        choice = input("Enter your choice (1-3): ").strip()
+        print("4. A moves table made with 'chessscout build-table'")
+        choice = input("Enter your choice (1-4): ").strip()
 
         try:
             if choice == "1":
@@ -57,6 +63,8 @@ def select_source() -> list[Game]:
                 return load_lichess_tournaments()
             if choice == "3":
                 return load_lichess_user()
+            if choice == "4":
+                return choose_table()
             print("Invalid choice.\n")
         except (ValueError, GameSourceError, OSError) as error:
             print(f"Could not load games: {error}\n")
@@ -69,6 +77,14 @@ def load_pgn_files() -> list[Game]:
     if not paths:
         raise ValueError("no files given")
     return game_service.load_pgn_files(paths)
+
+
+def choose_table() -> str:
+    """Ask for the folder of a moves table, and check it has one."""
+    folder = input("Folder of the moves table (default data/moves): ").strip().strip('"') or "data/moves"
+    if not has_table(folder):
+        raise ValueError(f"no moves table in {folder}")
+    return folder
 
 
 def load_lichess_tournaments() -> list[Game]:
@@ -132,33 +148,80 @@ def max_moves() -> int:
 
 
 def run() -> None:
-    """Load everything, build the graph, and hand over to the user."""
+    """Load everything, store the games, and hand over to the user."""
     start()
     plies = max_moves()
     print("Loading openings...")
     openings_database = load_openings(plies)
     print("Finished loading openings")
-    games_database = choose_tournaments(select_source())
-    if not games_database:
+    source = select_source()
+    if isinstance(source, str):
+        explore(source, plies, openings_database)
+        return
+    games = choose_tournaments(source)
+    if not games:
         print("No games were loaded, so there is nothing to explore.")
         return
-    print(f"Loaded {len(games_database)} games.")
-
-    print("Building graph...")
-    root = build_graph(games_database, openings_database, plies)
-    print("Finished building graph.")
-
-    traverser = Traverser(root, game_service.most_common_time_control(games_database))
-    traverser.output_help()
-    traverser.interactive()
+    print(f"Loaded {len(games)} games.")
+    with tempfile.TemporaryDirectory(prefix="chessscout-", ignore_cleanup_errors=True) as folder:
+        print("Storing games...")
+        game_service.store_games(games, folder, plies)
+        print("Finished storing games.")
+        explore(folder, plies, openings_database)
 
 
-def main() -> None:
+def explore(folder: str, plies: int, openings: dict[tuple[str, ...], str]) -> None:
+    """Explore the moves table in folder until the user leaves."""
+    with open_explorer(folder, plies, openings) as explorer:
+        traverser = Traverser(explorer, explorer.most_common_time_control())
+        traverser.output_help()
+        traverser.interactive()
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    """Return the command-line arguments. With no command, the explorer runs interactively."""
+    parser = argparse.ArgumentParser(prog="chessscout", description="Explore how chess openings are played.")
+    commands = parser.add_subparsers(dest="command")
+    build = commands.add_parser("build-table", help="Build the moves table from .pgn or .pgn.zst files.")
+    build.add_argument("paths", nargs="+", help="The game files to read")
+    build.add_argument("--out", default="data/moves", help="The table's folder (default: data/moves)")
+    build.add_argument("--max-plies", type=int, default=DEFAULT_MAX_PLIES,
+                       help=f"How far to follow each game (default: {DEFAULT_MAX_PLIES})")
+    build.add_argument("--max-games", type=int, help="Stop after this many games")
+    build.add_argument("--workers", type=int, default=1, help="Processes to parse with (default: 1)")
+    build.add_argument("--append", action="store_true", help="Add to an existing table")
+    build.add_argument("--allow-truncated", action="store_true",
+                       help="Accept a compressed file that ends in the middle, such as a partial download")
+    build.add_argument("--no-compact", action="store_true",
+                       help="Skip merging each month into one sorted file (faster to build, slower to query)")
+    return parser.parse_args(argv)
+
+
+def build_table(args: argparse.Namespace) -> int:
+    """Build the moves table as asked, and report on it. Return the exit status."""
+    try:
+        report = build_moves_table(args.paths, args.out, args.max_plies, args.max_games, args.workers,
+                                   args.append, args.allow_truncated, not args.no_compact)
+    except (TableExistsError, GameSourceError, OSError) as error:
+        print(f"Could not build the table: {error}", file=sys.stderr)
+        return 1
+    rate = report.games / report.seconds if report.seconds else 0.0
+    print(f"Wrote {report.rows:,} rows from {report.games:,} games to {args.out} "
+          f"in {report.seconds:.1f}s ({rate:,.0f} games/s).")
+    if report.cache_hit_rate is not None:
+        print(f"Position cache hit rate: {report.cache_hit_rate:.1%}")
+    return 0
+
+
+def main(argv: Optional[list[str]] = None) -> None:
     """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
     # characters that 'tree' draws, so printing them would crash.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.command == "build-table":
+        sys.exit(build_table(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):

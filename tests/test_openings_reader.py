@@ -2,9 +2,9 @@
 import chess
 import pytest
 
-from chessscout.domain.position import position_key
+from chessscout.domain.position import position_hash
 from chessscout.ingest.openings import _clean_moves, get_openings
-from chessscout.services.graph_builder import index_openings_by_position
+from chessscout.services.explorer import opening_names_by_hash
 
 
 def write_eco(folder, rows_by_letter):
@@ -54,11 +54,11 @@ def test_every_bundled_opening_is_a_legal_line():
 
 
 def test_bundled_openings_name_a_position_however_it_is_reached():
-    names = index_openings_by_position(get_openings())
+    names = opening_names_by_hash(get_openings())
     board = chess.Board()
     for move in ("c4", "Nf6", "d4", "g6", "Nc3", "d5"):  # the Grünfeld, by an English move order
         board.push_san(move)
-    assert "Grünfeld" in names[position_key(board)]
+    assert "Grünfeld" in names[position_hash(board)]
 
 
 def test_get_openings_missing_file_raises(tmp_path):

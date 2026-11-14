@@ -1,10 +1,10 @@
-"""Shared fixtures. Everything is built in memory, so the tests need no game files."""
+"""Shared fixtures. Games are written to small moves tables in pytest's temporary folders."""
 import pytest
 
 from chessscout.domain.game import Game, Result
 from chessscout.interfaces.cli.shell import Traverser
-from chessscout.services.graph_builder import build_graph
-from chessscout.services.position_graph import Position
+from chessscout.services.explorer import Explorer
+from chessscout.storage.moves_table import MovesTable, write_games
 
 # (moves, time control, winner, tournament)
 GAME_ROWS = [
@@ -45,13 +45,21 @@ def make_games(rows=GAME_ROWS) -> list[Game]:
             for moves, tc, winner, tournament in rows]
 
 
-def follow(position: Position, *moves: str) -> Position:
-    """Return the position reached by playing moves from position. Each one must exist."""
-    for san in moves:
-        edge = position.get_move(san)
-        assert edge is not None, f"no move {san}"
-        position = edge.target
-    return position
+@pytest.fixture
+def explorer_for(tmp_path):
+    """Return a function that writes rows to a new moves table and opens an Explorer on it."""
+    opened: list[Explorer] = []
+
+    def make(rows=GAME_ROWS, openings=OPENINGS, max_plies=5) -> Explorer:
+        folder = str(tmp_path / f"table{len(opened)}")
+        write_games(folder, make_games(rows), max_plies)
+        explorer = Explorer(MovesTable(folder), max_plies, openings)
+        opened.append(explorer)
+        return explorer
+
+    yield make
+    for explorer in opened:
+        explorer.close()
 
 
 @pytest.fixture
@@ -60,15 +68,15 @@ def games() -> list[Game]:
 
 
 @pytest.fixture
-def graph(games) -> Position:
-    return build_graph(games, OPENINGS, max_plies=5)
+def explorer(explorer_for) -> Explorer:
+    return explorer_for()
 
 
 @pytest.fixture
-def traverser(graph) -> Traverser:
-    return Traverser(graph, default_tc=180)
+def transposed(explorer_for) -> Explorer:
+    return explorer_for(TRANSPOSITION_ROWS, None)
 
 
 @pytest.fixture
-def transposed() -> Position:
-    return build_graph(make_games(TRANSPOSITION_ROWS), max_plies=5)
+def traverser(explorer) -> Traverser:
+    return Traverser(explorer, default_tc=180)

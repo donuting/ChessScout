@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Iterable, Optional, Sequence
 
 from chessscout.domain.game import Result
-from chessscout.services.position_graph import MoveEdge, Position
+from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
 
 # Column widths
 PADDING_STATS = 12
@@ -60,39 +60,35 @@ def format_path(path: Sequence[str]) -> str:
     return "/" + "/".join(path)
 
 
-def format_stats(position: Position, tc: int, route: Sequence[MoveEdge] = ()) -> str:
-    """
-    Return the statistics of a position for the given time control, as a printable block.
-
-    route is the moves taken to get here; the last one is what the play rate is reported for.
-    """
-    data = position.stats
+def format_stats(report: PositionReport, tc: int) -> str:
+    """Return the statistics of a position for the given time control, as a printable block."""
+    outcomes = report.outcomes
     lines = [
-        position.name if position.name else NOT_AN_OPENING,
-        f"Move sequence: {[edge.san for edge in route]}",
+        report.name if report.name else NOT_AN_OPENING,
+        f"Move sequence: {list(report.line)}",
         f"Chosen Timecontrol: {tc}",
     ]
-    if data.get_plays(tc) == 0:
+    if outcomes.games == 0:
         lines.append(f"<NO DATA FOR TC {tc} SECONDS>")
         return "\n".join(lines)
 
     lines.append(f"{'GAME RESULT':>{PADDING_STATS}}{'PERCENT':>{PADDING_STATS}}")
     for result in Result:
-        percent = percentify(data.get_winrate(result, tc), 2)
+        percent = percentify(outcomes.rate(result), 2)
         lines.append(f"{result.value:>{PADDING_STATS}}{percent:>{PADDING_STATS}}")
 
-    lines.append(f"PLAYS: {data.get_plays(tc)}")
-    if route:  # the starting position has no previous move to compare against
-        lines.append(f"Players played this {percentify(route[-1].get_playrate(tc), 2)} "
+    lines.append(f"PLAYS: {outcomes.games}")
+    if report.playrate is not None:  # the starting position has no previous move to compare against
+        lines.append(f"Players played this {percentify(report.playrate, 2)} "
                      f"of the time after the previous move.")
-    if position.incoming > 1:
-        lines.append(f"Transposition: {position.incoming} different moves lead here, "
+    if report.incoming > 1:
+        lines.append(f"Transposition: {report.incoming} different moves lead here, "
                      f"and these numbers combine them.")
     return "\n".join(lines)
 
 
-def format_move_table(moves: Sequence[MoveEdge], tc: int) -> str:
-    """Return a table with one row of statistics per move, for the given time control."""
+def format_move_table(moves: Sequence[MoveReport]) -> str:
+    """Return a table with one row of statistics per move."""
     if not moves:
         return "There's no more moves to list..."
 
@@ -102,57 +98,42 @@ def format_move_table(moves: Sequence[MoveEdge], tc: int) -> str:
              f"{'BLACK WIN':<{PADDING_RATES}}"
              f"{'DRAW':<{PADDING_RATES}}"
              f"{'NAME':<{PADDING_NAME}}".rstrip()]
-    for edge in moves:
-        data = edge.stats
-        name = edge.target.name
-        row = (f"{edge.san:<{PADDING_NEXT_MOVE}}"
-               f"{percentify(edge.get_playrate(tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate(Result.WHITE, tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate(Result.BLACK, tc), 2):<{PADDING_RATES}}"
-               f"{percentify(data.get_winrate(Result.DRAW, tc), 2):<{PADDING_RATES}}"
-               f"{name if name else UNNAMED:<{PADDING_NAME}}")
+    for report in moves:
+        outcomes = report.outcomes
+        row = (f"{report.move:<{PADDING_NEXT_MOVE}}"
+               f"{percentify(report.playrate, 2):<{PADDING_RATES}}"
+               f"{percentify(outcomes.rate(Result.WHITE), 2):<{PADDING_RATES}}"
+               f"{percentify(outcomes.rate(Result.BLACK), 2):<{PADDING_RATES}}"
+               f"{percentify(outcomes.rate(Result.DRAW), 2):<{PADDING_RATES}}"
+               f"{report.name if report.name else UNNAMED:<{PADDING_NAME}}")
         lines.append(row.rstrip())
     return "\n".join(lines)
 
 
-def format_tree(position: Position, max_depth: Optional[int] = None, move: Optional[str] = None) -> str:
+def format_tree(node: TreeNode) -> str:
     """
-    Return the moves below position as an indented outline (position itself first, labelled with
-    the move that reached it, if any).
-
-    If max_depth is given, only that many levels below position are shown, and cut-off branches
-    are marked with "...".
-
-    Each position's moves are written out once. If a position comes up again, through another
-    move order, it is marked instead. That also keeps the output finite if the graph has a cycle.
+    Return the tree as an indented outline (its top position first, labelled with the move that
+    reached it, if any). Branches cut off by a depth limit are marked with "...", and positions
+    whose moves were already written out higher up are marked as transpositions.
     """
     lines: list[str] = []
-    _tree_lines(position, move, 0, max_depth, set(), lines)
+    _tree_lines(node, 0, lines)
     return "\n".join(lines)
 
 
-def _tree_lines(position: Position, move: Optional[str], depth: int, max_depth: Optional[int],
-                expanded: set[str], lines: list[str]) -> None:
-    """Append the lines for position and what follows it; depth is its indentation level."""
-    moves = position.moves
-    already_written = bool(moves) and position.key in expanded
-    if move is None:
+def _tree_lines(node: TreeNode, depth: int, lines: list[str]) -> None:
+    """Append the lines for node and what follows it; depth is its indentation level."""
+    if node.move is None:
         lines.append('(Root)')  # the starting position is not a move, so it is not drawn like one
     else:
-        line = '    ' * depth + '╚══ ' + move
-        if position.name:
-            line += ' | ' + position.name
-        lines.append(line + (SEEN_ABOVE if already_written else ''))
-
-    if already_written:
-        return
-    if max_depth is not None and depth >= max_depth:
-        if moves:
-            lines.append('    ' * (depth + 1) + '...')
-        return
-    expanded.add(position.key)
-    for edge in moves:
-        _tree_lines(edge.target, edge.san, depth + 1, max_depth, expanded, lines)
+        line = '    ' * depth + '╚══ ' + node.move
+        if node.name:
+            line += ' | ' + node.name
+        lines.append(line + (SEEN_ABOVE if node.seen_above else ''))
+    if node.cut:
+        lines.append('    ' * (depth + 1) + '...')
+    for child in node.children:
+        _tree_lines(child, depth + 1, lines)
 
 
 def format_help() -> str:

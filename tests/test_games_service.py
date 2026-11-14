@@ -1,8 +1,7 @@
 """services.games: loading and choosing among games."""
 import pytest
 
-from chessscout.services.games import (count_by_tournament, filter_games, load_pgn_files,
-                                       most_common_time_control)
+from chessscout.services.games import count_by_tournament, filter_games, load_pgn_files, store_games
 from tests.conftest import make_games
 
 
@@ -50,19 +49,7 @@ def test_count_by_tournament_empty():
     assert count_by_tournament(make_games([])) == {}
 
 
-def test_most_common_time_control():
-    assert most_common_time_control(make_games()) == 180
 
-
-def test_most_common_time_control_ignores_unknown():
-    games = make_games([(["e4"], None, "white", "x")] * 5 + [(["e4"], 60, "white", "x")])
-    assert most_common_time_control(games) == 60
-
-
-def test_most_common_time_control_tie_prefers_the_smaller():
-    assert most_common_time_control(make_games([(["e4"], 300, "white", "x"), (["e4"], 60, "white", "x")])) == 60
-
-
-def test_most_common_time_control_none_when_nothing_is_known():
-    assert most_common_time_control(make_games([])) is None
-    assert most_common_time_control(make_games([(["e4"], None, "white", "x")])) is None
+def test_store_games_writes_a_moves_table(tmp_path):
+    result = store_games(make_games(), str(tmp_path / "moves"), 5)
+    assert (result.games, result.rows) == (8, 21)

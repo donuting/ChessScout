@@ -182,3 +182,101 @@ def test_read_pgn_produces_games_one_at_a_time(tmp_path):
     games = read_pgn([str(path)])
     assert next(games).moves == ("e4",)
     assert next(games).moves == ("d4",)
+
+
+# ---------------------------------------------------------------- reading only the opening
+
+def test_max_plies_keeps_only_the_first_moves():
+    games = list(read_pgn_text(pgn("1. e4 e5 2. Nf3 Nc6 3. Bb5"), max_plies=3))
+    assert games[0].moves == ("e4", "e5", "Nf3")
+
+
+def test_max_plies_zero_keeps_no_moves_but_the_game():
+    game = single(pgn("1. e4 e5"), max_plies=0)
+    assert game.moves == () and game.result == Result.WHITE
+
+
+def test_moves_after_max_plies_are_not_checked():
+    # The illegal move is past the limit, so it doesn't matter.
+    assert single(pgn("1. e4 e5 2. Ke5"), max_plies=2).moves == ("e4", "e5")
+
+
+def test_reading_stops_at_an_illegal_move():
+    assert single(pgn("1. e4 e5 2. Ke5 Nc6")).moves == ("e4", "e5")
+
+
+def test_variations_and_comments_are_ignored():
+    assert single(pgn("1. e4 { best by test } (1. d4 d5) 1... e5 2. Nf3")).moves == ("e4", "e5", "Nf3")
+
+
+def test_games_from_a_set_up_position_are_skipped():
+    text = pgn("1. e4", SetUp="1", FEN="4k3/8/8/8/8/8/4P3/4K3 w - - 0 1") + pgn("1. d4")
+    assert [game.moves for game in read_pgn_text(text)] == [("d4",)]
+
+
+def test_players_date_and_lichess_id_are_read():
+    game = single(pgn(White="alice", Black="?", UTCDate="2026.10.01", UTCTime="13:45:00",
+                      Site="https://lichess.org/AbCd1234"))
+    assert (game.white, game.black, game.game_id) == ("alice", None, "AbCd1234")
+    assert game.played_at is not None and game.played_at.isoformat() == "2026-10-01T13:45:00+00:00"
+
+
+# ---------------------------------------------------------------- compressed files and splitting
+
+def compress(path, text):
+    import zstandard
+    path.write_bytes(zstandard.ZstdCompressor().compress(text.encode("utf-8")))
+    return str(path)
+
+
+def test_read_pgn_reads_zstandard_files(tmp_path):
+    path = compress(tmp_path / "games.pgn.zst", pgn("1. e4") + pgn("1. d4"))
+    assert [game.moves for game in read_pgn([path])] == [("e4",), ("d4",)]
+
+
+def test_a_truncated_compressed_file_raises_unless_allowed(tmp_path):
+    from chessscout.domain.errors import GameSourceError
+    from chessscout.ingest.pgn import TruncatedFileError
+    games = "".join(pgn(f"1. {move}", Site=f"https://lichess.org/g{i:07d}")
+                    for i, move in enumerate(["e4", "d4", "c4", "Nf3"] * 500))
+    import zstandard
+    compressor = zstandard.ZstdCompressor().compressobj()
+    # Several blocks, as in a real dump: half the file then still holds whole blocks to decode.
+    chunks = [games[i:i + 4000] for i in range(0, len(games), 4000)]
+    full = b"".join(compressor.compress(chunk.encode()) + compressor.flush(zstandard.COMPRESSOBJ_FLUSH_BLOCK)
+                    for chunk in chunks) + compressor.flush()
+    (tmp_path / "full.pgn.zst").write_bytes(full)
+    cut = tmp_path / "cut.pgn.zst"
+    cut.write_bytes(full[:len(full) // 2])
+    with pytest.raises(TruncatedFileError):
+        list(read_pgn([str(cut)]))
+    assert issubclass(TruncatedFileError, GameSourceError)
+    assert 0 < len(list(read_pgn([str(cut)], allow_truncated=True))) < 2000
+    assert len(list(read_pgn([str(tmp_path / "full.pgn.zst")]))) == 2000
+
+
+def test_an_empty_compressed_file_counts_as_truncated(tmp_path):
+    from chessscout.ingest.pgn import TruncatedFileError
+    (tmp_path / "empty.pgn.zst").write_bytes(b"")
+    with pytest.raises(TruncatedFileError):
+        list(read_pgn([str(tmp_path / "empty.pgn.zst")]))
+
+
+def test_split_pgn_keeps_whole_games_together(tmp_path):
+    from chessscout.ingest.pgn import split_pgn, split_pgn_text
+    text = "".join(pgn(f"1. {move}") for move in ("e4", "d4", "c4", "Nf3", "g3"))
+    path = tmp_path / "games.pgn"
+    path.write_text(text, encoding="utf-8")
+    chunks = list(split_pgn(str(path), 2))
+    assert [count for count, _ in chunks] == [2, 2, 1]
+    assert "".join(chunk for _, chunk in chunks) == text
+    assert [[g.moves[0] for g in read_pgn_text(chunk)] for _, chunk in chunks] == [["e4", "d4"], ["c4", "Nf3"], ["g3"]]
+    assert list(split_pgn_text(text, 2)) == chunks
+
+
+def test_a_file_of_several_compressed_frames_is_read_whole(tmp_path):
+    import zstandard
+    compressor = zstandard.ZstdCompressor()
+    path = tmp_path / "frames.pgn.zst"
+    path.write_bytes(compressor.compress(pgn("1. e4").encode()) + compressor.compress(pgn("1. d4").encode()))
+    assert [game.moves for game in read_pgn([str(path)])] == [("e4",), ("d4",)]

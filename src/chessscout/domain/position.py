@@ -1,5 +1,6 @@
 """What makes two chess positions the same."""
 import chess
+import chess.polyglot
 
 
 def position_key(board: chess.Board) -> str:
@@ -12,3 +13,17 @@ def position_key(board: chess.Board) -> str:
     'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
     """
     return board.epd(en_passant="legal")
+
+
+def position_hash(board: chess.Board) -> int:
+    """
+    Return a 64-bit number identifying the board's position, for storing and looking up.
+
+    It follows the same rules as position_key, with one rare exception: an en passant capture
+    counts as available even when it's illegal because the capturing pawn is pinned. Such a
+    position then gets a different hash from the same position reached without that pawn move.
+
+    >>> position_hash(chess.Board())
+    5060803636482931868
+    """
+    return chess.polyglot.zobrist_hash(board)
