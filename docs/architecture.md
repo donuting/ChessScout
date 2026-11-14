@@ -189,7 +189,7 @@ We haven't measured the rate with a token. Lichess also asks clients to make one
 This shapes the online path:
 
 - **Fetch a limited number of recent games by default.** Recent games best reflect what someone plays now, and most reports shouldn't need a player's full history. The right limit is an open question.
-- **Cache each player's games, and fetch only what's new.** Repeat scouting then costs little.
+- **Cache each player's games, and fetch only what's new.** Repeat scouting then costs little. This is in place: each user and set of speeds has one file of games, newest first. A later fetch asks Lichess for the games started since the newest one saved (`since`, which includes that game, so the two overlap by one). If it wants more games than are saved, it asks for the older ones too (`until`), and marks the file once it holds the player's whole history. Tested against the real API with `polnocks`: the merged games matched a direct download exactly, with no gaps or repeats, and scouting all 277 games again took one request and 1–2 seconds instead of 8. If more new games arrive than were asked for, there could be a gap, so the saved games are replaced. One gap remains: `since` goes by when a game started, so a long game that was still running at the last fetch, and started before the newest saved game, is missed. That matters only for correspondence games.
 - **Treat a first-time scout as a background job with visible progress**, as it can outlast a normal web request. This is a Phase 5 concern.
 - **Keep Lichess requests in one queue** across the whole app, to respect the one-at-a-time limit. Several users scouting at once would wait their turn.
 
@@ -229,7 +229,7 @@ All of these moves are done.
 **Order of work:**
 
 1. ~~Add `domain/`, move modules into their layers, and turn on `import-linter`.~~ Done, with no change in behaviour.
-2. ~~Test the real Lichess API, and measure parsing speed on a real dump.~~ Done: see [What we measured](#what-we-measured). Fetching only new games is still untested.
+2. ~~Test the real Lichess API, and measure parsing speed on a real dump.~~ Done: see [What we measured](#what-we-measured). Fetching only new games is done too, and tested against the real API: see [A scouted player](#a-scouted-player-online). This also found that Lichess now writes `Site` as `lichess.org/game/<id>`, which the reader didn't recognise, so downloaded games had lost their Lichess ids. It now reads the `GameId` header, or either form of `Site`.
 3. ~~Build `storage/`, then validate partitioning and sort order with real data.~~ Done: see [Partitioning](#partitioning). `chessscout build-table` builds the table.
 4. ~~Move the explorer onto the table, carrying its tests over, then remove the graph.~~ Done. A scripted session gives the same output as before, apart from moves now being listed most played first, and the counting change above.
 

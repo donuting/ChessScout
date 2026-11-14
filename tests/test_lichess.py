@@ -1,6 +1,7 @@
 """ingest.lichess: URL building, error mapping, caching and tagging. No test touches the network."""
 import io
 import urllib.error
+import urllib.parse
 
 import pytest
 
@@ -8,7 +9,7 @@ from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Result
 from chessscout.ingest import lichess
 from chessscout.ingest.lichess import (LichessError, build_url, fetch_pgn, fetch_tournament_games, fetch_user_games,
-                                    parse_tournament_id)
+                                    parse_tournament_id, split_games)
 
 PGN = """[Event "Rated Blitz game"]
 [TimeControl "180+0"]
@@ -217,10 +218,107 @@ def test_fetch_user_games_rejects_nonpositive_max():
         fetch_user_games("someone", max_games=0, cache_dir=None, opener=FakeOpener())
 
 
-def test_user_downloads_are_cached_per_request(tmp_path):
-    opener = FakeOpener()
-    fetch_user_games("someone", max_games=10, perf_type="blitz", cache_dir=str(tmp_path), opener=opener)
-    fetch_user_games("someone", max_games=10, perf_type="blitz", cache_dir=str(tmp_path), opener=opener)
-    assert len(opener.requests) == 1
-    fetch_user_games("someone", max_games=20, perf_type="blitz", cache_dir=str(tmp_path), opener=opener)
-    assert len(opener.requests) == 2  # different request, different cache entry
+def lichess_game(i: int) -> str:
+    """Game i of a user's history: later games have higher numbers, one minute apart."""
+    return (f'[Event "Rated Blitz game"]\n[Site "https://lichess.org/game/g{i:07d}"]\n[GameId "g{i:07d}"]\n'
+            f'[UTCDate "2026.10.01"]\n[UTCTime "{i // 60:02d}:{i % 60:02d}:00"]\n[TimeControl "180+0"]\n'
+            f'[Result "1-0"]\n\n1. e4 e5 1-0\n\n\n')
+
+
+def started_ms(i: int) -> int:
+    return 1790812800000 + i * 60_000  # 2026-10-01 00:00 UTC, plus i minutes
+
+
+class FakeLichess:
+    """Serves a user's games newest first, honouring max, since and until (both inclusive) like Lichess."""
+
+    def __init__(self, count: int):
+        self.count, self.queries = count, []
+
+    def __call__(self, request, timeout=None):
+        query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(request.full_url).query))
+        self.queries.append({k: v for k, v in query.items() if k in ("max", "since", "until")})
+        numbers = [i for i in range(self.count - 1, -1, -1)
+                   if started_ms(i) >= int(query.get("since", 0)) and started_ms(i) <= int(query.get("until", 10**15))]
+        return FakeResponse("".join(lichess_game(i) for i in numbers[:int(query["max"])]))
+
+
+def ids(games) -> list[str]:
+    return [game.game_id for game in games]
+
+
+def newest(count: int, total: int) -> list[str]:
+    return [f"g{i:07d}" for i in range(total - 1, total - 1 - count, -1) if i >= 0]
+
+
+def test_split_games_round_trips():
+    pgn = lichess_game(1) + lichess_game(0)
+    assert split_games(pgn) == [lichess_game(1), lichess_game(0)]
+    assert split_games("") == []
+
+
+def test_a_repeat_fetch_asks_only_for_new_games(tmp_path):
+    lichess = FakeLichess(30)
+    assert ids(fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)) == newest(10, 30)
+    lichess.count = 33  # three games played since
+    assert ids(fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)) == newest(10, 33)
+    assert lichess.queries == [{"max": "10"}, {"since": str(started_ms(29)), "max": "10"}]
+
+
+def test_asking_for_more_games_fetches_only_the_older_ones(tmp_path):
+    lichess = FakeLichess(30)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)
+    assert ids(fetch_user_games("someone", 25, cache_dir=str(tmp_path), opener=lichess)) == newest(25, 30)
+    assert lichess.queries[-1] == {"until": str(started_ms(20)), "max": "16"}
+
+
+def test_a_whole_history_is_not_asked_for_again(tmp_path):
+    lichess = FakeLichess(5)
+    assert ids(fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)) == newest(5, 5)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)
+    assert [list(query) for query in lichess.queries] == [["max"], ["since", "max"]]  # no older games to ask for
+
+
+def test_fewer_games_come_from_the_saved_ones(tmp_path):
+    lichess = FakeLichess(30)
+    fetch_user_games("someone", 20, cache_dir=str(tmp_path), opener=lichess)
+    assert ids(fetch_user_games("someone", 5, cache_dir=str(tmp_path), opener=lichess)) == newest(5, 30)
+
+
+def test_too_many_new_games_start_the_saved_games_again(tmp_path):
+    lichess = FakeLichess(30)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)
+    lichess.count = 60  # more new games than asked for: some between may be missing
+    assert ids(fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)) == newest(10, 60)
+    assert ids(fetch_user_games("someone", 15, cache_dir=str(tmp_path), opener=lichess)) == newest(15, 60)
+    assert lichess.queries[-1] == {"until": str(started_ms(50)), "max": "6"}  # from the new games, not the old
+
+
+def test_refresh_downloads_the_games_again(tmp_path):
+    lichess = FakeLichess(30)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), refresh=True, opener=lichess)
+    assert lichess.queries[-1] == {"max": "10"}
+
+
+def test_saved_games_are_kept_per_user_and_speed(tmp_path):
+    lichess = FakeLichess(3)
+    fetch_user_games("SomeOne", 10, perf_type="blitz,bullet", cache_dir=str(tmp_path), opener=lichess)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "lichess_user_someone_all.pgn", "lichess_user_someone_all.pgn.complete",
+        "lichess_user_someone_blitz-bullet.pgn", "lichess_user_someone_blitz-bullet.pgn.complete"]
+
+
+def test_saved_games_without_start_times_are_downloaded_again(tmp_path):
+    (tmp_path / "lichess_user_someone_all.pgn").write_text(PGN, encoding="utf-8")
+    lichess = FakeLichess(3)
+    assert ids(fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess)) == newest(3, 3)
+    assert lichess.queries == [{"max": "10"}]
+
+
+def test_a_failed_update_keeps_the_saved_games(tmp_path):
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=FakeLichess(3))
+    with pytest.raises(LichessError):
+        fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=FakeOpener(error=http_error(429)))
+    assert len(split_games((tmp_path / "lichess_user_someone_all.pgn").read_text(encoding="utf-8"))) == 3
