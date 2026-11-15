@@ -45,7 +45,7 @@ root_package = "chessscout"
 name = "Dependencies point one way"
 type = "layers"
 containers = ["chessscout"]
-layers = ["interfaces", "services", "ingest | storage", "domain"]
+layers = ["interfaces", "services", "ingest | storage | models", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Interfaces go through services"

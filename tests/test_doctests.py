@@ -6,9 +6,11 @@ import pytest
 from chessscout.domain import position
 from chessscout.ingest import lichess, openings, pgn
 from chessscout.interfaces.cli import shell, views
+from chessscout.models import base
+from chessscout.services import evaluation
 
 
-@pytest.mark.parametrize("module", [lichess, openings, pgn, position, shell, views])
+@pytest.mark.parametrize("module", [base, evaluation, lichess, openings, pgn, position, shell, views])
 def test_docstring_examples(module):
     result = doctest.testmod(module)
     assert result.failed == 0
