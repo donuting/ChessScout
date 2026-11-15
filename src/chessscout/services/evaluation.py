@@ -1,0 +1,198 @@
+"""
+Scoring move predictors on a player's games.
+
+The games are split by date: a predictor learns from the earlier ones and is tested on the
+latest, as it would be when scouting someone. A random split would let it learn from games
+played after the ones it is tested on, and score better than it really would.
+
+Each test example is one move the player chose, early in a game. The scores:
+
+- top-1 and top-3: how often the move played was the predictor's first choice, or among its
+  first three. When moves tie, the places they share are split between them, so a predictor
+  that can't tell moves apart isn't credited for the order they happen to be listed in.
+- log loss: the average of -ln(probability given to the move played). Lower is better. It
+  rewards being confident when right and punishes being confident when wrong.
+- known: how often the predictor had data for the position, rather than guessing.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Collection, Iterable, Mapping, Optional, Sequence
+
+import chess
+
+from chessscout.domain.game import Game
+from chessscout.domain.position import position_hash
+from chessscout.models.base import Context, CountQuery, Prediction, Predictor, Situation
+from chessscout.storage.moves_table import MoveFilter, MovesTable
+
+# The smallest probability counted in log loss, so one impossible-looking move can't make it infinite.
+MIN_PROBABILITY = 1e-15
+
+# Which part of the opening a move is in, by the player's move number.
+STAGES = (("moves 1-5", 1, 5), ("moves 6-10", 6, 10), ("moves 11+", 11, None))
+
+
+class TableCounts:
+    """Counts moves for models from a moves table, followed for at most max_plies plies."""
+
+    def __init__(self, table: MovesTable, max_plies: Optional[int] = None) -> None:
+        self._table = table
+        self._max_plies = max_plies
+
+    def count_moves(self, positions: Collection[int], query: CountQuery) -> dict[int, dict[str, int]]:
+        where = MoveFilter(max_plies=self._max_plies, played_before=query.played_before,
+                           min_rating=query.min_rating, max_rating=query.max_rating,
+                           time_controls=None if query.time_control is None else (query.time_control,))
+        found = self._table.moves_from(positions, where)
+        return {position: {entry.move: entry.outcomes.games for entry in moves} for position, moves in found.items()}
+
+
+@dataclass(frozen=True)
+class Split:
+    """Games divided by date: learn from train, tune on validation, report on test."""
+    train: list[Game]
+    validation: list[Game]
+    test: list[Game]
+
+    @property
+    def test_start(self) -> Optional[datetime]:
+        """When the first game a model may not learn from started: the first validation or test game."""
+        later = self.validation or self.test
+        return later[0].played_at if later else None
+
+
+def time_split(games: Iterable[Game], validation: float = 0.15, test: float = 0.15) -> Split:
+    """
+    Return the games divided by when they were played: the latest `test` share for testing,
+    the `validation` share before them for tuning, and the rest for learning. Games with no date
+    can't be placed, so they are left out.
+    """
+    if validation < 0 or test < 0 or validation + test > 1:
+        raise ValueError("validation and test must be shares between 0 and 1, adding up to at most 1")
+    dated = sorted((game for game in games if game.played_at is not None),
+                   key=lambda game: (game.played_at, game.game_id or ""))
+    test_count = round(len(dated) * test)
+    validation_count = round(len(dated) * validation)
+    train_end = len(dated) - test_count - validation_count
+    return Split(dated[:train_end], dated[train_end:len(dated) - test_count], dated[len(dated) - test_count:])
+
+
+@dataclass(frozen=True, eq=False)
+class Example:
+    """A move the player chose: the situation they chose it in, and the move."""
+    situation: Situation
+    move: str
+    ply: int  # 0 for White's first move
+    game_id: Optional[str]
+
+    @property
+    def move_number(self) -> int:
+        return self.ply // 2 + 1
+
+
+def player_examples(games: Iterable[Game], player: str, max_plies: int = 20) -> list[Example]:
+    """
+    Return the moves player chose in the first max_plies plies of each game they played. Names
+    are compared ignoring case.
+
+    A game stops giving examples where it returns to a position it already reached, as the moves
+    table stops counting there too.
+    """
+    wanted = player.lower()
+    examples = []
+    for game in games:
+        color = _color_of(game, wanted)
+        if color is None:
+            continue
+        rating = game.white_rating if color == chess.WHITE else game.black_rating
+        context = Context(player=player, rating=rating, time_control=game.time_control, played_at=game.played_at)
+        board = chess.Board()
+        seen = {position_hash(board)}
+        for ply, move in enumerate(game.moves[:max_plies]):
+            if board.turn == color:
+                examples.append(Example(Situation(board.copy(stack=False), context), move, ply, game.game_id))
+            try:
+                board.push_san(move)
+            except ValueError:
+                break
+            current = position_hash(board)
+            if current in seen:
+                break
+            seen.add(current)
+    return examples
+
+
+def _color_of(game: Game, player: str) -> Optional[chess.Color]:
+    if (game.white or "").lower() == player:
+        return chess.WHITE
+    if (game.black or "").lower() == player:
+        return chess.BLACK
+    return None
+
+
+@dataclass(frozen=True)
+class Scores:
+    examples: int
+    top1: float
+    top3: float
+    log_loss: float
+    known: float  # the share of examples the predictor had data for
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    predictor: str
+    overall: Scores
+    by_stage: Mapping[str, Scores]
+
+
+def evaluate(predictor: Predictor, examples: Sequence[Example]) -> Evaluation:
+    """
+    Return how well predictor predicted the moves in examples, overall and by stage of the
+    opening. Stages with no examples are left out.
+    """
+    predictions = predictor.predict_many([example.situation for example in examples])
+    scored = list(zip(examples, predictions))
+    by_stage = {}
+    for label, first, last in STAGES:
+        in_stage = [(e, p) for e, p in scored if e.move_number >= first and (last is None or e.move_number <= last)]
+        if in_stage:
+            by_stage[label] = _scores(in_stage)
+    return Evaluation(predictor.name, _scores(scored), by_stage)
+
+
+def _scores(scored: Sequence[tuple[Example, Prediction]]) -> Scores:
+    if not scored:
+        return Scores(0, 0.0, 0.0, 0.0, 0.0)
+    count = len(scored)
+    top1 = sum(top_k_credit(p.probabilities, e.move, 1) for e, p in scored) / count
+    top3 = sum(top_k_credit(p.probabilities, e.move, 3) for e, p in scored) / count
+    loss = sum(-math.log(max(p.probabilities.get(e.move, 0.0), MIN_PROBABILITY)) for e, p in scored) / count
+    known = sum(p.known for _, p in scored) / count
+    return Scores(count, top1, top3, loss, known)
+
+
+def top_k_credit(probabilities: Mapping[str, float], move: str, k: int) -> float:
+    """
+    Return how much the move counts as among the k most likely, from 0 to 1. Moves with the same
+    probability share their places: if 4 moves tie for the last 2 places, each gets 0.5.
+
+    >>> top_k_credit({"e4": 0.5, "d4": 0.3, "c4": 0.2}, "d4", 1)
+    0.0
+    >>> top_k_credit({"e4": 0.5, "d4": 0.3, "c4": 0.2}, "d4", 3)
+    1.0
+    >>> top_k_credit({"e4": 0.25, "d4": 0.25, "c4": 0.25, "Nf3": 0.25}, "c4", 1)
+    0.25
+    """
+    if move not in probabilities:
+        return 0.0
+    p = probabilities[move]
+    above = sum(1 for other in probabilities.values() if other > p)
+    tied = sum(1 for other in probabilities.values() if other == p)
+    places = k - above
+    if places <= 0:
+        return 0.0
+    return min(places, tied) / tied

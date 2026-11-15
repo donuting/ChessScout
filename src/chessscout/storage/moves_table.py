@@ -21,6 +21,7 @@ import hashlib
 import os
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Iterable, Optional, Sequence
 
 import chess
@@ -235,6 +236,10 @@ class MoveFilter:
     - min_rating, max_rating: Only positions where the player to move had a rating in this range
     - months: Only games played in these months ("YYYY-MM")
     - max_plies: Only the first max_plies moves of each game
+    - played_before: Only games that started before this time, so a model tested on later
+      games never learns from them. Games with no date are left out.
+
+    Filters are hashable when their sequences are tuples, so they can group queries.
     """
     time_controls: Optional[Sequence[int]] = None
     player: Optional[str] = None
@@ -243,6 +248,7 @@ class MoveFilter:
     max_rating: Optional[int] = None
     months: Optional[Sequence[str]] = None
     max_plies: Optional[int] = None
+    played_before: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -408,6 +414,9 @@ def _conditions(where: MoveFilter, include_last_ply: bool) -> tuple[str, list[ob
     if where.months is not None:
         conditions.append("list_contains(?, month)")
         params.append(list(where.months))
+    if where.played_before is not None:
+        conditions.append("played_at < ?")
+        params.append(where.played_before)
     return " AND ".join(conditions), params
 
 

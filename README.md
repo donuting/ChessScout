@@ -138,9 +138,10 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 | LAYER | ROLE |
 | ----- | ---- |
 | `interfaces/` | Ways of using the app. Currently the CLI: prompts, commands and all text shown to the user. |
-| `services/` | What the app does: loading and choosing games, and exploring positions. |
+| `services/` | What the app does: loading and choosing games, exploring positions, and scoring predictors. |
 | `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
 | `storage/` | The moves table: Parquet files, written and queried with DuckDB. |
+| `models/` | Move predictors behind one `Predictor` interface: so far the uniform and popularity baselines. They don't read storage themselves; services hand them what they need. |
 | `domain/` | Core chess concepts: games, results and position identity. |
 
 ## Roadmap

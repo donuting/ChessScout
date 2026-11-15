@@ -57,6 +57,8 @@ Online (per player): username -> fetch new games -> update their cache -> load s
 
 `Predictor` is a small interface: given a position and context, return a probability for each move. A popularity baseline and a neural model both implement it, so they are scored by the same evaluation code.
 
+A predictor that needs counts from the moves table gets them through `MoveCounts`, a one-method interface defined in `models/`. `services/` passes in an adapter over the table, and tests pass a dictionary. So `models/` never imports `storage/`, and the import check enforces it.
+
 ## Data model
 
 ### Moves table
@@ -202,8 +204,8 @@ src/chessscout/
     domain/         game.py, position.py
     ingest/         pgn.py, lichess.py, cache.py, openings.py
     storage/        moves_table.py
-    services/       explorer.py, scouting.py
-    models/         base.py (Predictor), popularity.py, ...
+    services/       explorer.py, evaluation.py, scouting.py
+    models/         base.py (Predictor), baselines.py, ...
     interfaces/
         cli/        app.py, shell.py, views.py
         api/
@@ -232,6 +234,33 @@ All of these moves are done.
 2. ~~Test the real Lichess API, and measure parsing speed on a real dump.~~ Done: see [What we measured](#what-we-measured). Fetching only new games is done too, and tested against the real API: see [A scouted player](#a-scouted-player-online). This also found that Lichess now writes `Site` as `lichess.org/game/<id>`, which the reader didn't recognise, so downloaded games had lost their Lichess ids. It now reads the `GameId` header, or either form of `Site`.
 3. ~~Build `storage/`, then validate partitioning and sort order with real data.~~ Done: see [Partitioning](#partitioning). `chessscout build-table` builds the table.
 4. ~~Move the explorer onto the table, carrying its tests over, then remove the graph.~~ Done. A scripted session gives the same output as before, apart from moves now being listed most played first, and the counting change above.
+
+## Evaluating predictors (Phase 2)
+
+The question: given a player and a position from their opening, how well does a predictor guess the move they chose? `services/evaluation.py` answers it the same way for every predictor.
+
+- **Split by date.** A player's games are sorted by when they were played: the earliest 70% are for learning, the next 15% for tuning, and the latest 15% for testing. A random split would let a predictor learn from games played after the ones it is tested on.
+- **No population data from the future either.** Popularity counts only games played before the first tuning or test game (`played_before`). The first run showed this matters: polnocks's test games start on 15 September, and our table holds 1 October, so the honest predictor had no data at all.
+- **Examples** are the moves the player chose in the first 20 plies, stopping where a game returns to a position, as the table does.
+- **Scores:** top-1 and top-3 accuracy, log loss (the average of -ln of the probability given to the move played; lower is better, and it rewards knowing when you're unsure), and how often the predictor had data. Moves with equal probability share the places they tie for, so a predictor isn't credited for the order ties happen to be listed in: a uniform guess scores exactly 1 in the number of legal moves. Scores are also given by stage of the opening (moves 1-5, 6-10, 11+).
+
+**A first run**, on polnocks's 42 latest games (420 moves), with the 100,000-game table. The table holds games from after the test games, so this run switched the date guard off. It only checks that the pieces work, and its numbers are not results.
+
+| Predictor | Top-1 | Top-3 | Log loss | Had data |
+| --------- | ----- | ----- | -------- | -------- |
+| Uniform | 3.6% | 10.7% | 3.40 | 0% |
+| Popularity | 32.8% | 55.0% | 2.60 | 66% |
+| Popularity, same 200-point rating band | 23.7% | 43.0% | 2.91 | 52% |
+| Popularity, same band and time control | 21.2% | 41.4% | 2.97 | 50% |
+
+On moves 1-5 popularity picked the move 43% of the time (79% in its top three); on moves 6-10 only 23%, as the table had data for only 35% of those positions. Narrowing to similar players made things worse, because the narrower counts often had no data and fell back to a uniform guess. A predictor should instead fall back to the broader counts: that, and the player's own history, come next.
+
+**Steps:**
+
+1. ~~The `Predictor` interface, the evaluation service, and the uniform and popularity baselines, tested on games whose answers are worked out by hand.~~ Done.
+2. The test data: players across rating bands with their recent games, and population data from before their test games.
+3. The player's own history, and a blend of it with popularity, tuned on the validation games.
+4. Run everything, record the results here, and add a `chessscout evaluate` command.
 
 ## Open questions for Phase 1
 
