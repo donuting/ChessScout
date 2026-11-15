@@ -71,8 +71,8 @@ def test_read_sample_keeps_headers_only(tmp_path):
 def test_fetching_reports_players_that_fail_and_carries_on():
     calls = []
 
-    def fetch(name, max_games, speeds, cache_dir):
-        calls.append((name, max_games, speeds, cache_dir))
+    def fetch(name, max_games, speeds, cache_dir, update):
+        calls.append((name, max_games, speeds, cache_dir, update))
         if name == "gone":
             raise LichessError("Lichess couldn't find that tournament or user (HTTP 404).")
         return [Game(white=name)]
@@ -82,7 +82,7 @@ def test_fetching_reports_players_that_fail_and_carries_on():
     fetched = fetch_players_games(picks, 300, "cache", on_player=lambda pick, n: seen.append((pick.name, n)),
                                   fetch=fetch)
     assert list(fetched.games) == ["alice"] and "HTTP 404" in fetched.failed["gone"]
-    assert calls[0] == ("alice", 300, SPEEDS, "cache")
+    assert calls[0] == ("alice", 300, SPEEDS, "cache", True)
     assert seen == [("alice", 1)]
 
 
@@ -146,3 +146,28 @@ def test_baseline_predictors_learn_only_from_earlier_games():
     personal = predictors[-1].predict(Situation(chess.Board())).probabilities
     assert personal["e4"] > personal["d4"] > personal["c4"]  # c4 only came in the test games
     assert queries and all(q.played_before == data.split.test_start for q in queries)
+
+
+def test_pinned_games_are_saved_and_loaded_by_id(tmp_path):
+    from chessscout.services.evaluation_players import load_pinned_games, read_pinned_games, write_pinned_games
+    played = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    games = {"alice": [Game(game_id="aaaaaaaa", played_at=played), Game(game_id="bbbbbbbb")],
+             "bob": [Game(game_id="cccccccc")]}
+    write_pinned_games(str(tmp_path / "games.csv"), games)
+    pinned = read_pinned_games(str(tmp_path / "games.csv"))
+    assert pinned == {"alice": ["aaaaaaaa", "bbbbbbbb"], "bob": ["cccccccc"]}
+    asked = []
+
+    def fetch(ids, cache_dir):
+        asked.append(ids)
+        return [Game(game_id=i) for i in ids if i != "bbbbbbbb"]  # one game Lichess no longer has
+
+    loaded = load_pinned_games(pinned, "cache", fetch=fetch)
+    assert {p: [g.game_id for g in gs] for p, gs in loaded.items()} == {"alice": ["aaaaaaaa"], "bob": ["cccccccc"]}
+    assert asked == [["aaaaaaaa", "bbbbbbbb", "cccccccc"]]
+
+
+def test_a_game_without_an_id_cannot_be_pinned(tmp_path):
+    from chessscout.services.evaluation_players import write_pinned_games
+    with pytest.raises(ValueError):
+        write_pinned_games(str(tmp_path / "games.csv"), {"alice": [Game()]})

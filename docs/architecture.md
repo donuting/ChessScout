@@ -277,7 +277,7 @@ That leaves 45 players, with 31,370 validation moves and 31,554 test moves. The 
 
 - **Eight hours of one day.** Each 200 MB slice covers only the early hours of the 1st, so it over-represents players for whom that is daytime or evening (the Americas and Asia), and might miss openings that are fashionable elsewhere.
 - **Players who play less are under-represented.** They needed 5 games that morning to be picked, and the top band lost the most players to the date rule: strong players with 500 games spread over many months.
-- **Recent games change.** A later download gets later games. Saving each player's game ids would pin the test set exactly; that comes with the `evaluate` command.
+- **Recent games change.** A later download gets later games, so the games used are pinned by id in [`evaluation/games.csv`](../evaluation/games.csv). Re-downloading them by id reproduced the validation results exactly.
 
 **How much population data is enough?** On the validation moves of the 40 players tested after 1 October, popularity from the October slice:
 
@@ -331,7 +331,44 @@ What this says:
 1. ~~The `Predictor` interface, the evaluation service, and the uniform and popularity baselines, tested on games whose answers are worked out by hand.~~ Done.
 2. ~~The test data: players across rating bands with their recent games, and population data from before their test games.~~ Done: see [The test data](#the-test-data).
 3. ~~The player's own history, and a blend of it with popularity, tuned on the validation games.~~ Done: see [Backing off, and the player's own history](#backing-off-and-the-players-own-history).
-4. Run everything, record the results here, and add a `chessscout evaluate` command.
+4. ~~Run everything, record the results here, and add a `chessscout evaluate` command.~~ Done: see [Phase 2 results](#phase-2-results).
+
+### Phase 2 results
+
+`chessscout evaluate` scores every baseline on the test moves: the latest 15% of each player's games, untouched until this run. Each predictor learns only from what came before: the player's training and validation games, and population games from 1 September. It prints the tables below and saves them, with the settings used, in [`evaluation/results.json`](../evaluation/results.json). Run on 15 November 2026, on 31,554 test moves of 45 players:
+
+| Predictor | Top-1 | Top-3 | Log loss | Had data |
+| --------- | ----- | ----- | -------- | -------- |
+| Uniform | 3.8% | 11.1% | 3.39 | 0% |
+| Popularity | 30.5% | 49.3% | 2.54 | 62% |
+| Popularity, similar rating | 30.8% | 49.6% | 2.50 | 62% |
+| Player history alone | 37.0% | 44.6% | 2.67 | 42% |
+| **Player history + popularity** | **45.7%** | **57.9%** | **2.05** | 64% |
+
+**Knowing the player adds 15.2 points of top-1 accuracy over popularity (95% range +12.4 to +17.8), and lowers log loss by 0.50 (0.41 to 0.58).** The ranges come from resampling players, not moves: one player's moves aren't independent of each other, so resampling moves would make the ranges look narrower than they are.
+
+Every test figure is within half a point of its validation figure, so the two strengths tuned on the validation moves didn't overfit them.
+
+| Top-1 by stage | Popularity | Player history + popularity |
+| -------------- | ---------- | --------------------------- |
+| Moves 1-5 | 43.6% | 70.0% |
+| Moves 6-10 | 17.2% | 20.9% |
+
+| Top-1 by rating band | Players | Popularity | Player history + popularity |
+| -------------------- | ------- | ---------- | --------------------------- |
+| Under 1200 | 10 | 30.8% | 37.0% |
+| 1200-1599 | 10 | 26.6% | 42.8% |
+| 1600-1999 | 10 | 29.6% | 46.3% |
+| 2000-2399 | 9 | 33.9% | 53.9% |
+| 2400+ | 6 | 32.7% | 48.7% |
+
+What Phase 2 leaves for the next phases:
+
+- **The early opening is mostly solved by memory.** In the first five moves, the blend names the move played 70% of the time and has it in its top three 84% of the time. A scout can say "they almost always answer 1. e4 with c5" with confidence.
+- **Moves 6-10 are the open problem.** At 21% top-1, every baseline is weak there, because they can only use positions seen before, and by move 6 most positions are new: the player had been in the same position before for 11% of moves, and the population sample for 31%. A model that generalises from similar positions, rather than looking up the same one, is what Phase 3 is for, and these figures are what it has to beat.
+- **Stronger players are more predictable from their own games**, up to 2000-2399: personalisation adds 6 points under 1200, and 20 points at 2000-2399. Weaker players vary their openings more. The 2400+ band has only 6 players, so its figures are the least certain.
+- **Rating hardly helps popularity** (+0.3 points), but a neural model taking rating as an input may use it better than a fixed band.
+- **Speed.** A full run takes about 10 minutes, mostly repeated table lookups: each predictor that leans on another asks for its prior's counts again. Caching those would cut it to a few minutes.
 
 ## Open questions for Phase 1
 

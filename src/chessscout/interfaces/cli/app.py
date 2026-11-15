@@ -6,6 +6,7 @@ over to the Traverser. `chessscout build-table` builds the moves table from .pgn
 """
 import argparse
 import io
+import json
 import os
 import sys
 import tempfile
@@ -14,7 +15,9 @@ from typing import Optional, Union
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
-from chessscout.services import evaluation_players
+from chessscout.interfaces.cli.views import format_interval, format_scores_table
+from chessscout.services import evaluation_players, evaluation_report
+from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
@@ -205,6 +208,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     pick.add_argument("--max-games", type=int, help="Read at most this many games")
     pick.add_argument("--allow-truncated", action="store_true",
                       help="Accept a compressed file that ends in the middle, such as a partial download")
+    run_eval = commands.add_parser("evaluate", help="Score the baseline predictors on the test players' games.")
+    run_eval.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
+    run_eval.add_argument("--games", default="evaluation/games.csv",
+                          help="Which of their games to use, by id (default: evaluation/games.csv). "
+                               "If missing, their recent games are downloaded and saved here.")
+    run_eval.add_argument("--population", default="data/moves_2026-09-01",
+                          help="The moves table popularity counts from (default: data/moves_2026-09-01)")
+    run_eval.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
+    run_eval.add_argument("--validation", action="store_true",
+                          help="Score the validation moves instead of the test moves, e.g. while tuning")
+    run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
     return parser.parse_args(argv)
 
 
@@ -241,6 +255,71 @@ def build_table(args: argparse.Namespace) -> int:
     return 0
 
 
+def evaluate(args: argparse.Namespace) -> int:
+    """Score the baselines as asked, print the results and save them. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        picks = evaluation_players.read_players(args.players)
+        if os.path.exists(args.games):
+            print(f"Loading the games pinned in {args.games}...")
+            games = evaluation_players.load_pinned_games(evaluation_players.read_pinned_games(args.games), args.cache)
+        else:
+            print(f"Downloading the players' recent games, and pinning them in {args.games}...")
+            fetched = evaluation_players.fetch_players_games(
+                picks, cache_dir=args.cache, on_player=lambda pick, n: print(f"  {pick.name}: {n} games"))
+            for name, reason in fetched.failed.items():
+                print(f"  {name}: left out. {reason}")
+            games = fetched.games
+            evaluation_players.write_pinned_games(args.games, games)
+    except (GameSourceError, OSError, ValueError) as error:
+        print(f"Could not get the games: {error}", file=sys.stderr)
+        return 1
+
+    data = [evaluation_players.player_data(pick, games[pick.name]) for pick in picks if games.get(pick.name)]
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        population_end = counts.latest_played_at()
+        kept, dropped = evaluation_players.after_population(data, population_end)
+        for player in dropped:
+            print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
+        print(f"Scoring {len(kept)} players' {which} moves...")
+        results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation)
+    if not results:
+        print("No players to score.", file=sys.stderr)
+        return 1
+
+    summary = evaluation_report.summary(results)
+    print()
+    print(format_scores_table(f"All {summary['moves']:,} {which} moves of {summary['players']} players", summary["overall"]))
+    for title, groups in (("Stage", summary["by_stage"]), ("Rating band", summary["by_band"])):
+        for name, rows in groups.items():
+            print()
+            print(format_scores_table(f"{title}: {name}", rows))
+    best, base = "player history + popularity", "popularity"
+    intervals = {metric: evaluation_report.difference(results, best, base, metric) for metric in ("top1", "log_loss")}
+    print()
+    print(f"{best}, against {base}:")
+    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+
+    summary.update({"moves_scored": which, "population": args.population,
+                    "population_ends": population_end.isoformat() if population_end else None,
+                    "left_out": [player.pick.name for player in dropped],
+                    "against_popularity": {m: vars(i) for m, i in intervals.items()}})
+    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+    print()
+    print(f"Saved the results to {args.out}.")
+    return 0
+
+
+def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
+    return interval.value, interval.low, interval.high
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
@@ -252,6 +331,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(build_table(args))
     if args.command == "pick-players":
         sys.exit(pick_players(args))
+    if args.command == "evaluate":
+        sys.exit(evaluate(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):

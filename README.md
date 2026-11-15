@@ -126,6 +126,16 @@ chessscout pick-players lichess_db_standard_rated_2026-10.pgn.zst --allow-trunca
 
 It saves them to `evaluation/players.csv`, so every predictor is tested on the same players. The list in this repository was picked with the default seed from the first 200 MB of the October 2026 dump.
 
+## Evaluating the predictors
+
+`evaluate` scores every baseline predictor on the test players' games, and saves the results in `evaluation/results.json`:
+
+```
+chessscout evaluate
+```
+
+It needs the population table built as described in [evaluation/README.md](evaluation/README.md), and downloads the pinned games by id the first time (about 20 minutes, then saved in `data/games/`). `--validation` scores the validation moves instead, for tuning, so the test moves stay untouched.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:
@@ -160,7 +170,7 @@ The goal is an opponent scout: enter a Lichess username, and see what that playe
 
 - [x] **Foundation:** installable package, works from a fresh clone, position-based statistics.
 - [x] **Data pipeline:** a Parquet moves table built from Lichess database files, queried with DuckDB, which the explorer runs on.
-- [ ] **Baselines:** measure how well move popularity and a player's own history predict their next move.
+- [x] **Baselines:** on 31,554 test moves of 45 players, a player's own history blended with popularity predicts their move 45.7% of the time, against 30.5% for popularity alone (+15.2 points, 95% range +12.4 to +17.8). See [Phase 2 results](docs/architecture.md#phase-2-results).
 - [ ] **Neural model:** predict human moves from the position and rating.
 - [ ] **Personalisation:** adapt predictions to one player from a limited number of games.
 - [ ] **Product:** an API and web interface with a public demo.

@@ -53,6 +53,20 @@ class TableCounts:
         """Return when the table's most recent dated game started."""
         return self._table.latest_played_at()
 
+    def close(self) -> None:
+        self._table.close()
+
+    def __enter__(self) -> TableCounts:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+def open_population(root: str, max_plies: Optional[int] = 20) -> TableCounts:
+    """Return move counts from the moves table at root, for popularity predictors."""
+    return TableCounts(MovesTable(root), max_plies)
+
 
 @dataclass(frozen=True)
 class Split:

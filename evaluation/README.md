@@ -19,4 +19,6 @@ curl -r 0-209715199 -o oct.pgn.zst https://database.lichess.org/standard/lichess
 chessscout pick-players oct.pgn.zst --allow-truncated
 ```
 
-Players' recent games change as they keep playing, so a later run tests on later games. Results recorded in `docs/architecture.md` say which games they used.
+`games.csv` pins which games were used, by Lichess id: 23,350 games of 49 players, downloaded on 14 November 2026. `chessscout evaluate` downloads exactly these games again, so its results don't change as the players keep playing. Without `games.csv`, it downloads each player's 500 most recent games and pins those.
+
+`results.json` holds the results of the last `chessscout evaluate` run on the test moves: pooled scores overall, by stage of the opening and by rating band, and the difference between the best baseline and popularity with its 95% range.

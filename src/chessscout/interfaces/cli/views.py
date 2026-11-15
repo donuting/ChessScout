@@ -6,7 +6,7 @@ tested directly. The Traverser (the controller) decides what to show and prints 
 """
 from __future__ import annotations
 
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
@@ -158,3 +158,29 @@ def format_timecontrols(time_controls: Iterable[int]) -> str:
     if not available:
         return "No time controls available."
     return "Time controls available: " + ", ".join(f"{tc} sec" for tc in available)
+
+
+def format_scores_table(title: str, rows: Mapping[str, Mapping[str, float]]) -> str:
+    """
+    Return a table of predictors' scores: rows maps each predictor to its pooled scores (as
+    services.evaluation_report.summary gives them).
+    """
+    width = max([len(name) for name in rows] + [len("PREDICTOR")]) + 2
+    lines = [title, f"{'PREDICTOR':<{width}}{'TOP-1':>8}{'TOP-3':>8}{'LOG LOSS':>10}{'HAD DATA':>10}"]
+    for name, s in rows.items():
+        lines.append(f"{name:<{width}}{s['top1']:>8.1%}{s['top3']:>8.1%}{s['log_loss']:>10.2f}{s['known']:>10.0%}")
+    return "\n".join(lines)
+
+
+def format_interval(label: str, value: float, low: float, high: float, percent: bool) -> str:
+    """
+    Return a difference with its 95% range.
+
+    >>> format_interval("top-1", 0.153, 0.12, 0.18, True)
+    'top-1: +15.3 points (95% range +12.0 to +18.0)'
+    >>> format_interval("log loss", -0.48, -0.55, -0.41, False)
+    'log loss: -0.48 (95% range -0.55 to -0.41)'
+    """
+    if percent:
+        return f"{label}: {value * 100:+.1f} points (95% range {low * 100:+.1f} to {high * 100:+.1f})"
+    return f"{label}: {value:+.2f} (95% range {low:+.2f} to {high:+.2f})"
