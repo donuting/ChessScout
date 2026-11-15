@@ -6,7 +6,7 @@ import pytest
 from chessscout.domain.game import Game
 from chessscout.ingest.lichess import LichessError
 from chessscout.services.evaluation_players import (SPEEDS, PlayerPick, after_population, fetch_players_games,
-                                                     pick_players,
+                                                     baseline_predictors, pick_players, player_history,
                                                      player_data, rating_band, read_players, read_sample,
                                                      write_players)
 
@@ -112,3 +112,37 @@ def test_only_players_tested_after_the_population_are_kept():
     kept, dropped = after_population([early, late], start)
     assert (kept, dropped) == ([late], [early])
     assert after_population([early], None) == ([early], [])
+
+
+def test_player_history_only_counts_earlier_games():
+    import chess
+    from chessscout.domain.position import position_hash
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    games = [Game(moves=(move,), white="alice", played_at=start + timedelta(days=i))
+             for i, move in enumerate(["e4"] * 6 + ["d4"] * 2 + ["c4"] * 2)]
+    data = player_data(PlayerPick("alice", "under 1200", 1100, 6), games, validation=0.2, test=0.2)
+    here = position_hash(chess.Board())
+    assert player_history(data)[here] == {"e4": 6}
+    assert player_history(data, for_test=True)[here] == {"e4": 6, "d4": 2}
+
+
+def test_baseline_predictors_learn_only_from_earlier_games():
+    import chess
+    from chessscout.models.base import Situation
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    games = [Game(moves=(move,), white="alice", played_at=start + timedelta(days=i))
+             for i, move in enumerate(["e4"] * 6 + ["d4"] * 2 + ["c4"] * 2)]
+    data = player_data(PlayerPick("alice", "under 1200", 1100, 6), games, validation=0.2, test=0.2)
+    queries = []
+
+    class NoCounts:
+        def count_moves(self, positions, query):
+            queries.append(query)
+            return {}
+
+    predictors = baseline_predictors(NoCounts(), data, for_test=True)
+    assert [p.name for p in predictors] == ["uniform", "popularity", "popularity, similar rating",
+                                            "player history alone", "player history + popularity"]
+    personal = predictors[-1].predict(Situation(chess.Board())).probabilities
+    assert personal["e4"] > personal["d4"] > personal["c4"]  # c4 only came in the test games
+    assert queries and all(q.played_before == data.split.test_start for q in queries)

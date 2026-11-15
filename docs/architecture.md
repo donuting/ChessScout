@@ -289,11 +289,48 @@ That leaves 45 players, with 31,370 validation moves and 31,554 test moves. The 
 
 6.5 times the games nearly doubled coverage on moves 6-10, and added about 5 points of top-1 accuracy. Most of what popularity misses after move 5 is missing data, not a weak method, so more population data would keep helping: worth knowing for Phase 3. With the September population and all 45 players, popularity scores 30.3% top-1, 49.2% top-3 and a log loss of 2.55 on the validation moves, against 3.9%, 11.4% and 3.38 for a uniform guess. These are validation figures. The test moves stay untouched until step 4.
 
+### Backing off, and the player's own history
+
+Narrowing popularity to players of a similar rating made it worse, because the narrower counts were often empty. The fix is one idea used at every level: **a narrow count is pulled towards a broader one, and the fewer games it has, the harder.** A predictor can take another as its prior:
+
+p(move) = (games here that played the move + k × the prior's probability for it) / (games here + k)
+
+k says how many games' worth of trust the prior gets. With no games here, the prediction is just the prior's. Chaining these gives a ladder from most personal to most general: **this player → players within the same 200 rating points → everyone**. The player's own counts come only from their games before the ones being predicted.
+
+**Tuning**, on the 31,370 validation moves, choosing the k with the lowest log loss:
+
+- Similar rating → everyone: best at k = 3 (log loss 2.509, against 2.548 for everyone alone). Tried 1 to 300.
+- Player → similar rating: best at k = 0.5 to 1 (2.066 and 2.068). Tried 0.05 to 64. Backing off to everyone instead was slightly worse (2.079).
+
+A small k means the player's own record outweighs the population almost at once: one earlier game in a position counts twice as much as the whole population's opinion. Players repeat themselves. The settings are saved in `services/evaluation_players.py`, and `baseline_predictors` builds the lineup.
+
+**Validation results** (the test moves are still untouched):
+
+| Predictor | Top-1 | Top-3 | Log loss | Had data |
+| --------- | ----- | ----- | -------- | -------- |
+| Uniform | 3.9% | 11.4% | 3.38 | 0% |
+| Popularity | 30.3% | 49.2% | 2.55 | 62% |
+| Popularity, similar rating | 30.7% | 49.4% | 2.51 | 62% |
+| Player history alone | 36.7% | 44.0% | 2.69 | 41% |
+| **Player history + popularity** | **45.6%** | **57.4%** | **2.07** | 63% |
+
+| Moves 1-5 / Moves 6-10 | Top-1 | Top-3 | Log loss | Had data |
+| ---------------------- | ----- | ----- | -------- | -------- |
+| Popularity | 42.7% / 17.6% | 69.9% / 28.1% | 1.91 / 3.20 | 94% / 30% |
+| Player history + popularity | 69.6% / 20.9% | 83.5% / 30.7% | 1.14 / 3.01 | 94% / 32% |
+
+What this says:
+
+- **Knowing the player is worth 15 points of top-1 accuracy** over popularity: 45.6% against 30.3%. In the first five moves, the blend names the move played 70% of the time.
+- **History alone is risky.** Where the player has been before, it's often right (36.7% top-1 overall), but it has data for only 41% of moves, and it is overconfident: its log loss is worse than popularity's. Its top-3 is the worst of all, as most positions have only one move on record. The blend keeps the best of both.
+- **After move 5, everything is weak.** By moves 6-10, the player has rarely reached the same position before (10%), and the population sample has data for only 30%. This is the gap a model that generalises across positions should close: Phase 3.
+- **Rating barely matters to popularity**, once backed off properly (+0.4 points). Stronger players are more predictable, though: the blend scores 38% top-1 under 1200 and 53% at 2000-2399.
+
 **Steps:**
 
 1. ~~The `Predictor` interface, the evaluation service, and the uniform and popularity baselines, tested on games whose answers are worked out by hand.~~ Done.
 2. ~~The test data: players across rating bands with their recent games, and population data from before their test games.~~ Done: see [The test data](#the-test-data).
-3. The player's own history, and a blend of it with popularity, tuned on the validation games.
+3. ~~The player's own history, and a blend of it with popularity, tuned on the validation games.~~ Done: see [Backing off, and the player's own history](#backing-off-and-the-players-own-history).
 4. Run everything, record the results here, and add a `chessscout evaluate` command.
 
 ## Open questions for Phase 1

@@ -5,8 +5,9 @@ import chess
 import pytest
 
 from chessscout.domain.game import Game
-from chessscout.models.base import Context, CountQuery, Situation, legal_moves, smoothed
-from chessscout.models.baselines import PopularityPredictor, UniformPredictor
+from chessscout.domain.position import position_hash
+from chessscout.models.base import Context, CountQuery, Prediction, Predictor, Situation, legal_moves, smoothed
+from chessscout.models.baselines import HistoryPredictor, PopularityPredictor, UniformPredictor, count_history
 from chessscout.services.evaluation import TableCounts
 from chessscout.storage.moves_table import MovesTable, write_games
 from tests.conftest import make_games
@@ -129,7 +130,6 @@ class FakeCounts:
 
 def test_popularity_asks_one_query_per_group_of_similar_situations():
     start = chess.Board()
-    from chessscout.domain.position import position_hash
     fake = FakeCounts({position_hash(start): {"e4": 3, "d4": 1}})
     cutoff = datetime(2026, 11, 1, tzinfo=timezone.utc)
     predictor = PopularityPredictor(fake, played_before=cutoff, rating_band=100, smoothing=0)
@@ -142,3 +142,69 @@ def test_popularity_asks_one_query_per_group_of_similar_situations():
         (1500, 1599, 2), (1800, 1899, 1)]
     assert all(q.played_before == cutoff for _, q in fake.queries)
     assert fake.queries[0][1] == CountQuery(cutoff, 1500, 1599, None)
+
+
+# ---------------------------------------------------------------- backing off to a broader prior
+
+class Fixed(Predictor):
+    """A prior that gives the same probabilities everywhere."""
+    name = "fixed"
+
+    def __init__(self, probabilities, known=True):
+        self.probabilities, self.known, self.calls = probabilities, known, 0
+
+    def predict(self, situation):
+        return self.predict_many([situation])[0]
+
+    def predict_many(self, situations):
+        self.calls += 1
+        return [Prediction({m: self.probabilities.get(m, 0.0) for m in legal_moves(s.board)}, self.known)
+                for s in situations]
+
+
+def test_a_narrow_count_with_no_games_backs_off_to_its_prior(table_for):
+    table = table_for([Game(moves=("e4",), white_rating=1650), Game(moves=("d4",), white_rating=2100)])
+    everyone = PopularityPredictor(table, smoothing=0)
+    similar = PopularityPredictor(table, rating_band=200, prior=everyone, strength=2)
+    at_1900 = similar.predict(Situation(chess.Board(), Context(rating=1900)))  # nobody in 1800-1999
+    assert at_1900.known
+    assert (at_1900.probabilities["e4"], at_1900.probabilities["d4"]) == (0.5, 0.5)
+    at_1650 = similar.predict(Situation(chess.Board(), Context(rating=1650))).probabilities
+    assert at_1650["e4"] == pytest.approx((1 + 2 * 0.5) / 3)  # one game of its own, two of the prior's
+    assert sum(at_1650.values()) == pytest.approx(1.0)
+
+
+def test_history_counts_the_players_own_choices():
+    after_e4 = board_after("e4")
+    history = count_history([(chess.Board(), "e4"), (chess.Board(), "e4"), (chess.Board(), "d4"), (after_e4, "c5")])
+    assert history[position_hash(chess.Board())] == {"e4": 2, "d4": 1}
+    assert history[position_hash(after_e4)] == {"c5": 1}
+
+
+def test_history_alone_smooths_like_popularity():
+    history = count_history([(chess.Board(), "e4")] * 3)
+    prediction = HistoryPredictor(history).predict(START)
+    assert prediction.known and prediction.probabilities["e4"] == pytest.approx(4 / 23)
+    unseen = HistoryPredictor(history).predict(Situation(board_after("d4")))
+    assert not unseen.known and unseen.probabilities["d5"] == pytest.approx(1 / 20)
+
+
+def test_history_leans_on_its_prior_when_it_has_few_games():
+    history = count_history([(chess.Board(), "d4")])
+    prior = Fixed({"e4": 1.0})
+    few = HistoryPredictor(history, prior=prior, strength=4).predict(START).probabilities
+    assert (few["e4"], few["d4"]) == (pytest.approx(0.8), pytest.approx(0.2))  # 4 prior games against 1 of its own
+    many = HistoryPredictor(count_history([(chess.Board(), "d4")] * 36), prior=prior, strength=4).predict(START)
+    assert many.probabilities["d4"] == pytest.approx(0.9)
+
+
+def test_history_uses_the_prior_where_the_player_has_never_been():
+    prior = Fixed({"d5": 1.0}, known=False)
+    prediction = HistoryPredictor({}, prior=prior).predict(Situation(board_after("d4")))
+    assert prediction.probabilities["d5"] == 1.0 and not prediction.known
+
+
+def test_the_prior_is_asked_once_for_all_situations():
+    prior = Fixed({"e4": 1.0})
+    HistoryPredictor({}, prior=prior).predict_many([START, START, Situation(board_after("e4"))])
+    assert prior.calls == 1

@@ -12,7 +12,7 @@ import csv
 import itertools
 import random
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Iterable, Iterator, Optional, Sequence
@@ -21,6 +21,8 @@ from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.ingest.lichess import fetch_user_games
 from chessscout.ingest.pgn import read_pgn_headers
+from chessscout.models.base import MoveCounts, Predictor
+from chessscout.models.baselines import HistoryPredictor, PopularityPredictor, UniformPredictor, count_history
 from chessscout.services.evaluation import Example, Split, player_examples, time_split
 
 # (lowest rating, first rating above the band, label). None leaves that end open.
@@ -179,3 +181,34 @@ def player_data(pick: PlayerPick, games: Iterable[Game], max_plies: int = 20,
     split = time_split(games, validation, test)
     return PlayerData(pick, split, player_examples(split.validation, pick.name, max_plies),
                       player_examples(split.test, pick.name, max_plies))
+
+
+def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20) -> dict[int, Counter[str]]:
+    """
+    Return the player's own move counts by position, from only the games before the ones being
+    predicted: the training games when predicting validation moves, and the training and
+    validation games when predicting test moves.
+    """
+    earlier = data.split.train + (data.split.validation if for_test else [])
+    return count_history((example.situation.board, example.move)
+                         for example in player_examples(earlier, data.pick.name, max_plies))
+
+
+# Settings tuned on the validation moves of the 45 test players (see docs/architecture.md).
+RATING_BAND = 200
+RATING_STRENGTH = 3.0  # how many games' worth the everyone-counts weigh against a rating band's
+HISTORY_STRENGTH = 0.5  # how many games' worth the rating band's counts weigh against the player's own
+
+
+def baseline_predictors(counts: MoveCounts, data: PlayerData, for_test: bool = False) -> list[Predictor]:
+    """
+    Return the baselines for one player, each learning only from what came before the games
+    being predicted, from simplest to most personal.
+    """
+    cutoff = data.split.test_start
+    everyone = PopularityPredictor(counts, cutoff, name="popularity")
+    similar = PopularityPredictor(counts, cutoff, rating_band=RATING_BAND, prior=everyone, strength=RATING_STRENGTH,
+                                  name="popularity, similar rating")
+    history = player_history(data, for_test)
+    return [UniformPredictor(), everyone, similar, HistoryPredictor(history, name="player history alone"),
+            HistoryPredictor(history, prior=similar, strength=HISTORY_STRENGTH, name="player history + popularity")]
