@@ -153,7 +153,7 @@ The tests need no game files. They cover command parsing, navigation, edge cases
 
 ### Code layout
 
-The code in `src/chessscout/` is organised in layers, and imports only point downwards. [docs/architecture.md](docs/architecture.md) explains the design and where it's heading.
+The code in `src/chessscout/` is organised in layers, and imports only point downwards. [docs/architecture.md](docs/architecture.md) explains the design and where it's heading, and [docs/handoff.md](docs/handoff.md) sums up where the project stands and what to do next.
 
 | LAYER | ROLE |
 | ----- | ---- |
