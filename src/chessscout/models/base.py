@@ -103,3 +103,20 @@ def smoothed(counts: Mapping[str, int], moves: Sequence[str], smoothing: float) 
     if total <= 0:
         return uniform(moves)
     return {move: (counts.get(move, 0) + smoothing) / total for move in moves}
+
+
+def toward(counts: Mapping[str, int], moves: Sequence[str], prior: Mapping[str, float], strength: float) -> dict[str, float]:
+    """
+    Return probabilities for moves from how often each was played, pulled towards a broader
+    prior as if it had been seen in `strength` extra games (a Dirichlet prior, for those who
+    know the term). Few games here: close to the prior. Many games: close to the counts.
+
+    >>> toward({"e4": 3}, ["e4", "d4"], {"e4": 0.5, "d4": 0.5}, 2.0)
+    {'e4': 0.8, 'd4': 0.2}
+    >>> toward({}, ["e4", "d4"], {"e4": 0.9, "d4": 0.1}, 2.0)
+    {'e4': 0.9, 'd4': 0.1}
+    """
+    total = sum(counts.get(move, 0) for move in moves) + strength
+    if total <= 0:
+        return {move: prior.get(move, 0.0) for move in moves}
+    return {move: (counts.get(move, 0) + strength * prior.get(move, 0.0)) / total for move in moves}

@@ -221,6 +221,12 @@ def test_players_date_and_lichess_id_are_read():
     assert game.played_at is not None and game.played_at.isoformat() == "2026-10-01T13:45:00+00:00"
 
 
+def test_titles_are_read():
+    game = single(pgn(WhiteTitle="BOT", BlackTitle="GM"))
+    assert (game.white_title, game.black_title) == ("BOT", "GM")
+    assert single(pgn()).white_title is None
+
+
 # ---------------------------------------------------------------- compressed files and splitting
 
 def compress(path, text):

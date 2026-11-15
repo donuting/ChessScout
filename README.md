@@ -116,6 +116,16 @@ chessscout build-table lichess_db_standard_rated_2026-10.pgn.zst --out data/move
 
 Each game is followed for 20 moves by default (`--max-plies`). Add `--allow-truncated` to read a partly downloaded file, and `--append` to add to an existing table. When it finishes, each month is merged into one sorted file, which makes lookups about 5 times faster. That needs free disk space about the size of the month, and `--no-compact` skips it.
 
+## Picking test players
+
+Predictors are scored on real players' games. `pick-players` picks them at random from a sample of games, 10 from each rating band by default, leaving out bots and anyone with fewer than 5 games in the sample:
+
+```
+chessscout pick-players lichess_db_standard_rated_2026-10.pgn.zst --allow-truncated
+```
+
+It saves them to `evaluation/players.csv`, so every predictor is tested on the same players. The list in this repository was picked with the default seed from the first 200 MB of the October 2026 dump.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:
@@ -141,7 +151,7 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 | `services/` | What the app does: loading and choosing games, exploring positions, and scoring predictors. |
 | `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
 | `storage/` | The moves table: Parquet files, written and queried with DuckDB. |
-| `models/` | Move predictors behind one `Predictor` interface: so far the uniform and popularity baselines. They don't read storage themselves; services hand them what they need. |
+| `models/` | Move predictors behind one `Predictor` interface: so far the uniform, popularity and player-history baselines, which can back off to one another. They don't read storage themselves; services hand them what they need. |
 | `domain/` | Core chess concepts: games, results and position identity. |
 
 ## Roadmap
