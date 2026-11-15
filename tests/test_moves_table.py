@@ -205,6 +205,7 @@ def test_an_empty_folder_answers_without_errors(tmp_path):
         assert table.most_common_time_control() is None
         assert table.time_controls() == [] and table.count_rows() == 0
         assert table.moves_from([START]) == {}
+        assert table.latest_played_at() is None
 
 
 def test_moves_from_answers_many_positions_like_move_outcomes(tmp_path):
@@ -322,3 +323,10 @@ def test_compacting_again_changes_nothing(tmp_path):
     files = parquet_files(root)
     assert compact(str(root)) == 0
     assert parquet_files(root) == files
+
+
+def test_latest_played_at(tmp_path):
+    games = [Game(moves=("e4",), played_at=datetime(2026, 9, 1, 12, tzinfo=timezone.utc)),
+             Game(moves=("d4",), played_at=datetime(2026, 9, 1, 23, 59, 59, tzinfo=timezone.utc)), Game(moves=("c4",))]
+    with table_of(tmp_path, games) as table:
+        assert table.latest_played_at() == datetime(2026, 9, 1, 23, 59, 59, tzinfo=timezone.utc)

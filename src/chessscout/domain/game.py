@@ -31,6 +31,7 @@ class Game:
     - opening: The opening's name, according to the source
     - termination: How the game ended, according to the source (e.g. "Normal")
     - tournament: The id of the Lichess tournament the game was played in
+    - white_title, black_title: The players' titles, e.g. "GM", or "BOT" for an engine account
     """
     moves: tuple[str, ...] = ()
     result: Optional[Result] = None
@@ -45,3 +46,5 @@ class Game:
     opening: Optional[str] = None
     termination: Optional[str] = None
     tournament: Optional[str] = None
+    white_title: Optional[str] = None
+    black_title: Optional[str] = None

@@ -184,6 +184,25 @@ def test_build_table_command(tmp_path, capsys):
     assert "already has data" in capsys.readouterr().err
 
 
+def test_pick_players_command(tmp_path, capsys):
+    pgn = tmp_path / "games.pgn"
+    pgn.write_text("".join(f'[White "alice"]\n[Black "opponent{i}"]\n[WhiteElo "1650"]\n[BlackElo "1500"]\n\n1. e4 1-0\n\n'
+                           for i in range(5)), encoding="utf-8")
+    out = tmp_path / "evaluation" / "players.csv"
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["pick-players", str(pgn), "--out", str(out)])
+    assert exit_info.value.code == 0
+    assert "1600-1999      1  alice" in capsys.readouterr().out
+    assert out.read_text(encoding="utf-8").splitlines() == ["name,band,rating,games", "alice,1600-1999,1650,5"]
+
+
+def test_pick_players_reports_a_missing_file(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["pick-players", str(tmp_path / "missing.pgn"), "--out", str(tmp_path / "p.csv")])
+    assert exit_info.value.code == 1
+    assert "Could not pick players" in capsys.readouterr().err
+
+
 def test_select_source_opens_a_moves_table(monkeypatch, tmp_path):
     from chessscout.storage.moves_table import write_games
     write_games(str(tmp_path / "moves"), make_games(), 5)

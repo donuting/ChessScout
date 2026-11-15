@@ -255,10 +255,44 @@ The question: given a player and a position from their opening, how well does a 
 
 On moves 1-5 popularity picked the move 43% of the time (79% in its top three); on moves 6-10 only 23%, as the table had data for only 35% of those positions. Narrowing to similar players made things worse, because the narrower counts often had no data and fell back to a uniform guess. A predictor should instead fall back to the broader counts: that, and the player's own history, come next.
 
+### The test data
+
+**Players.** `chessscout pick-players` picked 50 players at random (seed 0) from the first 200 MB of the October 2026 dump, 10 from each of five rating bands: under 1200, 1200-1599, 1600-1999, 2000-2399 and 2400+. It left out bots (Lichess marks them with the title `BOT`, about 1% of players in the sample) and players with fewer than 5 games in the sample, so everyone picked plays regularly. Reading only the game headers made picking from 648,000 games take 15 minutes. The list is saved in [`evaluation/players.csv`](../evaluation/players.csv), with how to rebuild everything in [`evaluation/README.md`](../evaluation/README.md).
+
+**Their games.** Each player's 500 most recent games of standard chess (not correspondence) were downloaded on 14 November 2026: 23,350 games for 49 players in 19 minutes. One account no longer exists. Each player's games are then split by date as above.
+
+**The population.** Popularity must only count games played before a player's validation games. Each player's split starts where their own latest 30% of games begins, which ranged from September 2025 to 13 November 2026. So the population has to be older than nearly all of those. We use the first 200 MB of the September 2026 dump: 648,377 games, all from **midnight to 8 am UTC on 1 September**. Players whose validation games start before it ends are left out (`after_population`), as popularity could only guess for them.
+
+| Band | Players kept | Left out, as their validation games start before 1 September |
+| ---- | ------------ | ------- |
+| under 1200 | 10 | |
+| 1200-1599 | 10 | |
+| 1600-1999 | 10 | |
+| 2000-2399 | 9 | 1 |
+| 2400+ | 6 | 3 (and 1 closed account) |
+
+That leaves 45 players, with 31,370 validation moves and 31,554 test moves. The October slice would have left out 9 players instead of 4.
+
+**Sampling limits**, to keep in mind when reading results:
+
+- **Eight hours of one day.** Each 200 MB slice covers only the early hours of the 1st, so it over-represents players for whom that is daytime or evening (the Americas and Asia), and might miss openings that are fashionable elsewhere.
+- **Players who play less are under-represented.** They needed 5 games that morning to be picked, and the top band lost the most players to the date rule: strong players with 500 games spread over many months.
+- **Recent games change.** A later download gets later games. Saving each player's game ids would pin the test set exactly; that comes with the `evaluate` command.
+
+**How much population data is enough?** On the validation moves of the 40 players tested after 1 October, popularity from the October slice:
+
+| Population | Had data | Moves 1-5 | Moves 6-10 | Top-1 |
+| ---------- | -------- | --------- | ---------- | ----- |
+| 100,000 games | 52% | 87% | 16% | 25.4% |
+| 648,000 games | 62% | 93% | 29% | 30.1% |
+| 648,000 games, same 200-point rating band | 51% | 86% | 16% | 26.1% |
+
+6.5 times the games nearly doubled coverage on moves 6-10, and added about 5 points of top-1 accuracy. Most of what popularity misses after move 5 is missing data, not a weak method, so more population data would keep helping: worth knowing for Phase 3. With the September population and all 45 players, popularity scores 30.3% top-1, 49.2% top-3 and a log loss of 2.55 on the validation moves, against 3.9%, 11.4% and 3.38 for a uniform guess. These are validation figures. The test moves stay untouched until step 4.
+
 **Steps:**
 
 1. ~~The `Predictor` interface, the evaluation service, and the uniform and popularity baselines, tested on games whose answers are worked out by hand.~~ Done.
-2. The test data: players across rating bands with their recent games, and population data from before their test games.
+2. ~~The test data: players across rating bands with their recent games, and population data from before their test games.~~ Done: see [The test data](#the-test-data).
 3. The player's own history, and a blend of it with popularity, tuned on the validation games.
 4. Run everything, record the results here, and add a `chessscout evaluate` command.
 
@@ -266,7 +300,7 @@ On moves 1-5 popularity picked the move 43% of the time (79% in its top three); 
 
 - How many games and what ply limit give enough data at a reasonable size?
 - Does sorting by `position_hash` make lookups fast enough, or do we need the aggregate table?
-- How does the cache hit rate grow beyond 20,000 games?
+- ~~How does the cache hit rate grow beyond 20,000 games?~~ 34% at 20,000 games, 41.6% at 100,000 and 44.2% at 648,000: it levels off.
 - Does parallel building help on a machine with more cores and free memory?
 - How fast are downloads with a token?
 - How many recent games does a useful report need? That sets the default fetch limit and the wait for a first-time scout.

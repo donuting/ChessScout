@@ -54,6 +54,25 @@ def read_pgn(filenames: Iterable[str], max_plies: Optional[int] = None,
             yield from _read_games(handle, tournament_from_filename(filename), max_plies)
 
 
+def read_pgn_headers(filenames: Iterable[str], allow_truncated: bool = False) -> Iterator[Game]:
+    """
+    Yield the games in the given files with their headers only, and no moves. This skips over
+    the moves without reading them, so it is many times faster than read_pgn. Games of chess
+    variants or from a set-up position are left out, as read_pgn leaves them out.
+    """
+    for filename in filenames:
+        tournament = tournament_from_filename(filename)
+        with open_pgn(filename, allow_truncated) as handle:
+            while True:
+                headers = chess.pgn.read_headers(handle)
+                if headers is None:
+                    break
+                fields = dict(headers)
+                if not _is_standard(fields):
+                    continue
+                yield _to_game(fields, (), tournament)
+
+
 def read_pgn_text(text: str, tournament: Optional[str] = None, max_plies: Optional[int] = None) -> Iterator[Game]:
     """
     Yield the games in PGN text (e.g. a Lichess API response).
@@ -194,9 +213,7 @@ class _GameVisitor(chess.pgn.BaseVisitor[Union[Game, object]]):
         self._headers[tagname] = tagvalue
 
     def end_headers(self) -> Optional[chess.pgn.SkipType]:
-        variant = self._headers.get("Variant", "Standard").lower()
-        set_up = self._headers.get("SetUp") == "1" or "FEN" in self._headers
-        if variant != "standard" or set_up:
+        if not _is_standard(self._headers):
             self._skip = True
             return chess.pgn.SKIP
         return None
@@ -235,6 +252,13 @@ def _read_games(handle: TextIO, default_tournament: Optional[str], max_plies: Op
             yield game
 
 
+def _is_standard(headers: dict[str, str]) -> bool:
+    """Return whether a game is standard chess from the usual starting position."""
+    variant = headers.get("Variant", "Standard").lower()
+    set_up = headers.get("SetUp") == "1" or "FEN" in headers
+    return variant == "standard" and not set_up
+
+
 def _to_game(headers: dict[str, str], moves: tuple[str, ...], default_tournament: Optional[str]) -> Game:
     """Return the Game for a game's headers and moves."""
     time_control, increment = _parse_time_control(headers.get('TimeControl', ''))
@@ -252,6 +276,8 @@ def _to_game(headers: dict[str, str], moves: tuple[str, ...], default_tournament
         opening=headers.get('Opening'),
         termination=headers.get('Termination'),
         tournament=_get_tournament(headers.get('Event', ''), default_tournament),
+        white_title=headers.get('WhiteTitle') or None,
+        black_title=headers.get('BlackTitle') or None,
     )
 
 

@@ -116,6 +116,16 @@ chessscout build-table lichess_db_standard_rated_2026-10.pgn.zst --out data/move
 
 Each game is followed for 20 moves by default (`--max-plies`). Add `--allow-truncated` to read a partly downloaded file, and `--append` to add to an existing table. When it finishes, each month is merged into one sorted file, which makes lookups about 5 times faster. That needs free disk space about the size of the month, and `--no-compact` skips it.
 
+## Picking test players
+
+Predictors are scored on real players' games. `pick-players` picks them at random from a sample of games, 10 from each rating band by default, leaving out bots and anyone with fewer than 5 games in the sample:
+
+```
+chessscout pick-players lichess_db_standard_rated_2026-10.pgn.zst --allow-truncated
+```
+
+It saves them to `evaluation/players.csv`, so every predictor is tested on the same players. The list in this repository was picked with the default seed from the first 200 MB of the October 2026 dump.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:

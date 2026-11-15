@@ -49,6 +49,10 @@ class TableCounts:
         found = self._table.moves_from(positions, where)
         return {position: {entry.move: entry.outcomes.games for entry in moves} for position, moves in found.items()}
 
+    def latest_played_at(self) -> Optional[datetime]:
+        """Return when the table's most recent dated game started."""
+        return self._table.latest_played_at()
+
 
 @dataclass(frozen=True)
 class Split:

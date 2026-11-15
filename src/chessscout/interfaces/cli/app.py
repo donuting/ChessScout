@@ -6,6 +6,7 @@ over to the Traverser. `chessscout build-table` builds the moves table from .pgn
 """
 import argparse
 import io
+import os
 import sys
 import tempfile
 from typing import Optional, Union
@@ -13,6 +14,7 @@ from typing import Optional, Union
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
+from chessscout.services import evaluation_players
 from chessscout.services import games as game_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
@@ -194,7 +196,33 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                        help="Accept a compressed file that ends in the middle, such as a partial download")
     build.add_argument("--no-compact", action="store_true",
                        help="Skip merging each month into one sorted file (faster to build, slower to query)")
+    pick = commands.add_parser("pick-players", help="Pick the players predictors are tested on, from a sample of games.")
+    pick.add_argument("paths", nargs="+", help="The game files to pick from (.pgn or .pgn.zst)")
+    pick.add_argument("--out", default="evaluation/players.csv", help="Where to save them (default: evaluation/players.csv)")
+    pick.add_argument("--per-band", type=int, default=10, help="Players per rating band (default: 10)")
+    pick.add_argument("--min-games", type=int, default=5, help="Games a player needs in the sample (default: 5)")
+    pick.add_argument("--seed", type=int, default=0, help="Seed for the random pick (default: 0)")
+    pick.add_argument("--max-games", type=int, help="Read at most this many games")
+    pick.add_argument("--allow-truncated", action="store_true",
+                      help="Accept a compressed file that ends in the middle, such as a partial download")
     return parser.parse_args(argv)
+
+
+def pick_players(args: argparse.Namespace) -> int:
+    """Pick the test players as asked, save them, and list them. Return the exit status."""
+    try:
+        sample = evaluation_players.read_sample(args.paths, args.max_games, args.allow_truncated)
+        picks = evaluation_players.pick_players(sample, args.per_band, args.min_games, args.seed)
+        os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
+        evaluation_players.write_players(args.out, picks)
+    except (GameSourceError, OSError) as error:
+        print(f"Could not pick players: {error}", file=sys.stderr)
+        return 1
+    for band in dict.fromkeys(pick.band for pick in picks):
+        names = [pick.name for pick in picks if pick.band == band]
+        print(f"{band:<12} {len(names):>3}  {', '.join(names)}")
+    print(f"Saved {len(picks)} players to {args.out}.")
+    return 0
 
 
 def build_table(args: argparse.Namespace) -> int:
@@ -222,6 +250,8 @@ def main(argv: Optional[list[str]] = None) -> None:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == "build-table":
         sys.exit(build_table(args))
+    if args.command == "pick-players":
+        sys.exit(pick_players(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):

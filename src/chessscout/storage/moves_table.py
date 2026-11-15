@@ -21,7 +21,7 @@ import hashlib
 import os
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Iterable, Optional, Sequence
 
 import chess
@@ -359,6 +359,16 @@ class MovesTable:
             f"SELECT time_control FROM {self._source()} WHERE ply = 0 AND time_control > 0 "
             "GROUP BY time_control ORDER BY count(*) DESC, time_control LIMIT 1").fetchone()
         return int(row[0]) if row else None
+
+    def latest_played_at(self) -> Optional[datetime]:
+        """Return when the most recent dated game started, or None if no game has a date."""
+        if not self.has_data():
+            return None
+        # As seconds since 1970: returning a time-zone-aware datetime would need the pytz package.
+        row = self._con.execute(f"SELECT epoch(max(played_at)) FROM {self._source()}").fetchone()
+        if not row or row[0] is None:
+            return None
+        return datetime.fromtimestamp(float(row[0]), tz=timezone.utc)
 
     def count_rows(self) -> int:
         """Return how many rows the dataset has, counted or not."""
