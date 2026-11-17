@@ -6,13 +6,14 @@ Only the Python standard library is used for the network. Lichess allows unauthe
 access to public games; a personal API token (environment variable LICHESS_TOKEN, or the token
 argument) raises the rate limit but isn't required.
 """
+import hashlib
 import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
@@ -27,6 +28,7 @@ DEFAULT_CACHE_DIR = "data/games"
 _TOURNAMENT_ID = re.compile(r"[A-Za-z0-9]{8}")
 _TOURNAMENT_URL = re.compile(r"lichess\.org/tournament/([A-Za-z0-9]{8})(?![A-Za-z0-9])")
 _USERNAME = re.compile(r"[A-Za-z0-9_-]{2,30}")
+_GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
 
 # Anything with the same call shape as urllib.request.urlopen (replaced with a fake in tests)
 Opener = Callable[..., Any]
@@ -69,9 +71,9 @@ def build_url(path: str, params: Mapping[str, object]) -> str:
 
 
 def fetch_pgn(url: str, token: Optional[str] = None, opener: Opener = urllib.request.urlopen,
-              timeout: float = DEFAULT_TIMEOUT) -> str:
+              timeout: float = DEFAULT_TIMEOUT, body: Optional[str] = None) -> str:
     """
-    GET url asking for PGN, and return the response text.
+    GET url asking for PGN, and return the response text. With a body, POST it as plain text.
 
     Raise LichessError, with a readable reason, if Lichess can't be reached or answers with an error.
     """
@@ -79,7 +81,11 @@ def fetch_pgn(url: str, token: Optional[str] = None, opener: Opener = urllib.req
     token = token or os.environ.get("LICHESS_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, headers=headers)
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "text/plain"
+        data = body.encode("utf-8")
+    request = urllib.request.Request(url, data=data, headers=headers)
 
     try:
         with opener(request, timeout=timeout) as response:
@@ -121,7 +127,8 @@ def fetch_tournament_games(tournament: str, cache_dir: Optional[str] = DEFAULT_C
 
 def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[str] = None,
                      cache_dir: Optional[str] = DEFAULT_CACHE_DIR, refresh: bool = False,
-                     token: Optional[str] = None, opener: Opener = urllib.request.urlopen) -> list[Game]:
+                     token: Optional[str] = None, opener: Opener = urllib.request.urlopen,
+                     update: bool = True) -> list[Game]:
     """
     Download up to max_games of a user's most recent finished games and return them, newest first.
 
@@ -132,7 +139,8 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
     If cache_dir is given, every game downloaded for the user at these speeds is kept there in
     lichess_user_<name>_<speeds>.pgn. A later call then asks Lichess only for the games started
     since the newest one saved, plus older ones if it wants more games than are saved. refresh
-    throws the saved games away and downloads again.
+    throws the saved games away and downloads again. update=False returns the saved games, if
+    there are any, without asking Lichess for new ones.
     """
     if not _USERNAME.fullmatch(username):
         raise ValueError(f"Not a valid Lichess username: {username!r}")
@@ -153,6 +161,8 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
     if not all(_started_ms(game) is not None for game in saved):
         saved = []  # not saved by this function: without start times, download again
     complete = path is not None and not refresh and os.path.exists(path + _COMPLETE)
+    if saved and not update:
+        return list(read_pgn_text("".join(saved[:max_games])))
 
     if not saved:
         games = download(max=max_games)
@@ -176,6 +186,32 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
         write_text(path, "".join(games))
         _set_marker(path + _COMPLETE, complete)
     return list(read_pgn_text("".join(games[:max_games])))
+
+
+# Lichess exports at most this many games per request by id.
+IDS_PER_REQUEST = 300
+
+
+def fetch_games_by_id(game_ids: Sequence[str], cache_dir: Optional[str] = DEFAULT_CACHE_DIR,
+                      token: Optional[str] = None, opener: Opener = urllib.request.urlopen) -> list[Game]:
+    """
+    Download the games with these Lichess ids and return them. Ids Lichess doesn't know are left
+    out. If cache_dir is given, the download is saved under a name made from the ids, and reused.
+    """
+    ids = list(dict.fromkeys(game_ids))
+    for game_id in ids:
+        if not _GAME_ID.fullmatch(game_id):
+            raise ValueError(f"Not a Lichess game id: {game_id!r}")
+    url = build_url("/games/export/_ids", {"moves": True, "tags": True, "opening": True, "clocks": False,
+                                           "evals": False})
+
+    def download() -> str:
+        return "".join(fetch_pgn(url, token, opener, body=",".join(ids[start:start + IDS_PER_REQUEST]))
+                       for start in range(0, len(ids), IDS_PER_REQUEST))
+
+    digest = hashlib.blake2b(",".join(sorted(ids)).encode("ascii"), digest_size=8).hexdigest()
+    pgn = read_through(_cache_path(cache_dir, f"lichess_ids_{len(ids)}_{digest}.pgn"), download)
+    return list(read_pgn_text(pgn))
 
 
 # Saved next to a user's games when they hold the player's whole history at those speeds.

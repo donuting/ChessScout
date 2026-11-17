@@ -322,3 +322,43 @@ def test_a_failed_update_keeps_the_saved_games(tmp_path):
     with pytest.raises(LichessError):
         fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=FakeOpener(error=http_error(429)))
     assert len(split_games((tmp_path / "lichess_user_someone_all.pgn").read_text(encoding="utf-8"))) == 3
+
+# ---------------------------------------------------------------- games by id and saved games only
+
+class FakeExport:
+    """Answers POSTs to the export-by-id endpoint with the games asked for that it knows."""
+
+    def __init__(self, known):
+        self.known, self.bodies = known, []
+
+    def __call__(self, request, timeout=None):
+        assert request.get_method() == "POST" and "/games/export/_ids?" in request.full_url
+        self.bodies.append(request.data.decode("utf-8"))
+        known = {f"g{i:07d}": i for i in self.known}  # answered in the order asked, as Lichess does
+        return FakeResponse("".join(lichess_game(known[i]) for i in self.bodies[-1].split(",") if i in known))
+
+
+def test_games_are_downloaded_by_id_in_batches(monkeypatch, tmp_path):
+    monkeypatch.setattr(lichess, "IDS_PER_REQUEST", 2)
+    export = FakeExport(range(5))
+    wanted = ["g0000003", "g0000001", "g0000004", "zzzzzzzz", "g0000001"]  # an unknown id, and a repeat
+    games = lichess.fetch_games_by_id(wanted, cache_dir=str(tmp_path), opener=export)
+    assert ids(games) == ["g0000003", "g0000001", "g0000004"]
+    assert export.bodies == ["g0000003,g0000001", "g0000004,zzzzzzzz"]
+    lichess.fetch_games_by_id(list(reversed(wanted)), cache_dir=str(tmp_path), opener=export)
+    assert len(export.bodies) == 2  # the same ids, in any order, come from the saved download
+
+
+def test_ids_are_checked_before_any_request():
+    export = FakeExport([])
+    with pytest.raises(ValueError):
+        lichess.fetch_games_by_id(["../../x"], cache_dir=None, opener=export)
+    assert export.bodies == []
+
+
+def test_update_false_uses_only_the_saved_games(tmp_path):
+    lichess_server = FakeLichess(30)
+    fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess_server)
+    lichess_server.count = 40
+    games = fetch_user_games("someone", 10, cache_dir=str(tmp_path), opener=lichess_server, update=False)
+    assert ids(games) == newest(10, 30) and len(lichess_server.queries) == 1

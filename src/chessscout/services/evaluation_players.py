@@ -15,11 +15,11 @@ import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable, Iterable, Iterator, Optional, Sequence
+from typing import Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
-from chessscout.ingest.lichess import fetch_user_games
+from chessscout.ingest.lichess import fetch_games_by_id, fetch_user_games
 from chessscout.ingest.pgn import read_pgn_headers
 from chessscout.models.base import MoveCounts, Predictor
 from chessscout.models.baselines import HistoryPredictor, PopularityPredictor, UniformPredictor, count_history
@@ -133,23 +133,61 @@ class Fetched:
 
 def fetch_players_games(picks: Iterable[PlayerPick], max_games: int = 500, cache_dir: Optional[str] = "data/games",
                         on_player: Optional[Callable[[PlayerPick, int], None]] = None,
-                        fetch: Callable[..., list[Game]] = fetch_user_games) -> Fetched:
+                        fetch: Callable[..., list[Game]] = fetch_user_games, update: bool = True) -> Fetched:
     """
     Return each player's most recent standard games (up to max_games), from Lichess or the cache.
     A player whose games can't be fetched, e.g. a closed account, is reported in failed rather
     than stopping the rest. on_player is called with each player and how many games they have.
+    update=False uses the games already saved for a player, without asking for new ones.
     """
     games: dict[str, list[Game]] = {}
     failed: dict[str, str] = {}
     for pick in picks:
         try:
-            games[pick.name] = fetch(pick.name, max_games, SPEEDS, cache_dir=cache_dir)
+            games[pick.name] = fetch(pick.name, max_games, SPEEDS, cache_dir=cache_dir, update=update)
         except (GameSourceError, ValueError) as error:
             failed[pick.name] = str(error)
             continue
         if on_player is not None:
             on_player(pick, len(games[pick.name]))
     return Fetched(games, failed)
+
+
+_GAME_COLUMNS = ("player", "game_id", "played_at")
+
+
+def write_pinned_games(path: str, games: Mapping[str, Iterable[Game]]) -> None:
+    """
+    Save which games each player was tested on, by Lichess id, so the same games can be
+    downloaded again later however much the players have played since.
+    """
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(_GAME_COLUMNS)
+        for player, player_games in games.items():
+            for game in player_games:
+                if game.game_id is None:
+                    raise ValueError(f"A game of {player} has no Lichess id, so it can't be pinned")
+                writer.writerow((player, game.game_id, game.played_at.isoformat() if game.played_at else ""))
+
+
+def read_pinned_games(path: str) -> dict[str, list[str]]:
+    """Return the game ids saved by write_pinned_games, by player."""
+    pinned: dict[str, list[str]] = defaultdict(list)
+    with open(path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            pinned[row["player"]].append(row["game_id"])
+    return dict(pinned)
+
+
+def load_pinned_games(pinned: Mapping[str, Sequence[str]], cache_dir: Optional[str] = "data/games",
+                      fetch: Callable[..., list[Game]] = fetch_games_by_id) -> dict[str, list[Game]]:
+    """
+    Return each player's pinned games, downloading them by id (or reading a saved download).
+    Games Lichess no longer has are left out.
+    """
+    found = {game.game_id: game for game in fetch([i for ids in pinned.values() for i in ids], cache_dir=cache_dir)}
+    return {player: [found[i] for i in ids if i in found] for player, ids in pinned.items()}
 
 
 @dataclass(frozen=True)

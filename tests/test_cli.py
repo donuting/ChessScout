@@ -227,3 +227,50 @@ def test_main_explores_a_table_built_with_build_table(monkeypatch, capsys, tmp_p
     cli.main([])
     out = capsys.readouterr().out
     assert "e5" in out and "c5" in out and "50.0%" in out
+
+
+def evaluation_setup(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    from chessscout.domain.game import Game
+    from chessscout.storage.moves_table import write_games
+    september = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    write_games(str(tmp_path / "population"), [Game(moves=("e4", "e5"), played_at=september)] * 3, 20)
+    (tmp_path / "players.csv").write_text("name,band,rating,games\nalice,under 1200,1100,5\n", encoding="utf-8")
+    return [Game(moves=("e4", "e5", "Nf3"), white="alice", black="bob", game_id=f"g{i:07d}",
+                 played_at=september + timedelta(days=10 + i)) for i in range(20)]
+
+
+def test_evaluate_downloads_pins_and_scores(monkeypatch, tmp_path, capsys):
+    import json
+
+    games = evaluation_setup(tmp_path)
+    monkeypatch.setattr(cli.evaluation_players, "fetch_players_games",
+                        lambda picks, cache_dir, on_player: cli.evaluation_players.Fetched({"alice": games}, {}))
+    args = ["evaluate", "--players", str(tmp_path / "players.csv"), "--games", str(tmp_path / "games.csv"),
+            "--population", str(tmp_path / "population"), "--out", str(tmp_path / "results.json")]
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(args)
+    assert exit_info.value.code == 0
+    out = capsys.readouterr().out
+    assert "All 6 test moves of 1 players" in out and "player history + popularity" in out
+    assert "top-1: " in out and "95% range" in out
+    results = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert results["moves_scored"] == "test" and results["overall"]["player history + popularity"]["top1"] == 1.0
+    assert (tmp_path / "games.csv").read_text(encoding="utf-8").count("alice,") == 20
+
+    # A second run loads the pinned games by id instead of downloading recent ones.
+    loaded = []
+    monkeypatch.setattr(cli.evaluation_players, "load_pinned_games",
+                        lambda pinned, cache: loaded.append(pinned) or {"alice": games})
+    with pytest.raises(SystemExit):
+        cli.main(args + ["--validation"])
+    assert len(loaded[0]["alice"]) == 20
+    assert "All 6 validation moves" in capsys.readouterr().out
+
+
+def test_evaluate_needs_a_population_table(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["evaluate", "--population", str(tmp_path / "missing")])
+    assert exit_info.value.code == 1
+    assert "No moves table" in capsys.readouterr().err
