@@ -157,6 +157,8 @@ pyright
 lint-imports
 ```
 
+The neural move predictor needs PyTorch, which is optional. Install the CPU-only build, which is much smaller than the default, with `pip install -e ".[dev,ml]" --extra-index-url https://download.pytorch.org/whl/cpu`. Without it, its tests are skipped.
+
 The tests need no game files. They cover command parsing, navigation, edge cases such as missing time controls and unusual PGN headers, and merging of positions. The moves table is also checked against a brute-force count that replays every game on a board. The Lichess download code is tested against a fake server.
 
 `lint-imports` fails if an import breaks the layering described below. All three run on every push and pull request through GitHub Actions (`.github/workflows/ci.yml`), on Python 3.10, 3.11 and 3.12.

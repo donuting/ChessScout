@@ -21,6 +21,11 @@ dev = [
     "pyright>=1.1.380",
     "import-linter>=2,<3",
 ]
+# For training and running the neural move predictor (Phase 3). Kept apart so the core app and CI stay light.
+ml = [
+    "torch>=2.2",
+    "numpy>=1.26",
+]
 
 [project.scripts]
 chessscout = "chessscout.interfaces.cli.app:main"

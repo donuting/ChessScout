@@ -397,6 +397,31 @@ Phase 3 trains a network to predict a human's move from the position and their r
 
 So all 12 million examples fit on this machine both on disk and in memory, and the next steps can use the whole sample rather than a subset.
 
+### The network
+
+`models/neural.py` has the network and `NeuralPredictor`, which implements `Predictor` like the baselines, so `evaluate` can score it the same way. It needs PyTorch, an optional install (`pip install -e ".[ml]"`), so the core app doesn't. Its tests are skipped without it, and a separate CI job runs them with the CPU-only build. The design follows Maia, and is smaller.
+
+**Seen from the side to move.** When Black is to move, the board is mirrored top to bottom and the colours swapped, so the network always plays "up the board". It learns one game instead of two, as Maia and Leela do. A test checks that a position and its mirror image give the same input.
+
+**Input: 18 planes of 8×8.** Six for the mover's pieces (one per piece type), six for the opponent's, four for castling rights, one for the en passant square, and one for the mover's rating, scaled as (rating − 1500) / 500. They're unpacked from the stored masks at about 6.4 µs per example, about 77 seconds for all 12 million, so they're built for each batch rather than stored. Stored as 32-bit numbers, they'd take 4.6 KB per example, 56 GB for all of them.
+
+**Output: a score for every from-square × to-square, 4,096 in all.** Only the legal moves are turned into probabilities, with a softmax over their scores. The four pieces a pawn can promote to share one score, as promotions are very rare in the first 20 plies. The scores come from a 1×1 convolution with 64 output channels: at each square, channel c scores the move from that square to square c. An early test version used a fully connected layer instead, which has 17 million weights by itself and took 1.2 seconds per batch of 512.
+
+**The body.** A 3×3 convolution, then residual blocks: each is two 3×3 convolutions whose result is added back to its input, which lets deeper networks train. Batch normalisation follows each convolution. Four blocks of 32 channels make 81,600 weights. Maia's networks are much larger, with 6 blocks of 64 channels, trained on GPUs.
+
+**Speed on the development machine** (2 cores, CPU only), training on batches of 1,024. These are medians of the last 6 of 8 steps. Times varied by up to 25% between runs on the same settings, as the machine was doing other work:
+
+| Channels × blocks | Weights | Seconds per batch | Examples per second | One pass over 12.1M |
+| ----------------- | ------- | ----------------- | ------------------- | ------------------- |
+| 16 × 4 | 22,400 | 0.38 | 2,700 | 74 min |
+| 32 × 4 | 81,600 | 0.79 to 0.98 | 1,000 to 1,300 | 2.6 to 3.2 hours |
+| 32 × 6 | 118,720 | 1.23 | 830 | 4.1 hours |
+| 64 × 4 | 310,592 | 2.24 | 460 | 7.4 hours |
+
+Storing each square's channels together in memory ("channels last") made training 1.65 times faster (1.30 to 0.79 seconds per batch, 32 × 4), with the same outputs, so the network always does it. Four threads instead of two made no difference on 2 cores.
+
+The cost is in the arithmetic: about 29 billion operations per second, which is what this CPU can do. So the budget decides the size. Training on part of the data, or for less than one pass, is the realistic choice. The next step compares sizes on the validation positions before a longer run.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?
