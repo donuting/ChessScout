@@ -136,6 +136,16 @@ chessscout evaluate
 
 It needs the population table built as described in [evaluation/README.md](evaluation/README.md), and downloads the pinned games by id the first time (about 20 minutes, then saved in `data/games/`). `--validation` scores the validation moves instead, for tuning, so the test moves stay untouched.
 
+## Exporting training data
+
+`export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:
+
+```
+chessscout export-training --population data/moves_2026-09-01 --out data/training_2026-09-01
+```
+
+About 5% of the games are held back in `validation/`, chosen by a hash of each game's id, so the same games are held back on any machine. `--validation-share` changes the share and `--max-games` stops early. See [Training data](docs/architecture.md#training-data-phase-3) for what's in each example and why it's safe to train on.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:

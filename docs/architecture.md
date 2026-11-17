@@ -370,6 +370,33 @@ What Phase 2 leaves for the next phases:
 - **Rating hardly helps popularity** (+0.3 points), but a neural model taking rating as an input may use it better than a fixed band.
 - **Speed.** A full run takes about 10 minutes, mostly repeated table lookups: each predictor that leans on another asks for its prior's counts again. Caching those would cut it to a few minutes.
 
+## Training data (Phase 3)
+
+Phase 3 trains a network to predict a human's move from the position and their rating, by learning from many similar positions rather than looking up the same one. Its first step, `chessscout export-training`, turns the population moves table into training examples.
+
+**Getting the boards back.** The moves table stores a hash of each position, which a network can't learn from. `MovesTable.games()` reads each game's counted moves back in order, and `services/training_data.py` replays them on a board. Every counted move becomes an example. "Counted" means the same rule as the table and evaluation use: a game stops at the first move that returns it to a position it already reached. Games are read in 16 pieces, chosen by hashing their ids, so only one piece is in memory at a time and DuckDB never has to sort the whole table (which could spill gigabytes to a nearly full disk).
+
+**What an example holds.** Each one has the position before the move, the player to move's rating, the time control, the ply, and the move played, in UCI (`e2e4`). The position is stored as eight 64-bit masks, one bit per square: where the pawns, knights, bishops, rooks, queens and kings are, and which squares are White's and which Black's. With the side to move, the castling rights and any legal en passant square, that is everything that decides the legal moves. The network's input planes (one 8×8 grid per piece type and colour) are unpacked from these masks when training, so the stored format doesn't tie us to one network design. `models/encoding.py` does the conversion both ways, and needs no machine-learning library.
+
+**Held back for validation.** 5% of the games go to `validation/`, chosen by a hash of each game's id, so the same games are chosen on any machine. They're chosen by game, not by position: positions from one game are alike, so splitting a game between training and validation would make validation look better than it is. This validation set is for checking training. The Phase 2 test players' validation and test moves are still how the network will be scored and compared.
+
+**Why the September sample is safe to train on.** Evaluation leaves out any test player whose validation games start before the population sample ends (`after_population`). So every game in the sample was played before every game the network will be scored on, and nothing learns from the future. The October table could not be used this way: some test players' validation games start before 1 October. It was deleted on 17 November to free disk space.
+
+**What it produced.** Run on 17 November 2026 on the September table, on the 2-core development machine:
+
+| | |
+| - | - |
+| Games | 647,429 (the table's 648,377, less 948 with no moves) |
+| Examples | 12,759,740, the same as the table's count of counted moves; none failed to replay |
+| Training / validation | 12,123,100 / 636,640 examples, from 615,121 / 32,308 games |
+| On disk | 127.9 MB, about 10 bytes per example: Parquet with zstd compresses well, as opening positions repeat a lot |
+| In memory | 985 MB for all the training examples as an Arrow table, loaded in 3.7 seconds |
+| Time | 17 minutes: about 13 seconds for each of the 16 queries, and 58 µs per example to replay the move and encode the board |
+| Different moves played | 1,798 in UCI, close to the 1,858 moves Maia's and Leela's output layers list |
+| Ratings | 400 to 3214, none missing |
+
+So all 12 million examples fit on this machine both on disk and in memory, and the next steps can use the whole sample rather than a subset.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

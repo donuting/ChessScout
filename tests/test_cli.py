@@ -274,3 +274,24 @@ def test_evaluate_needs_a_population_table(tmp_path, capsys):
         cli.main(["evaluate", "--population", str(tmp_path / "missing")])
     assert exit_info.value.code == 1
     assert "No moves table" in capsys.readouterr().err
+
+
+def test_export_training_writes_and_reports(tmp_path, capsys):
+    from chessscout.storage.moves_table import write_games
+    write_games(str(tmp_path / "moves"), make_games(), max_plies=5)
+    out = str(tmp_path / "training")
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["export-training", "--population", str(tmp_path / "moves"), "--out", out])
+    assert exit_info.value.code == 0
+    assert "Wrote 13 examples from 7 games" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["export-training", "--population", str(tmp_path / "moves"), "--out", out])
+    assert exit_info.value.code == 1
+    assert "already has data" in capsys.readouterr().err
+
+
+def test_export_training_needs_a_population_table(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["export-training", "--population", str(tmp_path / "missing")])
+    assert exit_info.value.code == 1
+    assert "No moves table" in capsys.readouterr().err

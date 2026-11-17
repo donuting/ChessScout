@@ -53,7 +53,7 @@ Nothing under `data/` is in git. On the development machine it holds:
 | Folder | Size | What | To rebuild |
 | ------ | ---- | ---- | ---------- |
 | `data/moves_2026-09-01/` | 514 MB | Population table: 648,377 games from midnight to 8 am UTC on 1 September 2026, first 20 plies | See [evaluation/README.md](../evaluation/README.md): download the first 200 MB of the September dump with `curl -r`, then `chessscout build-table` (about 50 minutes) |
-| `data/moves_2026-10-01/` | 512 MB | The same for 1 October. Used to measure how coverage grows with data. Not needed by `evaluate` | The same, with the October dump |
+| ~~`data/moves_2026-10-01/`~~ | 512 MB | The same for 1 October. Deleted on 17 November to free disk: `evaluate` doesn't need it, and some test players' validation games start before 1 October, so it isn't safe training data for them either | The same, with the October dump |
 | `data/games/` | 39 MB | Downloaded Lichess games: each test player's history, plus the pinned games by id | `chessscout evaluate` downloads them again (about 20 minutes) |
 
 The dump slices themselves (`.pgn.zst`) were deleted after the tables were built. `evaluation/players.csv` (the 50 test players) and `evaluation/games.csv` (the 23,350 games used, by id) are in git, so `chessscout evaluate` reproduces the Phase 2 results exactly.

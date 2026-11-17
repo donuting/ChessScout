@@ -16,7 +16,7 @@ from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
 from chessscout.interfaces.cli.views import format_interval, format_scores_table
-from chessscout.services import evaluation_players, evaluation_report
+from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
@@ -219,7 +219,36 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     run_eval.add_argument("--validation", action="store_true",
                           help="Score the validation moves instead of the test moves, e.g. while tuning")
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
+    export = commands.add_parser("export-training",
+                                 help="Write training examples for a move-prediction network from a moves table.")
+    export.add_argument("--population", default="data/moves_2026-09-01",
+                        help="The moves table to export (default: data/moves_2026-09-01)")
+    export.add_argument("--out", default="data/training_2026-09-01",
+                        help="The folder to write to (default: data/training_2026-09-01)")
+    export.add_argument("--validation-share", type=float, default=training_data.DEFAULT_VALIDATION_SHARE,
+                        help=f"Share of games held back for validation (default: {training_data.DEFAULT_VALIDATION_SHARE})")
+    export.add_argument("--max-games", type=int, help="Stop after this many games")
     return parser.parse_args(argv)
+
+
+def export_training(args: argparse.Namespace) -> int:
+    """Export training examples as asked, and report on them. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table at {args.population}. Build one with 'chessscout build-table'.", file=sys.stderr)
+        return 1
+    try:
+        report = training_data.export_training_data(args.population, args.out, args.validation_share,
+                                                    max_games=args.max_games)
+    except (training_data.ExportExistsError, ValueError, OSError) as error:
+        print(f"Could not export: {error}", file=sys.stderr)
+        return 1
+    total = report.train_examples + report.validation_examples
+    print(f"Wrote {total:,} examples from {report.games:,} games to {args.out} in {report.seconds:.0f}s: "
+          f"{report.train_examples:,} for training, {report.validation_examples:,} for validation "
+          f"(from {report.validation_games:,} games). {report.bytes / 1e6:.1f} MB on disk.")
+    if report.skipped_moves:
+        print(f"{report.skipped_moves:,} moves couldn't be replayed and were left out.")
+    return 0
 
 
 def pick_players(args: argparse.Namespace) -> int:
@@ -333,6 +362,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(pick_players(args))
     if args.command == "evaluate":
         sys.exit(evaluate(args))
+    if args.command == "export-training":
+        sys.exit(export_training(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):
