@@ -146,6 +146,16 @@ chessscout export-training --population data/moves_2026-09-01 --out data/trainin
 
 About 5% of the games are held back in `validation/`, chosen by a hash of each game's id, so the same games are held back on any machine. `--validation-share` changes the share and `--max-games` stops early. See [Training data](docs/architecture.md#training-data-phase-3) for what's in each example and why it's safe to train on.
 
+## Training the neural move predictor
+
+`train` trains a small convolutional network on the exported examples, checking it on the validation games as it goes, and saves it with a JSON report of every check. It needs the `ml` extra (see [Development](#development)):
+
+```
+chessscout train --channels 32 --blocks 4 --examples 2000000 --out data/nets/net.pt
+```
+
+`--examples 0` uses all of them. On a 2-core CPU, the 32 × 4 network trains on about 1,100 examples a second. See [Training](docs/architecture.md#training) for the results so far.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:

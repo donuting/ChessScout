@@ -422,6 +422,27 @@ Storing each square's channels together in memory ("channels last") made trainin
 
 The cost is in the arithmetic: about 29 billion operations per second, which is what this CPU can do. So the budget decides the size. Training on part of the data, or for less than one pass, is the realistic choice. The next step compares sizes on the validation positions before a longer run.
 
+### Training
+
+`chessscout train` trains a network on the exported examples (`services/training.py`).
+
+- **How it trains.** It draws the examples at random, shuffles them on each pass, and lowers the cross-entropy over all 4,096 move scores, using the AdamW optimiser. The learning rate starts at 0.002 and falls smoothly to zero over the run (cosine decay).
+- **How it's checked.** Every 250 batches, it scores a fixed draw of 50,000 validation positions, from games it never trains on, in the same way `evaluate` scores predictors: log loss and top-1 over the legal moves only.
+- **Saving.** The network is saved after every check, so a long run that's stopped keeps its progress. A JSON report with every check is saved beside it.
+- **The check on the scoring.** A test confirms that these scores match `NeuralPredictor`'s probabilities position by position, so the training figures and the evaluation figures measure the same thing.
+
+**Two sizes compared**, each trained for one pass over the same 2,000,000 examples drawn from the 12.1M, on 17 November 2026:
+
+| Channels × blocks | Weights | Time | Log loss | Top-1 | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| ----------------- | ------- | ---- | -------- | ----- | ---------------- | ----------------- |
+| Untrained | | | 3.40 to 3.45 | 3 to 4% | | |
+| 16 × 4 | 22,400 | 15.7 min | 2.109 | 39.7% | 44.6% | 34.7% |
+| **32 × 4** | 81,600 | 31.0 min | **1.933** | **42.8%** | 46.2% | **39.2%** |
+
+The larger network is better by 3.1 points of top-1 and 0.18 of log loss, and gains most in moves 6-10 (+4.5 points), where positions are least likely to have been seen before. Neither had stopped improving: the last checks still gained a little even as the learning rate fell to zero, so more data should help.
+
+**These figures aren't yet comparable with Phase 2's.** They're scored on population validation games from the same 8 hours as the training games, not on the test players' later games. Popularity, for one, was never scored on these positions. Scoring the network with `evaluate` on the test players' validation moves is the next step, and the fair comparison.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

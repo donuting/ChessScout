@@ -228,7 +228,52 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     export.add_argument("--validation-share", type=float, default=training_data.DEFAULT_VALIDATION_SHARE,
                         help=f"Share of games held back for validation (default: {training_data.DEFAULT_VALIDATION_SHARE})")
     export.add_argument("--max-games", type=int, help="Stop after this many games")
+    fit = commands.add_parser("train", help="Train the neural move predictor on exported examples (needs the ml extra).")
+    fit.add_argument("--data", default="data/training_2026-09-01",
+                     help="The exported examples (default: data/training_2026-09-01)")
+    fit.add_argument("--out", default="data/nets/net.pt", help="Where to save the network (default: data/nets/net.pt)")
+    fit.add_argument("--channels", type=int, default=32, help="Channels per layer (default: 32)")
+    fit.add_argument("--blocks", type=int, default=4, help="Residual blocks (default: 4)")
+    fit.add_argument("--examples", type=int, default=2_000_000,
+                     help="Training examples to use, drawn at random; 0 for all (default: 2,000,000)")
+    fit.add_argument("--epochs", type=int, default=1, help="Passes over them (default: 1)")
+    fit.add_argument("--batch-size", type=int, default=1024, help="Examples per batch (default: 1024)")
+    fit.add_argument("--learning-rate", type=float, default=2e-3, help="Starting learning rate (default: 0.002)")
+    fit.add_argument("--validation-examples", type=int, default=50_000,
+                     help="Validation positions to check on (default: 50,000)")
+    fit.add_argument("--validate-every", type=int, default=250, help="Check after this many batches (default: 250)")
+    fit.add_argument("--seed", type=int, default=0, help="Seed for drawing examples and starting weights (default: 0)")
     return parser.parse_args(argv)
+
+
+def train_net(args: argparse.Namespace) -> int:
+    """Train a network as asked, reporting each check, and save it. Return the exit status."""
+    try:
+        # Imported here, so the rest of the app works without the machine-learning packages.
+        from chessscout.services import training
+    except ImportError:
+        print("Training needs PyTorch: pip install -e \".[ml]\"", file=sys.stderr)
+        return 1
+    settings = training.TrainSettings(
+        config=training.NetConfig(args.channels, args.blocks), examples=args.examples or None, epochs=args.epochs,
+        batch_size=args.batch_size, learning_rate=args.learning_rate, validation_examples=args.validation_examples,
+        validate_every=args.validate_every, seed=args.seed)
+
+    def show(c: "training.Check") -> None:
+        stages = "  ".join(f"{label}: {top1:.1%}" for label, (_, top1) in c.by_stage.items())
+        print(f"step {c.step:>6}  {c.examples_seen:>10,} seen  {c.minutes:6.1f} min  train loss {c.train_loss:.3f}  "
+              f"validation: log loss {c.log_loss:.3f}, top-1 {c.top1:.1%}  ({stages})", flush=True)
+
+    try:
+        report = training.train(args.data, args.out, settings, show)
+    except (OSError, ValueError) as error:
+        print(f"Could not train: {error}", file=sys.stderr)
+        return 1
+    with open(os.path.splitext(args.out)[0] + ".json", "w", encoding="utf-8") as file:
+        json.dump(report.as_dict(), file, indent=2)
+    print(f"Trained a network of {report.weights:,} weights on {report.train_examples:,} examples "
+          f"in {report.minutes:.1f} minutes. Saved to {args.out}.")
+    return 0
 
 
 def export_training(args: argparse.Namespace) -> int:
@@ -364,6 +409,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(evaluate(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
+    if args.command == "train":
+        sys.exit(train_net(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):
