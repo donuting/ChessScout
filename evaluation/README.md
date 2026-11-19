@@ -21,4 +21,4 @@ chessscout pick-players oct.pgn.zst --allow-truncated
 
 `games.csv` pins which games were used, by Lichess id: 23,350 games of 49 players, downloaded on 14 November 2026. `chessscout evaluate` downloads exactly these games again, so its results don't change as the players keep playing. Without `games.csv`, it downloads each player's 500 most recent games and pins those.
 
-`results.json` holds the results of the last `chessscout evaluate` run on the test moves: pooled scores overall, by stage of the opening and by rating band, and the difference between the best baseline and popularity with its 95% range.
+`results.json` holds the results of the last `chessscout evaluate` run on the test moves: pooled scores overall, by stage of the opening and by rating band, and the differences between predictors with their 95% ranges. The saved run includes the network (`--network data/nets/net_32x4_full.pt`), whose weights aren't in the repository: `chessscout train --examples 0 --validate-every 1000 --out data/nets/net_32x4_full.pt` trains it again with the same settings.

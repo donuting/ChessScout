@@ -13,9 +13,9 @@ import random
 from dataclasses import asdict, dataclass
 from typing import Callable, Iterable, Mapping, Optional, Sequence
 
-from chessscout.models.base import MoveCounts
+from chessscout.models.base import MoveCounts, Predictor
 from chessscout.services.evaluation import Evaluation, Scores, evaluate
-from chessscout.services.evaluation_players import PlayerData, baseline_predictors
+from chessscout.services.evaluation_players import NETWORK_STRENGTH, PlayerData, baseline_predictors
 
 METRICS = ("top1", "top3", "log_loss", "known")
 
@@ -27,15 +27,17 @@ class PlayerResult:
 
 
 def run_baselines(players: Iterable[PlayerData], counts: MoveCounts, for_test: bool = True,
-                  on_player: Optional[Callable[[PlayerData], None]] = None) -> list[PlayerResult]:
+                  on_player: Optional[Callable[[PlayerData], None]] = None, network: Optional[Predictor] = None,
+                  network_strength: float = NETWORK_STRENGTH) -> list[PlayerResult]:
     """
     Score every baseline on each player's test moves (or validation moves, if for_test is False),
-    each learning only from what came before them.
+    each learning only from what came before them. A network is scored too, if given (see
+    baseline_predictors).
     """
     results = []
     for data in players:
         examples = data.test if for_test else data.validation
-        evaluations = {p.name: evaluate(p, examples) for p in baseline_predictors(counts, data, for_test)}
+        evaluations = {p.name: evaluate(p, examples) for p in baseline_predictors(counts, data, for_test, network, network_strength)}
         results.append(PlayerResult(data, evaluations))
         if on_player is not None:
             on_player(data)

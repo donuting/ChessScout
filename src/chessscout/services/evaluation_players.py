@@ -236,17 +236,29 @@ def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20
 RATING_BAND = 200
 RATING_STRENGTH = 3.0  # how many games' worth the everyone-counts weigh against a rating band's
 HISTORY_STRENGTH = 0.5  # how many games' worth the rating band's counts weigh against the player's own
+NETWORK_STRENGTH = 0.5  # how many games' worth the network's prediction weighs against the player's own
 
 
-def baseline_predictors(counts: MoveCounts, data: PlayerData, for_test: bool = False) -> list[Predictor]:
+def baseline_predictors(counts: MoveCounts, data: PlayerData, for_test: bool = False,
+                        network: Optional[Predictor] = None,
+                        network_strength: float = NETWORK_STRENGTH) -> list[Predictor]:
     """
     Return the baselines for one player, each learning only from what came before the games
     being predicted, from simplest to most personal.
+
+    With a network (a move-prediction network trained on games before the population sample
+    ended), it is scored too, alone and as the prior the player's history leans on in place of
+    popularity.
     """
     cutoff = data.split.test_start
     everyone = PopularityPredictor(counts, cutoff, name="popularity")
     similar = PopularityPredictor(counts, cutoff, rating_band=RATING_BAND, prior=everyone, strength=RATING_STRENGTH,
                                   name="popularity, similar rating")
     history = player_history(data, for_test)
-    return [UniformPredictor(), everyone, similar, HistoryPredictor(history, name="player history alone"),
-            HistoryPredictor(history, prior=similar, strength=HISTORY_STRENGTH, name="player history + popularity")]
+    predictors: list[Predictor] = [
+        UniformPredictor(), everyone, similar, HistoryPredictor(history, name="player history alone"),
+        HistoryPredictor(history, prior=similar, strength=HISTORY_STRENGTH, name="player history + popularity")]
+    if network is not None:
+        predictors += [network, HistoryPredictor(history, prior=network, strength=network_strength,
+                                                 name="player history + network")]
+    return predictors

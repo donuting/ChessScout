@@ -136,6 +136,28 @@ chessscout evaluate
 
 It needs the population table built as described in [evaluation/README.md](evaluation/README.md), and downloads the pinned games by id the first time (about 20 minutes, then saved in `data/games/`). `--validation` scores the validation moves instead, for tuning, so the test moves stay untouched.
 
+`--network data/nets/net_32x4_full.pt` also scores a network saved by `train`, alone and as what a player's own history leans on (see [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines)). It needs the `ml` extra.
+
+## Exporting training data
+
+`export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:
+
+```
+chessscout export-training --population data/moves_2026-09-01 --out data/training_2026-09-01
+```
+
+About 5% of the games are held back in `validation/`, chosen by a hash of each game's id, so the same games are held back on any machine. `--validation-share` changes the share and `--max-games` stops early. See [Training data](docs/architecture.md#training-data-phase-3) for what's in each example and why it's safe to train on.
+
+## Training the neural move predictor
+
+`train` trains a small convolutional network on the exported examples, checking it on the validation games as it goes, and saves it with a JSON report of every check. It needs the `ml` extra (see [Development](#development)):
+
+```
+chessscout train --channels 32 --blocks 4 --examples 2000000 --out data/nets/net.pt
+```
+
+`--examples 0` uses all of them. On a 2-core CPU, the 32 × 4 network trains on about 1,100 examples a second. See [Training](docs/architecture.md#training) for the results so far.
+
 ## Development
 
 Install the package in editable mode with the dev tools, then run the tests and the type checker:
@@ -146,6 +168,8 @@ python -m pytest
 pyright
 lint-imports
 ```
+
+The neural move predictor needs PyTorch, which is optional. Install the CPU-only build, which is much smaller than the default, with `pip install -e ".[dev,ml]" --extra-index-url https://download.pytorch.org/whl/cpu`. Without it, its tests are skipped.
 
 The tests need no game files. They cover command parsing, navigation, edge cases such as missing time controls and unusual PGN headers, and merging of positions. The moves table is also checked against a brute-force count that replays every game on a board. The Lichess download code is tested against a fake server.
 
@@ -171,6 +195,6 @@ The goal is an opponent scout: enter a Lichess username, and see what that playe
 - [x] **Foundation:** installable package, works from a fresh clone, position-based statistics.
 - [x] **Data pipeline:** a Parquet moves table built from Lichess database files, queried with DuckDB, which the explorer runs on.
 - [x] **Baselines:** on 31,554 test moves of 45 players, a player's own history blended with popularity predicts their move 45.7% of the time, against 30.5% for popularity alone (+15.2 points, 95% range +12.4 to +17.8). See [Phase 2 results](docs/architecture.md#phase-2-results).
-- [ ] **Neural model:** predict human moves from the position and rating.
+- [x] **Neural model:** a small network trained on 12.1M positions, as the prior a player's own history leans on, predicts their move 59.7% of the time on the same test moves, against 45.7% with popularity (+14.0 points, 95% range +13.2 to +14.9). In moves 6-10 it more than doubles top-1, from 20.9% to 46.4%. See [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines).
 - [ ] **Personalisation:** adapt predictions to one player from a limited number of games.
 - [ ] **Product:** an API and web interface with a public demo.

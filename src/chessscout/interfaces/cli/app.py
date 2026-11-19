@@ -16,7 +16,7 @@ from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
 from chessscout.interfaces.cli.views import format_interval, format_scores_table
-from chessscout.services import evaluation_players, evaluation_report
+from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
@@ -219,7 +219,86 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     run_eval.add_argument("--validation", action="store_true",
                           help="Score the validation moves instead of the test moves, e.g. while tuning")
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
+    run_eval.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
+                                            "(needs PyTorch)")
+    run_eval.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                          help="How many games' worth the network weighs against a player's own history "
+                               f"(default: {evaluation_players.NETWORK_STRENGTH})")
+    export = commands.add_parser("export-training",
+                                 help="Write training examples for a move-prediction network from a moves table.")
+    export.add_argument("--population", default="data/moves_2026-09-01",
+                        help="The moves table to export (default: data/moves_2026-09-01)")
+    export.add_argument("--out", default="data/training_2026-09-01",
+                        help="The folder to write to (default: data/training_2026-09-01)")
+    export.add_argument("--validation-share", type=float, default=training_data.DEFAULT_VALIDATION_SHARE,
+                        help=f"Share of games held back for validation (default: {training_data.DEFAULT_VALIDATION_SHARE})")
+    export.add_argument("--max-games", type=int, help="Stop after this many games")
+    fit = commands.add_parser("train", help="Train the neural move predictor on exported examples (needs the ml extra).")
+    fit.add_argument("--data", default="data/training_2026-09-01",
+                     help="The exported examples (default: data/training_2026-09-01)")
+    fit.add_argument("--out", default="data/nets/net.pt", help="Where to save the network (default: data/nets/net.pt)")
+    fit.add_argument("--channels", type=int, default=32, help="Channels per layer (default: 32)")
+    fit.add_argument("--blocks", type=int, default=4, help="Residual blocks (default: 4)")
+    fit.add_argument("--examples", type=int, default=2_000_000,
+                     help="Training examples to use, drawn at random; 0 for all (default: 2,000,000)")
+    fit.add_argument("--epochs", type=int, default=1, help="Passes over them (default: 1)")
+    fit.add_argument("--batch-size", type=int, default=1024, help="Examples per batch (default: 1024)")
+    fit.add_argument("--learning-rate", type=float, default=2e-3, help="Starting learning rate (default: 0.002)")
+    fit.add_argument("--validation-examples", type=int, default=50_000,
+                     help="Validation positions to check on (default: 50,000)")
+    fit.add_argument("--validate-every", type=int, default=250, help="Check after this many batches (default: 250)")
+    fit.add_argument("--seed", type=int, default=0, help="Seed for drawing examples and starting weights (default: 0)")
     return parser.parse_args(argv)
+
+
+def train_net(args: argparse.Namespace) -> int:
+    """Train a network as asked, reporting each check, and save it. Return the exit status."""
+    try:
+        # Imported here, so the rest of the app works without the machine-learning packages.
+        from chessscout.services import training
+    except ImportError:
+        print("Training needs PyTorch: pip install -e \".[ml]\"", file=sys.stderr)
+        return 1
+    settings = training.TrainSettings(
+        config=training.NetConfig(args.channels, args.blocks), examples=args.examples or None, epochs=args.epochs,
+        batch_size=args.batch_size, learning_rate=args.learning_rate, validation_examples=args.validation_examples,
+        validate_every=args.validate_every, seed=args.seed)
+
+    def show(c: "training.Check") -> None:
+        stages = "  ".join(f"{label}: {top1:.1%}" for label, (_, top1) in c.by_stage.items())
+        print(f"step {c.step:>6}  {c.examples_seen:>10,} seen  {c.minutes:6.1f} min  train loss {c.train_loss:.3f}  "
+              f"validation: log loss {c.log_loss:.3f}, top-1 {c.top1:.1%}  ({stages})", flush=True)
+
+    try:
+        report = training.train(args.data, args.out, settings, show)
+    except (OSError, ValueError) as error:
+        print(f"Could not train: {error}", file=sys.stderr)
+        return 1
+    with open(os.path.splitext(args.out)[0] + ".json", "w", encoding="utf-8") as file:
+        json.dump(report.as_dict(), file, indent=2)
+    print(f"Trained a network of {report.weights:,} weights on {report.train_examples:,} examples "
+          f"in {report.minutes:.1f} minutes. Saved to {args.out}.")
+    return 0
+
+
+def export_training(args: argparse.Namespace) -> int:
+    """Export training examples as asked, and report on them. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table at {args.population}. Build one with 'chessscout build-table'.", file=sys.stderr)
+        return 1
+    try:
+        report = training_data.export_training_data(args.population, args.out, args.validation_share,
+                                                    max_games=args.max_games)
+    except (training_data.ExportExistsError, ValueError, OSError) as error:
+        print(f"Could not export: {error}", file=sys.stderr)
+        return 1
+    total = report.train_examples + report.validation_examples
+    print(f"Wrote {total:,} examples from {report.games:,} games to {args.out} in {report.seconds:.0f}s: "
+          f"{report.train_examples:,} for training, {report.validation_examples:,} for validation "
+          f"(from {report.validation_games:,} games). {report.bytes / 1e6:.1f} MB on disk.")
+    if report.skipped_moves:
+        print(f"{report.skipped_moves:,} moves couldn't be replayed and were left out.")
+    return 0
 
 
 def pick_players(args: argparse.Namespace) -> int:
@@ -260,6 +339,18 @@ def evaluate(args: argparse.Namespace) -> int:
     if not has_table(args.population):
         print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
         return 1
+    network = None
+    if args.network:
+        try:
+            from chessscout.services.training import load_predictor
+        except ImportError:
+            print('Scoring a network needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
+            return 1
+        try:
+            network = load_predictor(args.network)
+        except (OSError, RuntimeError, KeyError) as error:
+            print(f"Could not load the network: {error}", file=sys.stderr)
+            return 1
     try:
         picks = evaluation_players.read_players(args.players)
         if os.path.exists(args.games):
@@ -285,7 +376,8 @@ def evaluate(args: argparse.Namespace) -> int:
         for player in dropped:
             print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
         print(f"Scoring {len(kept)} players' {which} moves...")
-        results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation)
+        results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation, network=network,
+                                                  network_strength=args.network_strength)
     if not results:
         print("No players to score.", file=sys.stderr)
         return 1
@@ -297,17 +389,25 @@ def evaluate(args: argparse.Namespace) -> int:
         for name, rows in groups.items():
             print()
             print(format_scores_table(f"{title}: {name}", rows))
-    best, base = "player history + popularity", "popularity"
-    intervals = {metric: evaluation_report.difference(results, best, base, metric) for metric in ("top1", "log_loss")}
-    print()
-    print(f"{best}, against {base}:")
-    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
-    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    pairs = [("player history + popularity", "popularity")]
+    if network is not None:
+        pairs += [("network", "popularity"), ("player history + network", "player history + popularity")]
+    comparisons = {}
+    for better, base in pairs:
+        intervals = {m: evaluation_report.difference(results, better, base, m) for m in ("top1", "log_loss")}
+        comparisons[f"{better} against {base}"] = {m: vars(i) for m, i in intervals.items()}
+        print()
+        print(f"{better}, against {base}:")
+        print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+        print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
 
     summary.update({"moves_scored": which, "population": args.population,
                     "population_ends": population_end.isoformat() if population_end else None,
                     "left_out": [player.pick.name for player in dropped],
-                    "against_popularity": {m: vars(i) for m, i in intervals.items()}})
+                    "network": args.network,
+                    "network_strength": args.network_strength if network is not None else None,
+                    "against_popularity": comparisons["player history + popularity against popularity"],
+                    "comparisons": comparisons})
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
@@ -333,6 +433,10 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(pick_players(args))
     if args.command == "evaluate":
         sys.exit(evaluate(args))
+    if args.command == "export-training":
+        sys.exit(export_training(args))
+    if args.command == "train":
+        sys.exit(train_net(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):

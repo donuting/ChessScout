@@ -370,6 +370,140 @@ What Phase 2 leaves for the next phases:
 - **Rating hardly helps popularity** (+0.3 points), but a neural model taking rating as an input may use it better than a fixed band.
 - **Speed.** A full run takes about 10 minutes, mostly repeated table lookups: each predictor that leans on another asks for its prior's counts again. Caching those would cut it to a few minutes.
 
+## Training data (Phase 3)
+
+Phase 3 trains a network to predict a human's move from the position and their rating, by learning from many similar positions rather than looking up the same one. Its first step, `chessscout export-training`, turns the population moves table into training examples.
+
+**Getting the boards back.** The moves table stores a hash of each position, which a network can't learn from. `MovesTable.games()` reads each game's counted moves back in order, and `services/training_data.py` replays them on a board. Every counted move becomes an example. "Counted" means the same rule as the table and evaluation use: a game stops at the first move that returns it to a position it already reached. Games are read in 16 pieces, chosen by hashing their ids, so only one piece is in memory at a time and DuckDB never has to sort the whole table (which could spill gigabytes to a nearly full disk).
+
+**What an example holds.** Each one has the position before the move, the player to move's rating, the time control, the ply, and the move played, in UCI (`e2e4`). The position is stored as eight 64-bit masks, one bit per square: where the pawns, knights, bishops, rooks, queens and kings are, and which squares are White's and which Black's. With the side to move, the castling rights and any legal en passant square, that is everything that decides the legal moves. The network's input planes (one 8×8 grid per piece type and colour) are unpacked from these masks when training, so the stored format doesn't tie us to one network design. `models/encoding.py` does the conversion both ways, and needs no machine-learning library.
+
+**Held back for validation.** 5% of the games go to `validation/`, chosen by a hash of each game's id, so the same games are chosen on any machine. They're chosen by game, not by position: positions from one game are alike, so splitting a game between training and validation would make validation look better than it is. This validation set is for checking training. The Phase 2 test players' validation and test moves are still how the network will be scored and compared.
+
+**Why the September sample is safe to train on.** Evaluation leaves out any test player whose validation games start before the population sample ends (`after_population`). So every game in the sample was played before every game the network will be scored on, and nothing learns from the future. The October table could not be used this way: some test players' validation games start before 1 October. It was deleted on 17 November to free disk space.
+
+**What it produced.** Run on 17 November 2026 on the September table, on the 2-core development machine:
+
+| | |
+| - | - |
+| Games | 647,429 (the table's 648,377, less 948 with no moves) |
+| Examples | 12,759,740, the same as the table's count of counted moves; none failed to replay |
+| Training / validation | 12,123,100 / 636,640 examples, from 615,121 / 32,308 games |
+| On disk | 127.9 MB, about 10 bytes per example: Parquet with zstd compresses well, as opening positions repeat a lot |
+| In memory | 985 MB for all the training examples as an Arrow table, loaded in 3.7 seconds |
+| Time | 17 minutes: about 13 seconds for each of the 16 queries, and 58 µs per example to replay the move and encode the board |
+| Different moves played | 1,798 in UCI, close to the 1,858 moves Maia's and Leela's output layers list |
+| Ratings | 400 to 3214, none missing |
+
+So all 12 million examples fit on this machine both on disk and in memory, and the next steps can use the whole sample rather than a subset.
+
+### The network
+
+`models/neural.py` has the network and `NeuralPredictor`, which implements `Predictor` like the baselines, so `evaluate` can score it the same way. It needs PyTorch, an optional install (`pip install -e ".[ml]"`), so the core app doesn't. Its tests are skipped without it, and a separate CI job runs them with the CPU-only build. The design follows Maia, and is smaller.
+
+**Seen from the side to move.** When Black is to move, the board is mirrored top to bottom and the colours swapped, so the network always plays "up the board". It learns one game instead of two, as Maia and Leela do. A test checks that a position and its mirror image give the same input.
+
+**Input: 18 planes of 8×8.** Six for the mover's pieces (one per piece type), six for the opponent's, four for castling rights, one for the en passant square, and one for the mover's rating, scaled as (rating − 1500) / 500. They're unpacked from the stored masks at about 6.4 µs per example, about 77 seconds for all 12 million, so they're built for each batch rather than stored. Stored as 32-bit numbers, they'd take 4.6 KB per example, 56 GB for all of them.
+
+**Output: a score for every from-square × to-square, 4,096 in all.** Only the legal moves are turned into probabilities, with a softmax over their scores. The four pieces a pawn can promote to share one score, as promotions are very rare in the first 20 plies. The scores come from a 1×1 convolution with 64 output channels: at each square, channel c scores the move from that square to square c. An early test version used a fully connected layer instead, which has 17 million weights by itself and took 1.2 seconds per batch of 512.
+
+**The body.** A 3×3 convolution, then residual blocks: each is two 3×3 convolutions whose result is added back to its input, which lets deeper networks train. Batch normalisation follows each convolution. Four blocks of 32 channels make 81,600 weights. Maia's networks are much larger, with 6 blocks of 64 channels, trained on GPUs.
+
+**Speed on the development machine** (2 cores, CPU only), training on batches of 1,024. These are medians of the last 6 of 8 steps. Times varied by up to 25% between runs on the same settings, as the machine was doing other work:
+
+| Channels × blocks | Weights | Seconds per batch | Examples per second | One pass over 12.1M |
+| ----------------- | ------- | ----------------- | ------------------- | ------------------- |
+| 16 × 4 | 22,400 | 0.38 | 2,700 | 74 min |
+| 32 × 4 | 81,600 | 0.79 to 0.98 | 1,000 to 1,300 | 2.6 to 3.2 hours |
+| 32 × 6 | 118,720 | 1.23 | 830 | 4.1 hours |
+| 64 × 4 | 310,592 | 2.24 | 460 | 7.4 hours |
+
+Storing each square's channels together in memory ("channels last") made training 1.65 times faster (1.30 to 0.79 seconds per batch, 32 × 4), with the same outputs, so the network always does it. Four threads instead of two made no difference on 2 cores.
+
+The cost is in the arithmetic: about 29 billion operations per second, which is what this CPU can do. So the budget decides the size. Training on part of the data, or for less than one pass, is the realistic choice. The next step compares sizes on the validation positions before a longer run.
+
+### Training
+
+`chessscout train` trains a network on the exported examples (`services/training.py`).
+
+- **How it trains.** It draws the examples at random, shuffles them on each pass, and lowers the cross-entropy over all 4,096 move scores, using the AdamW optimiser. The learning rate starts at 0.002 and falls smoothly to zero over the run (cosine decay).
+- **How it's checked.** Every 250 batches, it scores a fixed draw of 50,000 validation positions, from games it never trains on, in the same way `evaluate` scores predictors: log loss and top-1 over the legal moves only.
+- **Saving.** The network is saved after every check, so a long run that's stopped keeps its progress. A JSON report with every check is saved beside it.
+- **The check on the scoring.** A test confirms that these scores match `NeuralPredictor`'s probabilities position by position, so the training figures and the evaluation figures measure the same thing.
+
+**Two sizes compared**, each trained for one pass over the same 2,000,000 examples drawn from the 12.1M, on 17 November 2026:
+
+| Channels × blocks | Weights | Time | Log loss | Top-1 | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| ----------------- | ------- | ---- | -------- | ----- | ---------------- | ----------------- |
+| Untrained | | | 3.40 to 3.45 | 3 to 4% | | |
+| 16 × 4 | 22,400 | 15.7 min | 2.109 | 39.7% | 44.6% | 34.7% |
+| **32 × 4** | 81,600 | 31.0 min | **1.933** | **42.8%** | 46.2% | **39.2%** |
+
+The larger network is better by 3.1 points of top-1 and 0.18 of log loss, and gains most in moves 6-10 (+4.5 points), where positions are least likely to have been seen before. Neither had stopped improving: the last checks still gained a little even as the learning rate fell to zero, so more data should help.
+
+**All the data.** The 32 × 4 network was then trained for one pass over all 12,123,100 examples, on 18 November 2026, checked every 1,000 batches on the same 50,000 validation positions:
+
+| 32 × 4, trained on | Time | Log loss | Top-1 | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| ------------------ | ---- | -------- | ----- | ---------------- | ----------------- |
+| 2,000,000 examples | 31.0 min | 1.933 | 42.8% | 46.2% | 39.2% |
+| **12,123,100 examples** | 118.4 min | **1.801** | **44.9%** | **47.5%** | **42.1%** |
+
+Six times the data gained 2.1 points of top-1 and 0.13 of log loss, again most in moves 6-10 (+2.9 points). The run took 0.60 seconds per batch, faster than the timings above, as the machine was doing less else. Gains slowed towards the end: the last 3 million examples added 0.4 points, with the learning rate near zero. This network, `data/nets/net_32x4_full.pt`, is the one taken forward.
+
+These figures aren't comparable with Phase 2's: they're scored on population validation games from the same 8 hours as the training games, not on the test players' later games. The next section is the fair comparison.
+
+### Scoring the network against the baselines
+
+`chessscout evaluate --network data/nets/net_32x4_full.pt` scores the network with the baselines, on the same moves of the same players, in two ways:
+
+- **network:** the network alone. It answers for any position, so it always "has data".
+- **player history + network:** the player's own history, leaning on the network instead of popularity where they have few games, as if the network's prediction had been seen in `--network-strength` extra games.
+
+The network can't have learned from the test players' later games: it was trained only on the September sample, and `evaluate` leaves out anyone whose validation games don't all start after the sample ends.
+
+**On the validation moves** (31,370 moves of 45 players, 18 November 2026):
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| popularity | 30.3% | 49.2% | 2.55 | 42.7% | 17.6% |
+| player history + popularity | 45.6% | 57.4% | 2.07 | 69.6% | 20.9% |
+| network | 44.2% | 72.0% | 1.83 | 45.7% | 42.5% |
+| **player history + network** | **59.3%** | **79.7%** | **1.40** | **72.3%** | **46.0%** |
+
+With 95% ranges from resampling players:
+
+- The network alone beats popularity by +13.9 points of top-1 (+12.8 to +15.0) and 0.72 of log loss (0.65 to 0.79).
+- Player history + network beats player history + popularity by +13.8 points (+12.8 to +14.7) and 0.66 of log loss (0.60 to 0.72), in every rating band (by 13 to 15 points).
+
+Most of the gain is in moves 6-10, where popularity had counts for only 30% of positions: top-1 there goes from 20.9% to 46.0%. In moves 1-5, which popularity mostly covers, the gain is 2.7 points.
+
+**Tuning the strength.** Player history + network was scored at seven strengths on the validation moves:
+
+| Strength | 0.1 | 0.25 | 0.5 | 1 | 2 | 4 | 8 |
+| -------- | --- | ---- | --- | - | - | - | - |
+| Top-1 | 59.3% | 59.3% | 59.3% | 59.3% | 59.2% | 58.4% | 57.0% |
+| Log loss | 1.436 | 1.414 | **1.405** | **1.405** | 1.417 | 1.440 | 1.474 |
+
+0.5 and 1 tie (a difference of 0.000, range −0.004 to +0.004), and both beat every other strength on log loss, so the default is 0.5. Top-1 hardly changes below 2: a player's own moves decide the first choice wherever they have any history. The strength mostly sets how confident the probabilities are.
+
+**On the test moves**, scored once with the strength fixed at 0.5 (31,554 moves of 45 players, 18 November 2026). The baselines' scores are exactly those of Phase 2, so the comparison is like for like:
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| popularity | 30.5% | 49.3% | 2.54 | 43.6% | 17.2% |
+| player history + popularity | 45.7% | 57.9% | 2.05 | 70.0% | 20.9% |
+| network | 44.7% | 72.8% | 1.79 | 46.2% | 43.1% |
+| **player history + network** | **59.7%** | **80.8%** | **1.36** | **72.7%** | **46.4%** |
+
+| Against | Top-1 (95% range) | Log loss (95% range) |
+| ------- | ----------------- | -------------------- |
+| network against popularity | +14.1 points (+13.2 to +15.2) | −0.75 (−0.80 to −0.70) |
+| player history + network against player history + popularity | **+14.0 points (+13.2 to +14.9)** | −0.68 (−0.72 to −0.64) |
+
+By rating band, player history + network gets 52.3% (under 1200), 57.2% (1200-1599), 61.3% (1600-1999), 67.1% (2000-2399) and 59.8% (2400+), beating player history + popularity by 11 to 15 points in each. The test figures are within 0.5 points of the validation ones, so tuning didn't overfit the validation moves.
+
+What it means: a network of 81,600 weights, trained for two hours on a CPU, more than doubles top-1 in moves 6-10 (20.9% to 46.4%), the gap the baselines left. In moves 1-5 the player's own history still does most of the work, and the network adds 2.7 points. All of this is on a 2-core CPU, with one pass over one 8-hour sample of September games; a larger network or more months of games would likely do better, as the gains hadn't stopped (see [Training](#training)).
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

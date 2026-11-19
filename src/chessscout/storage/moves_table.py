@@ -22,7 +22,7 @@ import os
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Iterator, Optional, Sequence
 
 import chess
 import duckdb
@@ -272,6 +272,19 @@ class MoveOutcomes:
     outcomes: Outcomes
 
 
+@dataclass(frozen=True)
+class GameMoves:
+    """
+    A game's counted moves from the table, in SAN, with the rating of the player making each
+    one. Stops where the table stops counting the game (see the counting rule above).
+    """
+    game_id: str
+    moves: list[str]
+    ratings: list[Optional[int]]
+    time_control: Optional[int]
+    played_at: Optional[datetime]
+
+
 class MovesTable:
     """Queries over the dataset at root."""
 
@@ -279,6 +292,7 @@ class MovesTable:
         self._root = root
         self._con = duckdb.connect()
         self._con.execute("SET parquet_metadata_cache = true")  # saved about 25% per lookup
+        self._con.execute("SET enable_progress_bar = false")  # it would mix with the commands' own output
 
     def close(self) -> None:
         self._con.close()
@@ -376,6 +390,38 @@ class MovesTable:
             return 0
         row = self._con.execute(f"SELECT count(*) FROM {self._source()}").fetchone()
         return int(row[0]) if row else 0
+
+    def games(self, where: MoveFilter = MoveFilter(), buckets: int = 16) -> Iterator[GameMoves]:
+        """
+        Yield each game's counted moves, in order, as GameMoves. Games are read in `buckets`
+        pieces, chosen by hashing their ids, so only one piece is in memory at a time. Within a
+        piece, games come in order of id. Filters on who is to move (player, color, rating) are
+        not allowed, as they would leave holes in the games.
+        """
+        if where.player is not None or where.color is not None or where.min_rating is not None \
+                or where.max_rating is not None:
+            raise ValueError("games() can't filter by who is to move")
+        if not self.has_data():
+            return
+        conditions, params = _conditions(where, include_last_ply=False)
+        for bucket in range(buckets):
+            rows = self._con.execute(
+                f"SELECT game_id, ply, move, rating, time_control, epoch(played_at) FROM {self._source()} "
+                f"WHERE move IS NOT NULL AND {conditions} AND hash(game_id) % ? = ? ORDER BY game_id, ply",
+                [*params, buckets, bucket]).fetchall()
+            current: Optional[GameMoves] = None
+            for game_id, ply, move, rating, time_control, played_at in rows:
+                if current is None or current.game_id != game_id:
+                    if current is not None:
+                        yield current
+                    current = GameMoves(game_id, [], [], time_control,
+                                        None if played_at is None else datetime.fromtimestamp(float(played_at), tz=timezone.utc))
+                if ply != len(current.moves):
+                    continue  # a gap can't happen with the allowed filters; skip rather than misplace a move
+                current.moves.append(move)
+                current.ratings.append(rating)
+            if current is not None:
+                yield current
 
     def has_data(self) -> bool:
         """Return whether root holds any table files."""
