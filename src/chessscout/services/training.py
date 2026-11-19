@@ -24,10 +24,10 @@ import pyarrow.compute as pc
 import torch
 
 from chessscout.models.encoding import BoardFields, board_from_fields
-from chessscout.models.neural import (POSITION_COLUMNS, MoveNet, NetConfig, encode_positions, move_index,
-                                      parameter_count, save_net)
+from chessscout.models.neural import (POSITION_COLUMNS, MoveNet, NetConfig, NeuralPredictor, encode_positions,
+                                      load_net, move_index, parameter_count, save_net)
 
-__all__ = ["Check", "NetConfig", "TrainReport", "TrainSettings", "train"]
+__all__ = ["Check", "NetConfig", "TrainReport", "TrainSettings", "load_predictor", "train"]
 from chessscout.services.evaluation import STAGES
 from chessscout.services.training_data import TRAIN_FILE, VALIDATION_FILE
 from chessscout.storage.training_examples import read_examples
@@ -245,3 +245,9 @@ def train(data_dir: str, out: str, settings: TrainSettings = TrainSettings(),
     record()
     return TrainReport(settings, parameter_count(net), len(train_set), len(validation), checks,
                        (time.perf_counter() - start) / 60)
+
+
+def load_predictor(path: str, name: str = "network") -> NeuralPredictor:
+    """Return a predictor for the network saved at path, for scoring it like the baselines."""
+    net, _ = load_net(path)
+    return NeuralPredictor(net, name=name)

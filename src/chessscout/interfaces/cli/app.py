@@ -219,6 +219,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     run_eval.add_argument("--validation", action="store_true",
                           help="Score the validation moves instead of the test moves, e.g. while tuning")
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
+    run_eval.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
+                                            "(needs PyTorch)")
+    run_eval.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                          help="How many games' worth the network weighs against a player's own history "
+                               f"(default: {evaluation_players.NETWORK_STRENGTH})")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -334,6 +339,18 @@ def evaluate(args: argparse.Namespace) -> int:
     if not has_table(args.population):
         print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
         return 1
+    network = None
+    if args.network:
+        try:
+            from chessscout.services.training import load_predictor
+        except ImportError:
+            print('Scoring a network needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
+            return 1
+        try:
+            network = load_predictor(args.network)
+        except (OSError, RuntimeError, KeyError) as error:
+            print(f"Could not load the network: {error}", file=sys.stderr)
+            return 1
     try:
         picks = evaluation_players.read_players(args.players)
         if os.path.exists(args.games):
@@ -359,7 +376,8 @@ def evaluate(args: argparse.Namespace) -> int:
         for player in dropped:
             print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
         print(f"Scoring {len(kept)} players' {which} moves...")
-        results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation)
+        results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation, network=network,
+                                                  network_strength=args.network_strength)
     if not results:
         print("No players to score.", file=sys.stderr)
         return 1
@@ -371,17 +389,25 @@ def evaluate(args: argparse.Namespace) -> int:
         for name, rows in groups.items():
             print()
             print(format_scores_table(f"{title}: {name}", rows))
-    best, base = "player history + popularity", "popularity"
-    intervals = {metric: evaluation_report.difference(results, best, base, metric) for metric in ("top1", "log_loss")}
-    print()
-    print(f"{best}, against {base}:")
-    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
-    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    pairs = [("player history + popularity", "popularity")]
+    if network is not None:
+        pairs += [("network", "popularity"), ("player history + network", "player history + popularity")]
+    comparisons = {}
+    for better, base in pairs:
+        intervals = {m: evaluation_report.difference(results, better, base, m) for m in ("top1", "log_loss")}
+        comparisons[f"{better} against {base}"] = {m: vars(i) for m, i in intervals.items()}
+        print()
+        print(f"{better}, against {base}:")
+        print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+        print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
 
     summary.update({"moves_scored": which, "population": args.population,
                     "population_ends": population_end.isoformat() if population_end else None,
                     "left_out": [player.pick.name for player in dropped],
-                    "against_popularity": {m: vars(i) for m, i in intervals.items()}})
+                    "network": args.network,
+                    "network_strength": args.network_strength if network is not None else None,
+                    "against_popularity": comparisons["player history + popularity against popularity"],
+                    "comparisons": comparisons})
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)

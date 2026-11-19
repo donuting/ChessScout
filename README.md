@@ -136,6 +136,8 @@ chessscout evaluate
 
 It needs the population table built as described in [evaluation/README.md](evaluation/README.md), and downloads the pinned games by id the first time (about 20 minutes, then saved in `data/games/`). `--validation` scores the validation moves instead, for tuning, so the test moves stay untouched.
 
+`--network data/nets/net_32x4_full.pt` also scores a network saved by `train`, alone and as what a player's own history leans on (see [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines)). It needs the `ml` extra.
+
 ## Exporting training data
 
 `export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:

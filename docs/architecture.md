@@ -450,7 +450,41 @@ The larger network is better by 3.1 points of top-1 and 0.18 of log loss, and ga
 
 Six times the data gained 2.1 points of top-1 and 0.13 of log loss, again most in moves 6-10 (+2.9 points). The run took 0.60 seconds per batch, faster than the timings above, as the machine was doing less else. Gains slowed towards the end: the last 3 million examples added 0.4 points, with the learning rate near zero. This network, `data/nets/net_32x4_full.pt`, is the one taken forward.
 
-**These figures aren't yet comparable with Phase 2's.** They're scored on population validation games from the same 8 hours as the training games, not on the test players' later games. Popularity, for one, was never scored on these positions. Scoring the network with `evaluate` on the test players' validation moves is the next step, and the fair comparison.
+These figures aren't comparable with Phase 2's: they're scored on population validation games from the same 8 hours as the training games, not on the test players' later games. The next section is the fair comparison.
+
+### Scoring the network against the baselines
+
+`chessscout evaluate --network data/nets/net_32x4_full.pt` scores the network with the baselines, on the same moves of the same players, in two ways:
+
+- **network:** the network alone. It answers for any position, so it always "has data".
+- **player history + network:** the player's own history, leaning on the network instead of popularity where they have few games, as if the network's prediction had been seen in `--network-strength` extra games.
+
+The network can't have learned from the test players' later games: it was trained only on the September sample, and `evaluate` leaves out anyone whose validation games don't all start after the sample ends.
+
+**On the validation moves** (31,370 moves of 45 players, 18 November 2026):
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| popularity | 30.3% | 49.2% | 2.55 | 42.7% | 17.6% |
+| player history + popularity | 45.6% | 57.4% | 2.07 | 69.6% | 20.9% |
+| network | 44.2% | 72.0% | 1.83 | 45.7% | 42.5% |
+| **player history + network** | **59.3%** | **79.7%** | **1.40** | **72.3%** | **46.0%** |
+
+With 95% ranges from resampling players:
+
+- The network alone beats popularity by +13.9 points of top-1 (+12.8 to +15.0) and 0.72 of log loss (0.65 to 0.79).
+- Player history + network beats player history + popularity by +13.8 points (+12.8 to +14.7) and 0.66 of log loss (0.60 to 0.72), in every rating band (by 13 to 15 points).
+
+Most of the gain is in moves 6-10, where popularity had counts for only 30% of positions: top-1 there goes from 20.9% to 46.0%. In moves 1-5, which popularity mostly covers, the gain is 2.7 points.
+
+**Tuning the strength.** Player history + network was scored at seven strengths on the validation moves:
+
+| Strength | 0.1 | 0.25 | 0.5 | 1 | 2 | 4 | 8 |
+| -------- | --- | ---- | --- | - | - | - | - |
+| Top-1 | 59.3% | 59.3% | 59.3% | 59.3% | 59.2% | 58.4% | 57.0% |
+| Log loss | 1.436 | 1.414 | **1.405** | **1.405** | 1.417 | 1.440 | 1.474 |
+
+0.5 and 1 tie (a difference of 0.000, range −0.004 to +0.004), and both beat every other strength on log loss, so the default is 0.5. Top-1 hardly changes below 2: a player's own moves decide the first choice wherever they have any history. The strength mostly sets how confident the probabilities are.
 
 ## Open questions for Phase 1
 

@@ -257,6 +257,7 @@ def test_evaluate_downloads_pins_and_scores(monkeypatch, tmp_path, capsys):
     assert "top-1: " in out and "95% range" in out
     results = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
     assert results["moves_scored"] == "test" and results["overall"]["player history + popularity"]["top1"] == 1.0
+    assert "network" not in results["overall"] and results["network"] is None
     assert (tmp_path / "games.csv").read_text(encoding="utf-8").count("alice,") == 20
 
     # A second run loads the pinned games by id instead of downloading recent ones.
