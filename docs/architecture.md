@@ -441,6 +441,15 @@ The cost is in the arithmetic: about 29 billion operations per second, which is 
 
 The larger network is better by 3.1 points of top-1 and 0.18 of log loss, and gains most in moves 6-10 (+4.5 points), where positions are least likely to have been seen before. Neither had stopped improving: the last checks still gained a little even as the learning rate fell to zero, so more data should help.
 
+**All the data.** The 32 × 4 network was then trained for one pass over all 12,123,100 examples, on 18 November 2026, checked every 1,000 batches on the same 50,000 validation positions:
+
+| 32 × 4, trained on | Time | Log loss | Top-1 | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| ------------------ | ---- | -------- | ----- | ---------------- | ----------------- |
+| 2,000,000 examples | 31.0 min | 1.933 | 42.8% | 46.2% | 39.2% |
+| **12,123,100 examples** | 118.4 min | **1.801** | **44.9%** | **47.5%** | **42.1%** |
+
+Six times the data gained 2.1 points of top-1 and 0.13 of log loss, again most in moves 6-10 (+2.9 points). The run took 0.60 seconds per batch, faster than the timings above, as the machine was doing less else. Gains slowed towards the end: the last 3 million examples added 0.4 points, with the learning rate near zero. This network, `data/nets/net_32x4_full.pt`, is the one taken forward.
+
 **These figures aren't yet comparable with Phase 2's.** They're scored on population validation games from the same 8 hours as the training games, not on the test players' later games. Popularity, for one, was never scored on these positions. Scoring the network with `evaluate` on the test players' validation moves is the next step, and the fair comparison.
 
 ## Open questions for Phase 1
