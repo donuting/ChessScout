@@ -486,6 +486,24 @@ Most of the gain is in moves 6-10, where popularity had counts for only 30% of p
 
 0.5 and 1 tie (a difference of 0.000, range −0.004 to +0.004), and both beat every other strength on log loss, so the default is 0.5. Top-1 hardly changes below 2: a player's own moves decide the first choice wherever they have any history. The strength mostly sets how confident the probabilities are.
 
+**On the test moves**, scored once with the strength fixed at 0.5 (31,554 moves of 45 players, 18 November 2026). The baselines' scores are exactly those of Phase 2, so the comparison is like for like:
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| popularity | 30.5% | 49.3% | 2.54 | 43.6% | 17.2% |
+| player history + popularity | 45.7% | 57.9% | 2.05 | 70.0% | 20.9% |
+| network | 44.7% | 72.8% | 1.79 | 46.2% | 43.1% |
+| **player history + network** | **59.7%** | **80.8%** | **1.36** | **72.7%** | **46.4%** |
+
+| Against | Top-1 (95% range) | Log loss (95% range) |
+| ------- | ----------------- | -------------------- |
+| network against popularity | +14.1 points (+13.2 to +15.2) | −0.75 (−0.80 to −0.70) |
+| player history + network against player history + popularity | **+14.0 points (+13.2 to +14.9)** | −0.68 (−0.72 to −0.64) |
+
+By rating band, player history + network gets 52.3% (under 1200), 57.2% (1200-1599), 61.3% (1600-1999), 67.1% (2000-2399) and 59.8% (2400+), beating player history + popularity by 11 to 15 points in each. The test figures are within 0.5 points of the validation ones, so tuning didn't overfit the validation moves.
+
+What it means: a network of 81,600 weights, trained for two hours on a CPU, more than doubles top-1 in moves 6-10 (20.9% to 46.4%), the gap the baselines left. In moves 1-5 the player's own history still does most of the work, and the network adds 2.7 points. All of this is on a 2-core CPU, with one pass over one 8-hour sample of September games; a larger network or more months of games would likely do better, as the gains hadn't stopped (see [Training](#training)).
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

@@ -195,6 +195,6 @@ The goal is an opponent scout: enter a Lichess username, and see what that playe
 - [x] **Foundation:** installable package, works from a fresh clone, position-based statistics.
 - [x] **Data pipeline:** a Parquet moves table built from Lichess database files, queried with DuckDB, which the explorer runs on.
 - [x] **Baselines:** on 31,554 test moves of 45 players, a player's own history blended with popularity predicts their move 45.7% of the time, against 30.5% for popularity alone (+15.2 points, 95% range +12.4 to +17.8). See [Phase 2 results](docs/architecture.md#phase-2-results).
-- [ ] **Neural model:** predict human moves from the position and rating.
+- [x] **Neural model:** a small network trained on 12.1M positions, as the prior a player's own history leans on, predicts their move 59.7% of the time on the same test moves, against 45.7% with popularity (+14.0 points, 95% range +13.2 to +14.9). In moves 6-10 it more than doubles top-1, from 20.9% to 46.4%. See [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines).
 - [ ] **Personalisation:** adapt predictions to one player from a limited number of games.
 - [ ] **Product:** an API and web interface with a public demo.
