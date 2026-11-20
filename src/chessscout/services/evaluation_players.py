@@ -221,13 +221,25 @@ def player_data(pick: PlayerPick, games: Iterable[Game], max_plies: int = 20,
                       player_examples(split.test, pick.name, max_plies))
 
 
-def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20) -> dict[int, Counter[str]]:
+def earlier_games(data: PlayerData, for_test: bool = False) -> list[Game]:
+    """
+    Return the player's games from before the ones being predicted, oldest first: the training
+    games when predicting validation moves, and the training and validation games when
+    predicting test moves.
+    """
+    return data.split.train + (data.split.validation if for_test else [])
+
+
+def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20,
+                   games: Optional[int] = None) -> dict[int, Counter[str]]:
     """
     Return the player's own move counts by position, from only the games before the ones being
-    predicted: the training games when predicting validation moves, and the training and
-    validation games when predicting test moves.
+    predicted (see earlier_games). games keeps only the most recent that many of them, as if the
+    player had played no more; None keeps all.
     """
-    earlier = data.split.train + (data.split.validation if for_test else [])
+    earlier = earlier_games(data, for_test)
+    if games is not None:
+        earlier = earlier[-games:] if games > 0 else []
     return count_history((example.situation.board, example.move)
                          for example in player_examples(earlier, data.pick.name, max_plies))
 
@@ -237,6 +249,18 @@ RATING_BAND = 200
 RATING_STRENGTH = 3.0  # how many games' worth the everyone-counts weigh against a rating band's
 HISTORY_STRENGTH = 0.5  # how many games' worth the rating band's counts weigh against the player's own
 NETWORK_STRENGTH = 0.5  # how many games' worth the network's prediction weighs against the player's own
+
+
+def popularity_predictors(counts: MoveCounts, data: PlayerData) -> tuple[PopularityPredictor, PopularityPredictor]:
+    """
+    Return popularity over everyone, and over players of a similar rating leaning on it, both
+    counting only games from before the player's validation games.
+    """
+    cutoff = data.split.test_start
+    everyone = PopularityPredictor(counts, cutoff, name="popularity")
+    similar = PopularityPredictor(counts, cutoff, rating_band=RATING_BAND, prior=everyone, strength=RATING_STRENGTH,
+                                  name="popularity, similar rating")
+    return everyone, similar
 
 
 def baseline_predictors(counts: MoveCounts, data: PlayerData, for_test: bool = False,
@@ -250,10 +274,7 @@ def baseline_predictors(counts: MoveCounts, data: PlayerData, for_test: bool = F
     ended), it is scored too, alone and as the prior the player's history leans on in place of
     popularity.
     """
-    cutoff = data.split.test_start
-    everyone = PopularityPredictor(counts, cutoff, name="popularity")
-    similar = PopularityPredictor(counts, cutoff, rating_band=RATING_BAND, prior=everyone, strength=RATING_STRENGTH,
-                                  name="popularity, similar rating")
+    everyone, similar = popularity_predictors(counts, data)
     history = player_history(data, for_test)
     predictors: list[Predictor] = [
         UniformPredictor(), everyone, similar, HistoryPredictor(history, name="player history alone"),

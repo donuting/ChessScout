@@ -7,10 +7,10 @@ from chessscout.domain import position
 from chessscout.ingest import lichess, openings, pgn
 from chessscout.interfaces.cli import shell, views
 from chessscout.models import base, encoding
-from chessscout.services import evaluation, evaluation_players, training_data
+from chessscout.services import evaluation, evaluation_players, learning_curve, training_data
 
 
-@pytest.mark.parametrize("module", [base, encoding, evaluation, evaluation_players, lichess, openings, pgn, position, shell, training_data, views])
+@pytest.mark.parametrize("module", [base, encoding, evaluation, evaluation_players, learning_curve, lichess, openings, pgn, position, shell, training_data, views])
 def test_docstring_examples(module):
     result = doctest.testmod(module)
     assert result.failed == 0

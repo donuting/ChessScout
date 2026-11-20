@@ -504,6 +504,33 @@ By rating band, player history + network gets 52.3% (under 1200), 57.2% (1200-15
 
 What it means: a network of 81,600 weights, trained for two hours on a CPU, more than doubles top-1 in moves 6-10 (20.9% to 46.4%), the gap the baselines left. In moves 1-5 the player's own history still does most of the work, and the network adds 2.7 points. All of this is on a 2-core CPU, with one pass over one 8-hour sample of September games; a larger network or more months of games would likely do better, as the gains hadn't stopped (see [Training](#training)).
 
+## Personalisation (Phase 4)
+
+Phase 4 adapts predictions to one player. It follows the same rules as Phases 2 and 3: tune on validation moves, and score the test moves once at the end.
+
+### The learning curve
+
+How much does a player's own history help, by how many of their games it has? A scout is most useful on players with few games, so this is the curve a personalised model has to beat.
+
+`chessscout learning-curve` (`services/learning_curve.py`) cuts each player's history to their most recent N games from before the ones being predicted, as if they had played no more, and scores the predictors that use it. The players are the same at every size. A player with fewer than N games uses all of theirs, and the FEWER column counts them: of the 45, 1 has fewer than 100 training games and 3 fewer than 200, and most have 350. The popularity and network predictions don't depend on N, so each is worked out once per player and reused (`CachedPredictor` in `models/base.py`). All 7 sizes took 14 minutes, against about 9 for one `evaluate` run.
+
+**On the validation moves** (31,370 moves of 45 players, 19 November 2026), top-1:
+
+| Games of history | 0 | 10 | 25 | 50 | 100 | 200 | all |
+| ---------------- | - | -- | -- | -- | --- | --- | --- |
+| player history alone | 3.9% | 18.5% | 23.2% | 26.6% | 30.2% | 33.7% | 36.7% |
+| player history + popularity | 30.7% | 37.6% | 39.5% | 41.1% | 42.6% | 44.1% | 45.6% |
+| **player history + network** | 44.2% | 51.3% | 53.3% | 55.0% | 56.6% | 58.0% | **59.3%** |
+| … log loss | 1.825 | 1.643 | 1.588 | 1.539 | 1.491 | 1.447 | 1.405 |
+| … top-1, moves 1-5 | 45.7% | 59.5% | 63.3% | 66.2% | 68.5% | 70.6% | 72.3% |
+| … top-1, moves 6-10 | 42.5% | 42.8% | 43.1% | 43.5% | 44.4% | 45.0% | 46.0% |
+
+With no history, each predictor is its prior alone, and with all of it, the scores are exactly those of `evaluate`. Three things stand out:
+
+- **The first games count most.** Ten games add 7.1 points of top-1 to the network alone, nearly half of the 15.1 that all of a player's games add. After that, each doubling of the history adds about 1.5 to 2 points.
+- **The network's lead holds at every size**, at 13.5 to 14.0 points over player history + popularity. The network and the player's history help in different places, so they add up.
+- **History hardly helps in moves 6-10.** It adds 3.5 points there with all of a player's games, against 26.6 in moves 1-5, because a player rarely reaches the same position twice after the first few moves: with all their games, their history had the position for only 10% of those moves. This is the gap Phase 4 targets. A model that learns a player's style from their earlier games, rather than counting their moves in identical positions, could help where counting can't.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

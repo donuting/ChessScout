@@ -162,3 +162,25 @@ def test_evaluate_command_reports_a_missing_network(tmp_path, capsys):
         cli.main(["evaluate", "--population", str(tmp_path / "population"), "--network", str(tmp_path / "nope.pt")])
     assert exit_info.value.code == 1
     assert "Could not load the network" in capsys.readouterr().err
+
+
+def test_learning_curve_with_no_history_is_the_network_alone():
+    from datetime import datetime, timedelta, timezone
+
+    from chessscout.services.evaluation import evaluate
+    from chessscout.services.evaluation_players import PlayerPick, player_data
+    from chessscout.services.learning_curve import learning_curve
+
+    class NoCounts:
+        def count_moves(self, positions, query):
+            return {}
+
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    games = [Game(moves=("e4", "e5", "Nf3"), white="alice", played_at=start + timedelta(days=i)) for i in range(10)]
+    data = player_data(PlayerPick("alice", "under 1200", 1100, 10), games, validation=0.2, test=0.2)
+    torch.manual_seed(0)
+    network = NeuralPredictor(MoveNet(NetConfig(8, 1)))
+    none, some = learning_curve([data], NoCounts(), sizes=[0, None], network=network)
+    assert list(none.results[0].evaluations)[-1] == "player history + network"
+    assert none.results[0].evaluations["player history + network"].overall == evaluate(network, data.validation).overall
+    assert some.results[0].evaluations["player history + network"].overall.top1 == 1.0

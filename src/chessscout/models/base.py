@@ -59,6 +59,27 @@ class Predictor(ABC):
         return [self.predict(situation) for situation in situations]
 
 
+class CachedPredictor(Predictor):
+    """
+    Another predictor's predictions, remembered by situation, so a prior that several predictors
+    lean on is only worked out once. Situations are told apart by identity, not by position.
+    """
+
+    def __init__(self, inner: Predictor) -> None:
+        self._inner = inner
+        self._memo: dict[Situation, Prediction] = {}
+        self.name = inner.name
+
+    def predict(self, situation: Situation) -> Prediction:
+        return self.predict_many([situation])[0]
+
+    def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
+        todo = list(dict.fromkeys(s for s in situations if s not in self._memo))
+        if todo:
+            self._memo.update(zip(todo, self._inner.predict_many(todo)))
+        return [self._memo[s] for s in situations]
+
+
 @dataclass(frozen=True)
 class CountQuery:
     """Which games to count moves from. Anything left as None counts every game."""

@@ -171,3 +171,17 @@ def test_a_game_without_an_id_cannot_be_pinned(tmp_path):
     from chessscout.services.evaluation_players import write_pinned_games
     with pytest.raises(ValueError):
         write_pinned_games(str(tmp_path / "games.csv"), {"alice": [Game()]})
+
+
+def test_player_history_can_keep_only_the_most_recent_games():
+    import chess
+    from chessscout.domain.position import position_hash
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    games = [Game(moves=(move,), white="alice", played_at=start + timedelta(days=i))
+             for i, move in enumerate(["e4"] * 4 + ["d4"] * 2 + ["c4"] * 2 + ["Nf3"] * 2)]
+    data = player_data(PlayerPick("alice", "under 1200", 1100, 6), games, validation=0.2, test=0.2)
+    here = position_hash(chess.Board())
+    assert player_history(data, games=3)[here] == {"e4": 1, "d4": 2}  # the last 3 of her 6 training games
+    assert player_history(data, games=100)[here] == {"e4": 4, "d4": 2}
+    assert player_history(data, games=0) == {}
+    assert player_history(data, for_test=True, games=2)[here] == {"c4": 2}  # her validation games are the latest

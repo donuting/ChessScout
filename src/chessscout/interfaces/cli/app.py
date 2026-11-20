@@ -10,15 +10,17 @@ import json
 import os
 import sys
 import tempfile
+from datetime import datetime
 from typing import Optional, Union
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
-from chessscout.interfaces.cli.views import format_interval, format_scores_table
+from chessscout.interfaces.cli.views import format_curve_table, format_interval, format_scores_table
 from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
+from chessscout.services import learning_curve as curve_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
 
@@ -183,6 +185,24 @@ def explore(folder: str, plies: int, openings: dict[tuple[str, ...], str]) -> No
         traverser.interactive()
 
 
+def _add_scoring_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the arguments evaluate and learning-curve share: whose games to score, and against what."""
+    parser.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
+    parser.add_argument("--games", default="evaluation/games.csv",
+                        help="Which of their games to use, by id (default: evaluation/games.csv). "
+                             "If missing, their recent games are downloaded and saved here.")
+    parser.add_argument("--population", default="data/moves_2026-09-01",
+                        help="The moves table popularity counts from (default: data/moves_2026-09-01)")
+    parser.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
+    parser.add_argument("--validation", action="store_true",
+                        help="Score the validation moves instead of the test moves, e.g. while tuning")
+    parser.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
+                                          "(needs PyTorch)")
+    parser.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                        help="How many games' worth the network weighs against a player's own history "
+                             f"(default: {evaluation_players.NETWORK_STRENGTH})")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Return the command-line arguments. With no command, the explorer runs interactively."""
     parser = argparse.ArgumentParser(prog="chessscout", description="Explore how chess openings are played.")
@@ -209,21 +229,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     pick.add_argument("--allow-truncated", action="store_true",
                       help="Accept a compressed file that ends in the middle, such as a partial download")
     run_eval = commands.add_parser("evaluate", help="Score the baseline predictors on the test players' games.")
-    run_eval.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
-    run_eval.add_argument("--games", default="evaluation/games.csv",
-                          help="Which of their games to use, by id (default: evaluation/games.csv). "
-                               "If missing, their recent games are downloaded and saved here.")
-    run_eval.add_argument("--population", default="data/moves_2026-09-01",
-                          help="The moves table popularity counts from (default: data/moves_2026-09-01)")
-    run_eval.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
-    run_eval.add_argument("--validation", action="store_true",
-                          help="Score the validation moves instead of the test moves, e.g. while tuning")
+    _add_scoring_arguments(run_eval)
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
-    run_eval.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
-                                            "(needs PyTorch)")
-    run_eval.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
-                          help="How many games' worth the network weighs against a player's own history "
-                               f"(default: {evaluation_players.NETWORK_STRENGTH})")
+    curve = commands.add_parser("learning-curve",
+                                help="Score the predictors that use a player's history, with it cut to each size.")
+    _add_scoring_arguments(curve)
+    curve.add_argument("--sizes", default=",".join(curve_service.size_label(s) for s in curve_service.HISTORY_SIZES),
+                       help="How many of each player's most recent games to keep, separated by commas; "
+                            "'all' keeps every one (default: %(default)s)")
+    curve.add_argument("--out", help="Where to save the results "
+                                     "(default: evaluation/learning_curve_validation.json, or _test.json)")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -334,23 +349,26 @@ def build_table(args: argparse.Namespace) -> int:
     return 0
 
 
-def evaluate(args: argparse.Namespace) -> int:
-    """Score the baselines as asked, print the results and save them. Return the exit status."""
-    if not has_table(args.population):
-        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
-        return 1
-    network = None
-    if args.network:
-        try:
-            from chessscout.services.training import load_predictor
-        except ImportError:
-            print('Scoring a network needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
-            return 1
-        try:
-            network = load_predictor(args.network)
-        except (OSError, RuntimeError, KeyError) as error:
-            print(f"Could not load the network: {error}", file=sys.stderr)
-            return 1
+class _CommandError(Exception):
+    """A command can't go on; the message says why."""
+
+
+def _load_network(path: Optional[str]):
+    """Return the network saved at path as a predictor, or None if no path is given."""
+    if not path:
+        return None
+    try:
+        from chessscout.services.training import load_predictor
+    except ImportError:
+        raise _CommandError('Scoring a network needs PyTorch: pip install -e ".[ml]"') from None
+    try:
+        return load_predictor(path)
+    except (OSError, RuntimeError, KeyError) as error:
+        raise _CommandError(f"Could not load the network: {error}") from None
+
+
+def _players_data(args: argparse.Namespace) -> list[evaluation_players.PlayerData]:
+    """Return the test players' games split by date, loading the pinned games or downloading and pinning them."""
     try:
         picks = evaluation_players.read_players(args.players)
         if os.path.exists(args.games):
@@ -365,16 +383,43 @@ def evaluate(args: argparse.Namespace) -> int:
             games = fetched.games
             evaluation_players.write_pinned_games(args.games, games)
     except (GameSourceError, OSError, ValueError) as error:
-        print(f"Could not get the games: {error}", file=sys.stderr)
+        raise _CommandError(f"Could not get the games: {error}") from None
+    return [evaluation_players.player_data(pick, games[pick.name]) for pick in picks if games.get(pick.name)]
+
+
+def _after_population(data: list[evaluation_players.PlayerData], population_end: Optional[datetime],
+                      which: str) -> tuple[list[evaluation_players.PlayerData], list[evaluation_players.PlayerData]]:
+    """Return the players that can be scored against the population sample, and the rest, saying who is left out."""
+    kept, dropped = evaluation_players.after_population(data, population_end)
+    for player in dropped:
+        print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
+    return kept, dropped
+
+
+def _save_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    print()
+    print(f"Saved the results to {path}.")
+
+
+def evaluate(args: argparse.Namespace) -> int:
+    """Score the baselines as asked, print the results and save them. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        network = _load_network(args.network)
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
         return 1
 
-    data = [evaluation_players.player_data(pick, games[pick.name]) for pick in picks if games.get(pick.name)]
     which = "validation" if args.validation else "test"
     with open_population(args.population) as counts:
         population_end = counts.latest_played_at()
-        kept, dropped = evaluation_players.after_population(data, population_end)
-        for player in dropped:
-            print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
+        kept, dropped = _after_population(data, population_end, which)
         print(f"Scoring {len(kept)} players' {which} moves...")
         results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation, network=network,
                                                   network_strength=args.network_strength)
@@ -408,11 +453,50 @@ def evaluate(args: argparse.Namespace) -> int:
                     "network_strength": args.network_strength if network is not None else None,
                     "against_popularity": comparisons["player history + popularity against popularity"],
                     "comparisons": comparisons})
-    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
-    print()
-    print(f"Saved the results to {args.out}.")
+    _save_json(args.out, summary)
+    return 0
+
+
+def learning_curve(args: argparse.Namespace) -> int:
+    """Score the history predictors with each player's history cut to each size. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        sizes = [None if size.strip() == "all" else int(size) for size in args.sizes.split(",")]
+    except ValueError:
+        print(f"--sizes must be whole numbers or 'all', separated by commas, not {args.sizes!r}", file=sys.stderr)
+        return 1
+    try:
+        network = _load_network(args.network)
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        kept, dropped = _after_population(data, counts.latest_played_at(), which)
+        if not kept:
+            print("No players to score.", file=sys.stderr)
+            return 1
+        print(f"Scoring {len(kept)} players' {which} moves at {len(sizes)} history sizes...")
+        points = curve_service.learning_curve(kept, counts, sizes, for_test=not args.validation, network=network,
+                                              network_strength=args.network_strength)
+
+    summaries = [evaluation_report.summary(point.results) for point in points]
+    first = summaries[0]
+    for predictor in first["overall"]:
+        rows = [(curve_service.size_label(point.games), point.fewer, s["overall"][predictor],
+                 {stage: s["by_stage"][stage][predictor]["top1"] for stage in s["by_stage"]})
+                for point, s in zip(points, summaries)]
+        print()
+        print(format_curve_table(f"{predictor}, on {first['moves']:,} {which} moves of {first['players']} players",
+                                 rows))
+    _save_json(args.out or f"evaluation/learning_curve_{which}.json", {
+        "moves_scored": which, "population": args.population, "left_out": [player.pick.name for player in dropped],
+        "network": args.network, "network_strength": args.network_strength if network is not None else None,
+        "sizes": [{"games": point.games, "fewer": point.fewer, **s} for point, s in zip(points, summaries)]})
     return 0
 
 
@@ -433,6 +517,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(pick_players(args))
     if args.command == "evaluate":
         sys.exit(evaluate(args))
+    if args.command == "learning-curve":
+        sys.exit(learning_curve(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
     if args.command == "train":

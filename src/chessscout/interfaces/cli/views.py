@@ -172,6 +172,28 @@ def format_scores_table(title: str, rows: Mapping[str, Mapping[str, float]]) -> 
     return "\n".join(lines)
 
 
+def format_curve_table(title: str, rows: Sequence[tuple[str, int, Mapping[str, float], Mapping[str, float]]]) -> str:
+    """
+    Return one predictor's scores at each history size: rows hold the size, how many players had
+    fewer games than it, the pooled scores, and top-1 by stage of the opening.
+
+    >>> print(format_curve_table("history", [("10", 0, {"top1": 0.5, "top3": 0.7, "log_loss": 1.234, "known": 0.4},
+    ...                                       {"moves 1-5": 0.6})]))
+    history
+    GAMES  FEWER   TOP-1   TOP-3  LOG LOSS  HAD DATA  TOP-1 MOVES 1-5
+    10         0   50.0%   70.0%     1.234       40%            60.0%
+    """
+    stages = list(dict.fromkeys(stage for *_, by_stage in rows for stage in by_stage))
+    header = f"{'GAMES':<7}{'FEWER':>5}{'TOP-1':>8}{'TOP-3':>8}{'LOG LOSS':>10}{'HAD DATA':>10}"
+    header += "".join(f"{'TOP-1 ' + stage.upper():>17}" for stage in stages)
+    lines = [title, header]
+    for size, fewer, s, by_stage in rows:
+        line = f"{size:<7}{fewer:>5}{s['top1']:>8.1%}{s['top3']:>8.1%}{s['log_loss']:>10.3f}{s['known']:>10.0%}"
+        line += "".join(f"{by_stage[stage]:>17.1%}" if stage in by_stage else f"{'':>17}" for stage in stages)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def format_interval(label: str, value: float, low: float, high: float, percent: bool) -> str:
     """
     Return a difference with its 95% range.

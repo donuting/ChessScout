@@ -138,6 +138,8 @@ It needs the population table built as described in [evaluation/README.md](evalu
 
 `--network data/nets/net_32x4_full.pt` also scores a network saved by `train`, alone and as what a player's own history leans on (see [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines)). It needs the `ml` extra.
 
+`learning-curve` scores the predictors that use a player's history with it cut to their most recent 0, 10, 25, 50, 100, 200 and all games, to show how quickly it pays off (see [The learning curve](docs/architecture.md#the-learning-curve)). It takes the same options, and `--sizes` changes the sizes.
+
 ## Exporting training data
 
 `export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:
