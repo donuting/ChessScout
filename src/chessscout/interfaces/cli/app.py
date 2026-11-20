@@ -239,6 +239,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                             "'all' keeps every one (default: %(default)s)")
     curve.add_argument("--out", help="Where to save the results "
                                      "(default: evaluation/learning_curve_validation.json, or _test.json)")
+    tune = commands.add_parser("fine-tune",
+                               help="Fine-tune the network on each test player's earlier games, and score it.")
+    _add_scoring_arguments(tune)
+    tune.set_defaults(network="data/nets/net_32x4_full.pt")
+    tune.add_argument("--learning-rates", default="3e-5,1e-4,3e-4,1e-3",
+                      help="Learning rates to try, separated by commas (default: %(default)s)")
+    tune.add_argument("--passes", default="1,2,4",
+                      help="Numbers of passes over the player's moves to try, separated by commas (default: %(default)s)")
+    tune.add_argument("--layers", default="all",
+                      help="Which weights may change: all, head, or both separated by a comma (default: %(default)s)")
+    tune.add_argument("--batch-size", type=int, default=64, help="Moves per step (default: 64)")
+    tune.add_argument("--out", help="Where to save the results "
+                                    "(default: evaluation/fine_tune_validation.json, or _test.json)")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -500,6 +513,72 @@ def learning_curve(args: argparse.Namespace) -> int:
     return 0
 
 
+def fine_tune(args: argparse.Namespace) -> int:
+    """Fine-tune the network for each player at each setting, and score it. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        from chessscout.services import fine_tuning
+    except ImportError:
+        print('Fine-tuning needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
+        return 1
+    try:
+        rates = [float(rate) for rate in args.learning_rates.split(",")]
+        passes = [int(count) for count in args.passes.split(",")]
+        layers = [layer.strip() for layer in args.layers.split(",")]
+        if not rates or not passes or min(passes) < 1 or any(rate <= 0 for rate in rates):
+            raise ValueError
+        if any(layer not in fine_tuning.LAYERS for layer in layers):
+            raise ValueError
+    except ValueError:
+        print("--learning-rates must be positive numbers, --passes whole numbers from 1, and --layers "
+              f"one or more of {', '.join(fine_tuning.LAYERS)}, each separated by commas", file=sys.stderr)
+        return 1
+    try:
+        net = fine_tuning.load_network(args.network)
+    except (OSError, RuntimeError, KeyError) as error:
+        print(f"Could not load the network: {error}", file=sys.stderr)
+        return 1
+    try:
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        kept, dropped = _after_population(data, counts.latest_played_at(), which)
+    if not kept:
+        print("No players to score.", file=sys.stderr)
+        return 1
+    print(f"Fine-tuning for {len(kept)} players at {len(rates) * len(passes) * len(layers)} settings, "
+          f"and scoring their {which} moves...")
+    results = fine_tuning.score_fine_tuning(
+        kept, net, rates, passes, layers, for_test=not args.validation, network_strength=args.network_strength,
+        batch_size=args.batch_size, on_player=lambda d: print(f"  {d.pick.name}"))
+
+    summary = evaluation_report.summary(results)
+    print()
+    print(format_scores_table(f"All {summary['moves']:,} {which} moves of {summary['players']} players", summary["overall"]))
+    for name, rows in summary["by_stage"].items():
+        print()
+        print(format_scores_table(f"Stage: {name}", rows))
+    base = "player history + network"
+    tuned = [name for name in summary["overall"] if name.startswith("player history + fine-tuned")]
+    best = min(tuned, key=lambda name: summary["overall"][name]["log_loss"])
+    intervals = {m: evaluation_report.difference(results, best, base, m) for m in ("top1", "log_loss")}
+    print()
+    print(f"{best}, the lowest log loss, against {base}:")
+    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    summary.update({"moves_scored": which, "network": args.network, "network_strength": args.network_strength,
+                    "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
+                    "best": best, "best_against_" + base: {m: vars(i) for m, i in intervals.items()}})
+    _save_json(args.out or f"evaluation/fine_tune_{which}.json", summary)
+    return 0
+
+
 def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
     return interval.value, interval.low, interval.high
 
@@ -519,6 +598,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(evaluate(args))
     if args.command == "learning-curve":
         sys.exit(learning_curve(args))
+    if args.command == "fine-tune":
+        sys.exit(fine_tune(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
     if args.command == "train":

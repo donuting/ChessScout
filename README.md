@@ -140,6 +140,8 @@ It needs the population table built as described in [evaluation/README.md](evalu
 
 `learning-curve` scores the predictors that use a player's history with it cut to their most recent 0, 10, 25, 50, 100, 200 and all games, to show how quickly it pays off (see [The learning curve](docs/architecture.md#the-learning-curve)). It takes the same options, and `--sizes` changes the sizes.
 
+`fine-tune` fine-tunes the network on each test player's earlier moves, at each learning rate and number of passes given, and scores it alone and behind their history (see [Fine-tuning per player](docs/architecture.md#fine-tuning-per-player)). The best setting so far is `--learning-rates 1e-4 --passes 4`. It needs the `ml` extra, and takes about 4 minutes per pass.
+
 ## Exporting training data
 
 `export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:

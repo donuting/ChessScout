@@ -205,12 +205,13 @@ class NeuralPredictor(Predictor):
         for start in range(0, len(situations), self._batch_size):
             batch = situations[start:start + self._batch_size]
             with torch.no_grad():
-                scores = self._net(torch.from_numpy(encode_positions(_columns(batch)))).numpy()
+                scores = self._net(torch.from_numpy(encode_positions(situation_columns(batch)))).numpy()
             predictions.extend(_legal_probabilities(situation.board, row) for situation, row in zip(batch, scores))
         return predictions
 
 
-def _columns(situations: Sequence[Situation]) -> dict[str, np.ndarray]:
+def situation_columns(situations: Sequence[Situation]) -> dict[str, np.ndarray]:
+    """Return the situations' positions and ratings as columns, as encode_positions takes them."""
     fields = [board_fields(situation.board) for situation in situations]
     columns: dict[str, np.ndarray] = {name: np.array([getattr(f, name) for f in fields], dtype=np.uint64)
                                       for name in PIECES + ("white", "black")}
