@@ -83,6 +83,79 @@ def test_score_fine_tuning_compares_every_setting_with_the_network():
     assert tuned.log_loss < network.log_loss  # she always plays the same moves
 
 
+def test_score_fine_tuning_tries_each_history_strength():
+    data, _ = alice()
+    results = fine_tuning.score_fine_tuning([data], untrained(), [1e-2], [1], batch_size=4, tuned_strengths=[0.5, 4])
+    settings = fine_tuning.FineTuneSettings(1e-2, 1, batch_size=4)
+    assert list(results[0].evaluations) == ["network", "player history + network", fine_tuning.fine_tuned_name(settings),
+                                            fine_tuning.history_name(settings, 0.5),
+                                            fine_tuning.history_name(settings, 4)]
+
+
+def test_fine_tuned_predictors_learn_only_from_the_most_recent_games():
+    # Her earliest games open 1. a4, and the most recent 1. h4.
+    early = [Game(moves=("a4", "e5"), white="alice", black="bob", game_id=f"a{i:06d}",
+                  played_at=START + timedelta(days=i)) for i in range(10)]
+    late = [Game(moves=("h4", "e5"), white="alice", black="bob", game_id=f"h{i:06d}",
+                 played_at=START + timedelta(days=10 + i)) for i in range(5)]
+    data = player_data(PlayerPick("alice", "under 1200", 1100, 15), early + late, validation=0.0, test=0.0)
+    net = untrained()
+    start = Situation(chess.Board())
+    untuned = NeuralPredictor(net).predict(start).probabilities
+
+    def chances(games):
+        return [p.predict(start).probabilities for p in
+                fine_tuning.fine_tuned_predictors(net, data, 1e-2, [3, 1], games=games, batch_size=2)]
+
+    none = chances(0)
+    assert [p == untuned for p in none] == [True, True]
+    one, three = chances(5)
+    assert untuned["h4"] < one["h4"] < three["h4"]  # copies: the later passes didn't change the first
+    assert three["a4"] < untuned["a4"]
+    assert chances(None)[1]["a4"] > three["a4"]
+    names = [p.name for p in fine_tuning.fine_tuned_predictors(net, data, 1e-2, [3, 1], games=5, batch_size=2)]
+    assert names == [fine_tuning.fine_tuned_name(fine_tuning.FineTuneSettings(1e-2, n, batch_size=2)) for n in (1, 3)]
+
+
+def test_learning_curve_command_fine_tunes_at_each_size(monkeypatch, tmp_path, capsys):
+    september = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    write_games(str(tmp_path / "population"), [Game(moves=("e4", "e5"), played_at=september)] * 3, 20)
+    (tmp_path / "players.csv").write_text("name,band,rating,games\nalice,under 1200,1100,5\n", encoding="utf-8")
+    _, games = alice()
+    monkeypatch.setattr(cli.evaluation_players, "fetch_players_games",
+                        lambda picks, cache_dir, on_player: cli.evaluation_players.Fetched({"alice": games}, {}))
+    save_net(str(tmp_path / "net.pt"), untrained())
+    out = tmp_path / "curve.json"
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["learning-curve", "--players", str(tmp_path / "players.csv"), "--games", str(tmp_path / "games.csv"),
+                  "--population", str(tmp_path / "population"), "--network", str(tmp_path / "net.pt"),
+                  "--validation", "--sizes", "0,5", "--fine-tune", "1,2", "--learning-rate", "1e-2",
+                  "--batch-size", "4", "--tuned-strength", "2", "--out", str(out)])
+    assert exit_info.value.code == 0
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["fine_tune"] == {"passes": "1,2", "learning_rate": 0.01, "layers": "all", "batch_size": 4,
+                                  "strength": 2.0}
+    name = fine_tuning.fine_tuned_name(fine_tuning.FineTuneSettings(1e-2, 2, batch_size=4))
+    none, five = (size["overall"] for size in saved["sizes"])
+    # With no games, there's nothing to fine-tune on, and no history.
+    assert none["player history + " + name] == none["player history + network"]
+    assert five[name]["log_loss"] < none[name]["log_loss"]
+    assert "player history + " + name in five
+    assert f"player history + {name}, on" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option, message", [([], "--fine-tune needs --network"),
+                                             (["--network", "net.pt", "--learning-rate", "0"], "--fine-tune must be")])
+def test_learning_curve_command_checks_its_fine_tuning(tmp_path, capsys, option, message):
+    write_games(str(tmp_path / "population"), [Game(moves=("e4",))], 20)
+    save_net(str(tmp_path / "net.pt"), untrained())
+    option = [str(tmp_path / o) if o == "net.pt" else o for o in option]
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["learning-curve", "--population", str(tmp_path / "population"), "--fine-tune", "4"] + option)
+    assert exit_info.value.code == 1
+    assert message in capsys.readouterr().err
+
+
 def test_fine_tune_command(monkeypatch, tmp_path, capsys):
     september = datetime(2026, 9, 1, tzinfo=timezone.utc)
     write_games(str(tmp_path / "population"), [Game(moves=("e4", "e5"), played_at=september)] * 3, 20)
@@ -96,23 +169,25 @@ def test_fine_tune_command(monkeypatch, tmp_path, capsys):
         cli.main(["fine-tune", "--players", str(tmp_path / "players.csv"), "--games", str(tmp_path / "games.csv"),
                   "--population", str(tmp_path / "population"), "--network", str(tmp_path / "net.pt"),
                   "--validation", "--learning-rates", "1e-3,1e-2", "--passes", "2", "--layers", "all,head",
-                  "--batch-size", "4", "--out", str(out)])
+                  "--batch-size", "4", "--strengths", "0.5,2", "--out", str(out)])
     assert exit_info.value.code == 0
     printed = capsys.readouterr().out
     assert "at 4 settings" in printed and "the lowest log loss, against player history + network" in printed
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["moves_scored"] == "validation" and saved["best"].startswith("player history + fine-tuned")
-    assert len(saved["overall"]) == 2 + 4 * 2
+    assert len(saved["overall"]) == 2 + 4 * 3
+    assert saved["tuned_strengths"] == [0.5, 2.0] and saved["best"].endswith(("strength 0.5", "strength 2"))
     assert not math.isnan(saved["best_against_player history + network"]["log_loss"]["value"])
 
 
-@pytest.mark.parametrize("option", [["--passes", "0"], ["--learning-rates", "fast"], ["--layers", "most"]])
+@pytest.mark.parametrize("option", [["--passes", "0"], ["--learning-rates", "fast"], ["--layers", "most"],
+                                    ["--strengths", "0"]])
 def test_fine_tune_command_checks_its_settings(tmp_path, capsys, option):
     write_games(str(tmp_path / "population"), [Game(moves=("e4",))], 20)
     with pytest.raises(SystemExit) as exit_info:
         cli.main(["fine-tune", "--population", str(tmp_path / "population")] + option)
     assert exit_info.value.code == 1
-    assert "--learning-rates must be" in capsys.readouterr().err
+    assert "--learning-rates and --strengths must be" in capsys.readouterr().err
 
 
 def test_fine_tune_command_without_pytorch(monkeypatch, tmp_path, capsys):

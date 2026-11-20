@@ -30,7 +30,8 @@ from chessscout.models.base import CachedPredictor, Predictor
 from chessscout.models.baselines import HistoryPredictor
 from chessscout.models.neural import MoveNet, NeuralPredictor, encode_positions, load_net, move_index, situation_columns
 from chessscout.services.evaluation import Example, evaluate, player_examples
-from chessscout.services.evaluation_players import NETWORK_STRENGTH, PlayerData, earlier_games, player_history
+from chessscout.services.evaluation_players import (NETWORK_STRENGTH, PlayerData, earlier_games, player_history,
+                                                    recent_earlier_games)
 from chessscout.services.evaluation_report import PlayerResult
 
 LAYERS = ("all", "head")  # which weights fine-tuning may change: all of them, or only the output layer
@@ -113,20 +114,54 @@ def fine_tuned_name(settings: FineTuneSettings) -> str:
     return f"fine-tuned ({settings.label()})"
 
 
-def history_name(settings: FineTuneSettings) -> str:
-    return f"player history + fine-tuned ({settings.label()})"
+def history_name(settings: FineTuneSettings, strength: Optional[float] = None) -> str:
+    """
+    The name of player history leaning on the fine-tuned network, with the history's strength if given.
+
+    >>> history_name(FineTuneSettings(1e-4, 4), 2.0)
+    'player history + fine-tuned (lr 0.0001, 4 passes, all), strength 2'
+    """
+    suffix = "" if strength is None else f", strength {strength:g}"
+    return f"player history + fine-tuned ({settings.label()}){suffix}"
+
+
+def fine_tuned_predictors(net: MoveNet, data: PlayerData, learning_rate: float, passes: Sequence[int],
+                          layers: str = "all", for_test: bool = False, games: Optional[int] = None,
+                          batch_size: int = 64, seed: int = 0) -> list[NeuralPredictor]:
+    """
+    Fine-tune the network on the player's own moves in their most recent that many games from
+    before the ones being predicted (None for all of them), and return it after each number of
+    passes asked for, in increasing order. With no games, each is the untuned network.
+    """
+    examples = player_examples(recent_earlier_games(data, for_test, games), data.pick.name)
+    counts = sorted(set(passes))
+
+    def name(count: int) -> str:
+        return fine_tuned_name(FineTuneSettings(learning_rate, count, layers, batch_size, seed))
+
+    if not examples:
+        return [NeuralPredictor(net, name=name(count)) for count in counts]
+    planes, targets = training_moves(examples)
+    # Each yielded network is changed in place by the passes after it, so each one is copied.
+    return [NeuralPredictor(copy.deepcopy(tuned), name=name(count))
+            for count, tuned in fine_tune(net, planes, targets, learning_rate, counts, layers, batch_size, seed)]
 
 
 def score_fine_tuning(players: Iterable[PlayerData], net: MoveNet, learning_rates: Sequence[float],
                       passes: Sequence[int], layers: Sequence[str] = ("all",), for_test: bool = False,
                       network_strength: float = NETWORK_STRENGTH, batch_size: int = 64, seed: int = 0,
-                      on_player: Optional[Callable[[PlayerData], None]] = None) -> list[PlayerResult]:
+                      on_player: Optional[Callable[[PlayerData], None]] = None,
+                      tuned_strengths: Optional[Sequence[float]] = None) -> list[PlayerResult]:
     """
     For each player, fine-tune the network on their moves from before the ones being predicted,
     at every combination of settings, and score it alone and behind their history, on their
     validation moves (or test moves, if for_test). The untuned network is scored the same way,
-    so each result can be compared with it.
+    at network_strength, so each result can be compared with it.
+
+    tuned_strengths gives the history's strengths to try behind the fine-tuned network, each
+    named with its strength; by default, only network_strength, and the names leave it out.
     """
+    strengths: list[Optional[float]] = list(tuned_strengths) if tuned_strengths else [None]
     results = []
     for data in players:
         examples = data.test if for_test else data.validation
@@ -134,18 +169,21 @@ def score_fine_tuning(players: Iterable[PlayerData], net: MoveNet, learning_rate
         learn_from = player_examples(earlier_games(data, for_test), data.pick.name)
         planes, targets = training_moves(learn_from)
 
-        def scored(predictor: Predictor, history_label: str) -> dict:
+        def scored(predictor: Predictor, behind: Sequence[tuple[str, float]]) -> dict:
             cached = CachedPredictor(predictor)
-            behind = HistoryPredictor(history, prior=cached, strength=network_strength, name=history_label)
-            return {predictor.name: evaluate(cached, examples), history_label: evaluate(behind, examples)}
+            scores = {predictor.name: evaluate(cached, examples)}
+            for label, strength in behind:
+                scores[label] = evaluate(HistoryPredictor(history, prior=cached, strength=strength, name=label), examples)
+            return scores
 
-        evaluations = scored(NeuralPredictor(net, name="network"), "player history + network")
+        evaluations = scored(NeuralPredictor(net, name="network"), [("player history + network", network_strength)])
         for layer in layers:
             for rate in learning_rates:
                 for count, tuned in fine_tune(net, planes, targets, rate, passes, layer, batch_size, seed):
                     settings = FineTuneSettings(rate, count, layer, batch_size, seed)
-                    evaluations.update(scored(NeuralPredictor(tuned, name=fine_tuned_name(settings)),
-                                              history_name(settings)))
+                    behind = [(history_name(settings, strength),
+                               network_strength if strength is None else strength) for strength in strengths]
+                    evaluations.update(scored(NeuralPredictor(tuned, name=fine_tuned_name(settings)), behind))
         results.append(PlayerResult(data, evaluations))
         if on_player is not None:
             on_player(data)
@@ -162,5 +200,5 @@ def moves_per_second(net: MoveNet, examples: Sequence[Example], batch_size: int 
     return len(targets) / seconds if seconds > 0 else math.inf
 
 
-__all__ = ["FineTuneSettings", "LAYERS", "fine_tune", "fine_tuned_name", "history_name", "load_network",
-           "moves_per_second", "score_fine_tuning", "training_moves"]
+__all__ = ["FineTuneSettings", "LAYERS", "fine_tune", "fine_tuned_name", "fine_tuned_predictors", "history_name",
+           "load_network", "moves_per_second", "score_fine_tuning", "training_moves"]

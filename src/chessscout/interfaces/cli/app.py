@@ -237,6 +237,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     curve.add_argument("--sizes", default=",".join(curve_service.size_label(s) for s in curve_service.HISTORY_SIZES),
                        help="How many of each player's most recent games to keep, separated by commas; "
                             "'all' keeps every one (default: %(default)s)")
+    curve.add_argument("--fine-tune", metavar="PASSES",
+                       help="Also fine-tune the network on each player's kept games, for these numbers of passes "
+                            "separated by commas, and score it alone and behind their history (needs --network)")
+    curve.add_argument("--learning-rate", type=float, default=1e-4, help="For --fine-tune (default: 0.0001)")
+    curve.add_argument("--layers", default="all", help="For --fine-tune: all or head (default: all)")
+    curve.add_argument("--batch-size", type=int, default=64, help="For --fine-tune: moves per step (default: 64)")
+    curve.add_argument("--tuned-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                       help="For --fine-tune: how many games' worth the fine-tuned network weighs against a "
+                            f"player's own history (default: {evaluation_players.NETWORK_STRENGTH})")
     curve.add_argument("--out", help="Where to save the results "
                                      "(default: evaluation/learning_curve_validation.json, or _test.json)")
     tune = commands.add_parser("fine-tune",
@@ -250,6 +259,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     tune.add_argument("--layers", default="all",
                       help="Which weights may change: all, head, or both separated by a comma (default: %(default)s)")
     tune.add_argument("--batch-size", type=int, default=64, help="Moves per step (default: 64)")
+    tune.add_argument("--strengths",
+                      help="History strengths to try behind the fine-tuned network, separated by commas "
+                           "(default: --network-strength only)")
     tune.add_argument("--out", help="Where to save the results "
                                     "(default: evaluation/fine_tune_validation.json, or _test.json)")
     export = commands.add_parser("export-training",
@@ -482,6 +494,7 @@ def learning_curve(args: argparse.Namespace) -> int:
         return 1
     try:
         network = _load_network(args.network)
+        personalised = _fine_tuner(args) if args.fine_tune else None
         data = _players_data(args)
     except _CommandError as error:
         print(error, file=sys.stderr)
@@ -495,7 +508,9 @@ def learning_curve(args: argparse.Namespace) -> int:
             return 1
         print(f"Scoring {len(kept)} players' {which} moves at {len(sizes)} history sizes...")
         points = curve_service.learning_curve(kept, counts, sizes, for_test=not args.validation, network=network,
-                                              network_strength=args.network_strength)
+                                              network_strength=args.network_strength, personalised=personalised,
+                                              personalised_strength=args.tuned_strength,
+                                              on_player=(lambda d: print(f"  {d.pick.name}")) if personalised else None)
 
     summaries = [evaluation_report.summary(point.results) for point in points]
     first = summaries[0]
@@ -509,8 +524,34 @@ def learning_curve(args: argparse.Namespace) -> int:
     _save_json(args.out or f"evaluation/learning_curve_{which}.json", {
         "moves_scored": which, "population": args.population, "left_out": [player.pick.name for player in dropped],
         "network": args.network, "network_strength": args.network_strength if network is not None else None,
+        "fine_tune": {"passes": args.fine_tune, "learning_rate": args.learning_rate, "layers": args.layers,
+                      "batch_size": args.batch_size, "strength": args.tuned_strength} if personalised else None,
         "sizes": [{"games": point.games, "fewer": point.fewer, **s} for point, s in zip(points, summaries)]})
     return 0
+
+
+def _fine_tuner(args: argparse.Namespace):
+    """Return what makes the learning curve's fine-tuned networks for a player and size, from args."""
+    if not args.network:
+        raise _CommandError("--fine-tune needs --network")
+    try:
+        from chessscout.services import fine_tuning
+    except ImportError:
+        raise _CommandError('Fine-tuning needs PyTorch: pip install -e ".[ml]"') from None
+    try:
+        passes = [int(count) for count in args.fine_tune.split(",")]
+        if min(passes) < 1 or args.learning_rate <= 0 or args.layers not in fine_tuning.LAYERS:
+            raise ValueError
+    except ValueError:
+        raise _CommandError("--fine-tune must be whole numbers from 1 separated by commas, --learning-rate "
+                            f"positive, and --layers one of {', '.join(fine_tuning.LAYERS)}") from None
+    try:
+        net = fine_tuning.load_network(args.network)
+    except (OSError, RuntimeError, KeyError) as error:
+        raise _CommandError(f"Could not load the network: {error}") from None
+    for_test = not args.validation
+    return lambda data, size: fine_tuning.fine_tuned_predictors(
+        net, data, args.learning_rate, passes, args.layers, for_test=for_test, games=size, batch_size=args.batch_size)
 
 
 def fine_tune(args: argparse.Namespace) -> int:
@@ -527,13 +568,16 @@ def fine_tune(args: argparse.Namespace) -> int:
         rates = [float(rate) for rate in args.learning_rates.split(",")]
         passes = [int(count) for count in args.passes.split(",")]
         layers = [layer.strip() for layer in args.layers.split(",")]
+        strengths = [float(strength) for strength in args.strengths.split(",")] if args.strengths else None
         if not rates or not passes or min(passes) < 1 or any(rate <= 0 for rate in rates):
+            raise ValueError
+        if strengths is not None and any(strength <= 0 for strength in strengths):
             raise ValueError
         if any(layer not in fine_tuning.LAYERS for layer in layers):
             raise ValueError
     except ValueError:
-        print("--learning-rates must be positive numbers, --passes whole numbers from 1, and --layers "
-              f"one or more of {', '.join(fine_tuning.LAYERS)}, each separated by commas", file=sys.stderr)
+        print("--learning-rates and --strengths must be positive numbers, --passes whole numbers from 1, and "
+              f"--layers one or more of {', '.join(fine_tuning.LAYERS)}, each separated by commas", file=sys.stderr)
         return 1
     try:
         net = fine_tuning.load_network(args.network)
@@ -556,7 +600,7 @@ def fine_tune(args: argparse.Namespace) -> int:
           f"and scoring their {which} moves...")
     results = fine_tuning.score_fine_tuning(
         kept, net, rates, passes, layers, for_test=not args.validation, network_strength=args.network_strength,
-        batch_size=args.batch_size, on_player=lambda d: print(f"  {d.pick.name}"))
+        batch_size=args.batch_size, on_player=lambda d: print(f"  {d.pick.name}"), tuned_strengths=strengths)
 
     summary = evaluation_report.summary(results)
     print()
@@ -573,7 +617,7 @@ def fine_tune(args: argparse.Namespace) -> int:
     print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
     print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
     summary.update({"moves_scored": which, "network": args.network, "network_strength": args.network_strength,
-                    "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
+                    "tuned_strengths": strengths, "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
                     "best": best, "best_against_" + base: {m: vars(i) for m, i in intervals.items()}})
     _save_json(args.out or f"evaluation/fine_tune_{which}.json", summary)
     return 0

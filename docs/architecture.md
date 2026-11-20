@@ -552,7 +552,7 @@ The network learned how people in general play. Fine-tuning carries on training 
 | 0.001 | 62.3%, 1.32 | 62.6%, 1.34 | 62.6%, 1.40 | | |
 | (untuned network) | 59.3%, 1.40 | | | | |
 
-Every setting beats the untuned network. The highest learning rate starts memorising: its log loss rises with more passes, most in moves 6-10 (1.78 to 1.91). At 0.0001, gains level off by 4 passes: 4 and 6 have the same log loss (1.2317 and 1.2315), and 8 is slightly worse. **The setting taken forward is 0.0001 for 4 passes**, the cheaper of the two. Only fine-tuning all the weights was tried; `--layers head`, which changes only the output layer, is untested.
+Every setting beats the untuned network. The highest learning rate starts memorising: its log loss rises with more passes, most in moves 6-10 (1.78 to 1.91). At 0.0001, gains level off by 4 passes: 4 and 6 have the same log loss (1.2317 and 1.2315), and 8 is slightly worse. **The setting taken forward is 0.0001 for 4 passes**, the cheaper of the two. Fine-tuning only the output layer helps less; see below.
 
 At that setting:
 
@@ -568,7 +568,40 @@ Player history + fine-tuned network beats player history + network by **+4.6 poi
 - **It helps where history couldn't.** In moves 6-10, top-1 goes from 46.0% to 51.8%. History only counts moves in identical positions, which a player rarely reaches twice after the first few moves; the fine-tuned network carries their habits over to positions they haven't played.
 - **The fine-tuned network alone beats history + network** (62.2% against 59.3%). The history on top adds 1.7 points more, mostly in moves 1-5, where it has the positions.
 
-The history's strength wasn't tuned again for the fine-tuned network, and how the gain depends on the number of games a player has isn't measured yet. Both are the next step.
+**By rating band**, the gain holds in every band, and is largest in the middle:
+
+| Band | Moves | Player history + network | Player history + fine-tuned network |
+| ---- | ----- | ------------------------ | ----------------------------------- |
+| under 1200 | 6,047 | 53.2%, 1.62 | 55.3%, 1.52 |
+| 1200-1599 | 6,885 | 57.4%, 1.43 | 62.5%, 1.24 |
+| 1600-1999 | 7,374 | 60.0%, 1.46 | 67.1%, 1.20 |
+| 2000-2399 | 6,575 | 65.1%, 1.21 | 69.9%, 1.01 |
+| 2400+ | 4,489 | 61.1%, 1.27 | 63.6%, 1.21 |
+
+Each band has only 9 to 10 players (6 at 2400+), so the differences between bands are rough.
+
+#### The history's strength, again
+
+The strength (how many games' worth the network's prediction weighs against the player's own moves) was tuned for the untuned network, at 0.5. The fine-tuned network already knows the player, so it may deserve more weight. On the validation moves (20 November 2026), behind the network fine-tuned at 0.0001 for 4 passes:
+
+| Strength | 0.1 | 0.25 | 0.5 | 1 | **2** | 4 |
+| -------- | --- | ---- | --- | - | ----- | - |
+| Top-1 | 63.9% | 63.9% | 63.9% | 63.9% | **63.9%** | 63.8% |
+| Log loss | 1.272 | 1.246 | 1.232 | 1.223 | **1.221** | 1.225 |
+
+The strength hardly changes which move comes first, so top-1 stays put; it changes how sure the prediction is. **Strength 2 is taken forward for the fine-tuned network**, against 0.5 for the untuned one. It gains only 0.011 of log loss over 0.5, and 1 is nearly as good.
+
+#### Fine-tuning only the output layer
+
+`--layers head` keeps everything the network learned about positions and changes only its last layer, which turns that into a score for each move. It needs higher learning rates, as it has fewer weights to move. On the validation moves (20 November 2026), player history + fine-tuned network, at strength 0.5:
+
+| Learning rate | 1 pass | 2 passes | 4 passes |
+| ------------- | ------ | -------- | -------- |
+| **0.001** | 61.4%, 1.32 | 61.8%, 1.30 | **62.3%, 1.29** |
+| 0.003 | 61.6%, 1.32 | 61.8%, 1.32 | 62.1%, 1.31 |
+| 0.01 | 60.9%, 1.40 | 61.2%, 1.41 | 60.9%, 1.44 |
+
+Its best, 62.3%, beats player history + network by 2.9 points (95% range +2.0 to +4.0), but falls short of fine-tuning all the weights (63.9%). In moves 6-10 it reaches 49.8%, against 51.8%. Fine-tuning all the weights is kept. It is cheaper: its grid, 12 passes in all, took 21 minutes with scoring, against 41 for the full grid's 16 passes.
 
 ## Open questions for Phase 1
 

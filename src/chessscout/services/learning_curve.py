@@ -6,6 +6,10 @@ off. For each size, every player's history is cut to their most recent that many
 before the ones being predicted, as if they had played no more, and the predictors that use it
 are scored on the same moves as before. The players stay the same at every size, so the points
 can be compared; a player with fewer games than a size just uses all of theirs.
+
+A personalised predictor, such as the network fine-tuned on the player's games, can be added
+too. It is made again at each size from only the games kept, and scored alone and behind the
+player's history.
 """
 from __future__ import annotations
 
@@ -41,11 +45,16 @@ def size_label(games: Optional[int]) -> str:
 def learning_curve(players: Iterable[PlayerData], counts: MoveCounts,
                    sizes: Sequence[Optional[int]] = HISTORY_SIZES, for_test: bool = False,
                    network: Optional[Predictor] = None, network_strength: float = NETWORK_STRENGTH,
-                   on_player: Optional[Callable[[PlayerData], None]] = None) -> list[CurvePoint]:
+                   on_player: Optional[Callable[[PlayerData], None]] = None,
+                   personalised: Optional[Callable[[PlayerData, Optional[int]], Sequence[Predictor]]] = None,
+                   personalised_strength: float = NETWORK_STRENGTH) -> list[CurvePoint]:
     """
     Score player history alone, behind popularity, and behind the network if given, on each
     player's validation moves (or test moves, if for_test), with their history cut to each size.
     The priors don't depend on the size, so each is worked out once per player and reused.
+
+    personalised(player, size) returns predictors made from only the player's most recent that
+    many earlier games. Each is scored alone, and behind the history at personalised_strength.
     """
     players = list(players)
     by_size: dict[Optional[int], list[PlayerResult]] = {size: [] for size in sizes}
@@ -60,6 +69,10 @@ def learning_curve(players: Iterable[PlayerData], counts: MoveCounts,
             predictors: list[Predictor] = [HistoryPredictor(history, name="player history alone")]
             predictors += [HistoryPredictor(history, prior=prior, strength=strength, name=f"player history + {label}")
                            for label, prior, strength in priors]
+            for made in personalised(data, size) if personalised is not None else []:
+                cached = CachedPredictor(made)
+                predictors += [cached, HistoryPredictor(history, prior=cached, strength=personalised_strength,
+                                                        name=f"player history + {made.name}")]
             by_size[size].append(PlayerResult(data, {p.name: evaluate(p, examples) for p in predictors}))
         if on_player is not None:
             on_player(data)

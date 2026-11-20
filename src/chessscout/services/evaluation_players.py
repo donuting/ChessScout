@@ -237,11 +237,17 @@ def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20
     predicted (see earlier_games). games keeps only the most recent that many of them, as if the
     player had played no more; None keeps all.
     """
-    earlier = earlier_games(data, for_test)
-    if games is not None:
-        earlier = earlier[-games:] if games > 0 else []
     return count_history((example.situation.board, example.move)
-                         for example in player_examples(earlier, data.pick.name, max_plies))
+                         for example in player_examples(recent_earlier_games(data, for_test, games), data.pick.name,
+                                                        max_plies))
+
+
+def recent_earlier_games(data: PlayerData, for_test: bool = False, games: Optional[int] = None) -> list[Game]:
+    """Return the most recent that many of the player's earlier games (see earlier_games), oldest first; None for all."""
+    earlier = earlier_games(data, for_test)
+    if games is None:
+        return earlier
+    return earlier[-games:] if games > 0 else []
 
 
 # Settings tuned on the validation moves of the 45 test players (see docs/architecture.md).
