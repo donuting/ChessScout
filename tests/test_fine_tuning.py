@@ -141,7 +141,15 @@ def test_learning_curve_command_fine_tunes_at_each_size(monkeypatch, tmp_path, c
     assert none["player history + " + name] == none["player history + network"]
     assert five[name]["log_loss"] < none[name]["log_loss"]
     assert "player history + " + name in five
-    assert f"player history + {name}, on" in capsys.readouterr().out
+    ranges = saved["sizes"][1]["against player history + network"]
+    assert set(ranges) == {name, "player history + " + name, name.replace("2 passes", "1 pass"),
+                           "player history + " + name.replace("2 passes", "1 pass")}
+    assert ranges[name]["top1"]["low"] <= ranges[name]["top1"]["value"] <= ranges[name]["top1"]["high"]
+    assert "calibration" in saved["sizes"][1]
+    printed = capsys.readouterr().out
+    assert f"player history + {name}, on" in printed
+    assert f"{name}, against player history + network, with 5 games:" in printed
+    assert "Calibration error, with 5 games" in printed
 
 
 @pytest.mark.parametrize("option, message", [([], "--fine-tune needs --network"),
@@ -176,6 +184,8 @@ def test_fine_tune_command(monkeypatch, tmp_path, capsys):
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["moves_scored"] == "validation" and saved["best"].startswith("player history + fine-tuned")
     assert len(saved["overall"]) == 2 + 4 * 3
+    assert set(saved["calibration"]) == set(saved["overall"])
+    assert "Calibration error" in printed
     assert saved["tuned_strengths"] == [0.5, 2.0] and saved["best"].endswith(("strength 0.5", "strength 2"))
     assert not math.isnan(saved["best_against_player history + network"]["log_loss"]["value"])
 

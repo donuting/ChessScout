@@ -16,7 +16,8 @@ from typing import Optional, Union
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
-from chessscout.interfaces.cli.views import format_curve_table, format_interval, format_scores_table
+from chessscout.interfaces.cli.views import (format_calibration_table, format_curve_table, format_interval,
+                                             format_scores_table)
 from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
@@ -521,6 +522,20 @@ def learning_curve(args: argparse.Namespace) -> int:
         print()
         print(format_curve_table(f"{predictor}, on {first['moves']:,} {which} moves of {first['players']} players",
                                  rows))
+    base = "player history + network"
+    tuned = [name for name in first["overall"] if "fine-tuned" in name] if network is not None else []
+    for point, s in zip(points, summaries):
+        s["against " + base] = {}
+        for name in tuned:
+            intervals = {m: evaluation_report.difference(point.results, name, base, m) for m in ("top1", "log_loss")}
+            s["against " + base][name] = {m: vars(i) for m, i in intervals.items()}
+            print()
+            print(f"{name}, against {base}, with {curve_service.size_label(point.games)} games:")
+            print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+            print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    print()
+    print(format_calibration_table(f"Calibration error, with {curve_service.size_label(points[-1].games)} games",
+                                   summaries[-1]["calibration"]))
     _save_json(args.out or f"evaluation/learning_curve_{which}.json", {
         "moves_scored": which, "population": args.population, "left_out": [player.pick.name for player in dropped],
         "network": args.network, "network_strength": args.network_strength if network is not None else None,
@@ -616,6 +631,8 @@ def fine_tune(args: argparse.Namespace) -> int:
     print(f"{best}, the lowest log loss, against {base}:")
     print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
     print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    print()
+    print(format_calibration_table("Calibration error", summary["calibration"]))
     summary.update({"moves_scored": which, "network": args.network, "network_strength": args.network_strength,
                     "tuned_strengths": strengths, "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
                     "best": best, "best_against_" + base: {m: vars(i) for m, i in intervals.items()}})

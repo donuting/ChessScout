@@ -7,7 +7,7 @@ import pytest
 from chessscout.domain.game import Game
 from chessscout.models.base import Prediction, Predictor, Situation
 from chessscout.models.baselines import UniformPredictor
-from chessscout.services.evaluation import evaluate, player_examples, time_split, top_k_credit
+from chessscout.services.evaluation import Calibration, evaluate, player_examples, time_split, top_k_credit
 
 DAY = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -89,6 +89,27 @@ def test_scores_of_a_fixed_guess():
     assert (scores.examples, scores.top1, scores.top3, scores.known) == (3, pytest.approx(1 / 3), pytest.approx(2 / 3), 1.0)
     expected_loss = (-math.log(0.5) - math.log(0.25) - math.log(1e-15)) / 3  # Bb5 was given nothing
     assert scores.log_loss == pytest.approx(expected_loss)
+
+
+def test_calibration_of_a_fixed_guess():
+    examples = player_examples([GAME], "alice")  # e4, Nf3, Bb5
+    evaluation = evaluate(Fixed({"e4": 0.5, "Nf3": 0.25, "d4": 0.125, "c4": 0.125}), examples)
+    # Its first choice, e4 at 50%, was played once in three.
+    assert evaluation.first_choice.bins() == [{"from": 0.5, "to": 0.6, "moves": 3, "said": 0.5,
+                                               "played": pytest.approx(1 / 3)}]
+    assert evaluation.first_choice.error() == pytest.approx(1 / 6)
+    # Every move: e4 at 50% played once in three, Nf3 at 25% once in three, d4 and c4 at 12.5% never.
+    every = {b["from"]: (b["moves"], b["said"], b["played"]) for b in evaluation.every_move.bins()}
+    assert every == {0.1: (6, 0.125, 0.0), 0.2: (3, 0.25, pytest.approx(1 / 3)), 0.5: (3, 0.5, pytest.approx(1 / 3))}
+    assert evaluation.every_move.error() == pytest.approx((0.5 + 0.25 + 0.75) / 12)
+
+
+def test_calibration_adds_up_and_puts_certainty_in_the_top_bin():
+    sure = Calibration.of([(1.0, 1.0), (0.0, 0.0)])
+    assert sure.counts[-1] == 1 and sure.counts[0] == 1 and sure.error() == 0.0
+    both = sure + Calibration.of([(0.95, 0.0)])
+    assert both.counts[-1] == 2 and both.error() == pytest.approx(0.95 / 3)
+    assert Calibration().error() == 0.0 and Calibration().bins() == []
 
 
 def test_uniform_scores_are_what_chance_gives():

@@ -13,11 +13,20 @@ Each test example is one move the player chose, early in a game. The scores:
 - log loss: the average of -ln(probability given to the move played). Lower is better. It
   rewards being confident when right and punishes being confident when wrong.
 - known: how often the predictor had data for the position, rather than guessing.
+
+Calibration checks whether a predictor's probabilities can be taken at their word: of the
+moves it gave about 60%, was about 60% played? Probabilities are put in bins, and each bin
+keeps how many moves fell in it, the probabilities given and how many were played. Bins add up
+across players, so they pool like the scores. Two views:
+
+- first choice: the probability of the predictor's most likely move, and whether it was played
+  (with the top-1 credit, so ties are split). This is the "they'll play e4, 60%" a scout shows.
+- every move: every move the predictor gave a probability, and whether it was the one played.
 """
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Collection, Iterable, Mapping, Optional, Sequence
 
@@ -160,11 +169,65 @@ class Scores:
     known: float  # the share of examples the predictor had data for
 
 
+CALIBRATION_BINS = 10  # of equal width: 0-10%, 10-20%, ... 90-100%
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """
+    How sure a predictor was against how often it was right, in CALIBRATION_BINS bins of the
+    probability it gave. For each bin: how many moves fell in it, the sum of the probabilities
+    given, and how many were played.
+    """
+    counts: tuple[int, ...] = (0,) * CALIBRATION_BINS
+    said: tuple[float, ...] = (0.0,) * CALIBRATION_BINS
+    played: tuple[float, ...] = (0.0,) * CALIBRATION_BINS
+
+    def __add__(self, other: Calibration) -> Calibration:
+        return Calibration(tuple(a + b for a, b in zip(self.counts, other.counts)),
+                           tuple(a + b for a, b in zip(self.said, other.said)),
+                           tuple(a + b for a, b in zip(self.played, other.played)))
+
+    def error(self) -> float:
+        """
+        The expected calibration error: the gap between the average probability given and how
+        often the moves were played, in each bin, averaged over the moves. 0 is perfect.
+
+        >>> Calibration.of([(0.75, 1.0), (0.75, 1.0), (0.75, 1.0), (0.75, 0.0)]).error()
+        0.0
+        >>> round(Calibration.of([(0.9, 0.0), (0.1, 0.0)]).error(), 2)
+        0.5
+        """
+        total = sum(self.counts)
+        return sum(abs(s - p) for s, p in zip(self.said, self.played)) / total if total else 0.0
+
+    @staticmethod
+    def of(pairs: Iterable[tuple[float, float]]) -> Calibration:
+        """Return the calibration of (probability given, how much it was played) pairs."""
+        counts = [0] * CALIBRATION_BINS
+        said = [0.0] * CALIBRATION_BINS
+        played = [0.0] * CALIBRATION_BINS
+        for probability, outcome in pairs:
+            b = min(int(probability * CALIBRATION_BINS), CALIBRATION_BINS - 1)
+            counts[b] += 1
+            said[b] += probability
+            played[b] += outcome
+        return Calibration(tuple(counts), tuple(said), tuple(played))
+
+    def bins(self) -> list[dict]:
+        """Return each bin that has moves as plain data: its range, how many moves, the average said and played."""
+        return [{"from": b / CALIBRATION_BINS, "to": (b + 1) / CALIBRATION_BINS, "moves": n,
+                 "said": s / n, "played": p / n}
+                for b, (n, s, p) in enumerate(zip(self.counts, self.said, self.played)) if n]
+
+
 @dataclass(frozen=True)
 class Evaluation:
     predictor: str
     overall: Scores
     by_stage: Mapping[str, Scores]
+    first_choice: Calibration = field(default_factory=Calibration)
+    every_move: Calibration = field(default_factory=Calibration)
 
 
 def evaluate(predictor: Predictor, examples: Sequence[Example]) -> Evaluation:
@@ -179,7 +242,11 @@ def evaluate(predictor: Predictor, examples: Sequence[Example]) -> Evaluation:
         in_stage = [(e, p) for e, p in scored if e.move_number >= first and (last is None or e.move_number <= last)]
         if in_stage:
             by_stage[label] = _scores(in_stage)
-    return Evaluation(predictor.name, _scores(scored), by_stage)
+    first_choice = Calibration.of((max(p.probabilities.values(), default=0.0), top_k_credit(p.probabilities, e.move, 1))
+                                  for e, p in scored)
+    every_move = Calibration.of((probability, 1.0 if move == e.move else 0.0)
+                                for e, p in scored for move, probability in p.probabilities.items())
+    return Evaluation(predictor.name, _scores(scored), by_stage, first_choice, every_move)
 
 
 def _scores(scored: Sequence[tuple[Example, Prediction]]) -> Scores:

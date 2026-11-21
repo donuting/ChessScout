@@ -150,6 +150,6 @@ If fine-tuning doesn't help, that is a result worth reporting too. A cheaper alt
 - Cache popularity lookups per player in `evaluate`, which would cut it to a few minutes.
 - Let `train` resume a stopped run, by saving the optimiser's and schedule's state with the network.
 - **More data:** the network was still improving at the end of its one pass, so a second month of games (before the test players' validation games) or a second pass would likely help. A bigger network costs more time on this CPU than it is likely to gain.
-- **Calibration:** check that when the model says 60%, it is right about 60% of the time. A scout's confidence figures depend on it.
+- ~~**Calibration**~~: done. First-choice probabilities are off by about 2 points on average, slightly overconfident. See [Calibration](architecture.md#calibration).
 - The 2400+ band has only 6 test players. Adding reserve picks per band, drawn in the same random order, would balance it.
 - Open questions are listed at the end of [architecture.md](architecture.md#open-questions-for-phase-1).

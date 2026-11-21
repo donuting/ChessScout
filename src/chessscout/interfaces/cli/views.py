@@ -6,7 +6,7 @@ tested directly. The Traverser (the controller) decides what to show and prints 
 """
 from __future__ import annotations
 
-from typing import Iterable, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
@@ -191,6 +191,25 @@ def format_curve_table(title: str, rows: Sequence[tuple[str, int, Mapping[str, f
         line = f"{size:<7}{fewer:>5}{s['top1']:>8.1%}{s['top3']:>8.1%}{s['log_loss']:>10.3f}{s['known']:>10.0%}"
         line += "".join(f"{by_stage[stage]:>17.1%}" if stage in by_stage else f"{'':>17}" for stage in stages)
         lines.append(line)
+    return "\n".join(lines)
+
+
+def format_calibration_table(title: str, rows: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
+    """
+    Return each predictor's calibration error, for its first choice and for every move: rows maps
+    each predictor to its calibration (as services.evaluation_report.summary gives it).
+
+    >>> print(format_calibration_table("Calibration", {"network": {"first_choice": {"error": 0.012},
+    ...                                                            "every_move": {"error": 0.0034}}}))
+    Calibration
+    PREDICTOR   FIRST CHOICE  EVERY MOVE
+    network            1.20%       0.34%
+    """
+    width = max([len(name) for name in rows] + [len("PREDICTOR")]) + 2
+    lines = [title, f"{'PREDICTOR':<{width}}{'FIRST CHOICE':>13}{'EVERY MOVE':>12}"]
+    for name, views in rows.items():
+        first, every = (float(views[view]["error"]) for view in ("first_choice", "every_move"))
+        lines.append(f"{name:<{width}}{first:>13.2%}{every:>12.2%}")
     return "\n".join(lines)
 
 
