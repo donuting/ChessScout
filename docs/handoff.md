@@ -14,11 +14,13 @@ ChessScout is becoming an **opponent scout**: enter a Lichess username, and see 
 | 1 | Data pipeline: Lichess dumps into a Parquet moves table, queried with DuckDB | Done |
 | 2 | Baselines, scored on a split by date | Done |
 | 3 | A neural model that predicts human moves | Done |
-| 4 | Personalisation: adapt the model to one player from few games | **Next** |
-| 5 | Product: FastAPI and a web UI, with a public demo. Maybe an LLM layer that explains a report in words | |
+| 4 | Personalisation: adapt the model to one player from few games | Done |
+| 5 | Product: FastAPI and a web UI, with a public demo. Maybe an LLM layer that explains a report in words | **Next** |
 | 6 | Write-up | |
 
-**The headline so far.** On 31,554 test moves of 45 players, a player's own history leaning on a small neural network names their move **59.7%** of the time. Phase 2's best, the same history leaning on popularity, got 45.7%: **+14.0 points**, with a 95% range of +13.2 to +14.9. Popularity alone gets 30.5%. The gain is in moves 6-10, where top-1 goes from 20.9% to 46.4%. In moves 1-5 it reaches 72.7%, mostly from the player's own history. See [Scoring the network](architecture.md#scoring-the-network-against-the-baselines).
+**Phase 4's result.** Fine-tuning the network on each player's own earlier games, with their history in front, names their move **64.6%** of the time on the same test moves: **+4.9 points** over player history + network (95% range +3.7 to +6.3). In moves 6-10, top-1 goes from 46.4% to 53.1%. On validation, 50 games were enough to match what the untuned network got with all of a player's games. See [Scoring fine-tuning on the test moves](architecture.md#scoring-fine-tuning-on-the-test-moves). The Phase 4 plan below is kept as a record; every step of it is done.
+
+**Phase 3's headline.** On 31,554 test moves of 45 players, a player's own history leaning on a small neural network names their move **59.7%** of the time. Phase 2's best, the same history leaning on popularity, got 45.7%: **+14.0 points**, with a 95% range of +13.2 to +14.9. Popularity alone gets 30.5%. The gain is in moves 6-10, where top-1 goes from 20.9% to 46.4%. In moves 1-5 it reaches 72.7%, mostly from the player's own history. See [Scoring the network](architecture.md#scoring-the-network-against-the-baselines).
 
 ## Working with the owner
 
@@ -103,7 +105,7 @@ domain/       Game, Result, position_key and position_hash
 
 - Each player's games are sorted by date: the earliest 70% for learning, the next 15% for tuning (validation), and the latest 15% for testing.
 - Nothing learns from games after the ones it predicts. Popularity only counts games before the player's validation games (`played_before`). The network was trained only on the September sample, and players whose validation games start before the sample ends are left out (`after_population`), which leaves 45 of 49.
-- Tune on `--validation` only. Score the test moves once, at the end. They have been scored twice so far: once for Phase 2, once for Phase 3.
+- Tune on `--validation` only. Score the test moves once, at the end. They have been scored three times so far: once each for Phases 2, 3 and 4.
 - Examples are the player's own moves in the first 20 plies, stopping where a game returns to a position it already reached.
 
 ## Gotchas found along the way

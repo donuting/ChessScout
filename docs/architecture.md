@@ -626,6 +626,40 @@ One player had fewer than 100 earlier games and three fewer than 200, so they us
 
 These points have no 95% ranges, as the curve's runs don't keep the per-player results the bootstrap needs. With few games, 4 passes are only a few steps of training (10 games are about 100 moves, two batches a pass), so more passes might suit small histories better. That wasn't tried. The run took 77 minutes on the development machine, not counting 2¼ hours when it was asleep.
 
+### Scoring fine-tuning on the test moves
+
+The test moves were scored once, with the settings chosen on validation: learning rate 0.0001, 4 passes, all the weights, and strength 2 for the history behind the fine-tuned network. For the test moves, each player's network is fine-tuned on their training and validation games. The baselines are scored with the same games, at strength 0.5 as before. `chessscout fine-tune --learning-rates 1e-4 --passes 4 --strengths 2`, 20 November 2026, 15 minutes on the development machine; results in `evaluation/fine_tune_test.json`.
+
+On the 31,554 test moves of 45 players:
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| network | 44.7% | 72.8% | 1.79 | 46.2% | 43.1% |
+| player history + network | 59.7% | 80.8% | 1.36 | 72.7% | 46.4% |
+| fine-tuned network | 63.1% | 84.3% | 1.24 | 73.6% | 52.4% |
+| **player history + fine-tuned network** | **64.6%** | **85.0%** | **1.18** | **75.9%** | **53.1%** |
+
+**Player history + fine-tuned network beats player history + network by +4.9 points of top-1** (95% range +3.7 to +6.3) and 0.18 of log loss (0.13 to 0.24). Player history + network scores exactly as in [Scoring the network](#scoring-the-network-against-the-baselines).
+
+By rating band:
+
+| Band | Moves | Player history + network | Player history + fine-tuned network | Gain in top-1 |
+| ---- | ----- | ------------------------ | ----------------------------------- | ------------- |
+| under 1200 | 6,108 | 52.3%, 1.57 | 55.2%, 1.48 | +2.8 |
+| 1200-1599 | 6,945 | 57.2%, 1.45 | 62.7%, 1.26 | +5.5 |
+| 1600-1999 | 7,420 | 61.3%, 1.31 | 68.9%, 1.01 | +7.7 |
+| 2000-2399 | 6,595 | 67.1%, 1.16 | 72.1%, 0.95 | +5.0 |
+| 2400+ | 4,486 | 59.8%, 1.33 | 62.0%, 1.27 | +2.2 |
+
+What it means:
+
+- **The validation result holds on the test moves.** The gain is +4.9 points, against +4.6 on validation, with ranges that overlap. Nothing was tuned on these moves.
+- **It helps most where counting couldn't.** In moves 6-10, top-1 goes from 46.4% to 53.1%, so a player's earlier games now help in positions they haven't reached before. Over the two phases, moves 6-10 went from 20.9% (player history + popularity) to 53.1%.
+- **It helps in every band**, most in the middle bands and least at the two ends. Each band has only 9 or 10 players (6 at 2400+), so this pattern is rough.
+- **The cost is small:** fine-tuning and scoring all 45 players took 15 minutes on a 2-core CPU, about 20 seconds a player.
+
+This is a much smaller version of McIlroy-Young et al.'s fine-tuning of Maia: a network of 81,600 weights, players with hundreds of games rather than thousands, and only the first 20 plies.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?
