@@ -630,9 +630,10 @@ def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
 def main(argv: Optional[list[str]] = None) -> None:
     """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
-    # characters that 'tree' draws, so printing them would crash.
+    # characters that 'tree' draws, so printing them would crash. Lines go out as they're printed,
+    # so a long run's progress shows even when it's written to a file.
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == "build-table":
         sys.exit(build_table(args))

@@ -603,6 +603,29 @@ The strength hardly changes which move comes first, so top-1 stays put; it chang
 
 Its best, 62.3%, beats player history + network by 2.9 points (95% range +2.0 to +4.0), but falls short of fine-tuning all the weights (63.9%). In moves 6-10 it reaches 49.8%, against 51.8%. Fine-tuning all the weights is kept. It is cheaper: its grid, 12 passes in all, took 21 minutes with scoring, against 41 for the full grid's 16 passes.
 
+#### Along the learning curve
+
+`learning-curve --fine-tune 4` fine-tunes the network again at each size of [the learning curve](#the-learning-curve), on only the player's most recent that many games, and puts it behind the history cut to the same games. The setting is the one chosen above: learning rate 0.0001, 4 passes, all the weights, strength 2. On the validation moves (31,370 moves of 45 players, 20 November 2026), top-1 and log loss:
+
+| Games of history | Player history + network | Fine-tuned network | Player history + fine-tuned network | Gain in top-1 | Top-1, moves 6-10: history + network, history + fine-tuned |
+| ---------------- | ------------------------ | ------------------ | ----------------------------------- | ------------- | ----------------------------------------------------------- |
+| 0 | 44.2%, 1.83 | 44.2%, 1.83 | 44.2%, 1.83 | 0 | 42.5%, 42.5% |
+| 10 | 51.3%, 1.64 | 50.5%, 1.66 | 54.2%, 1.57 | +2.9 | 42.8%, 44.6% |
+| 25 | 53.3%, 1.59 | 53.5%, 1.56 | 56.8%, 1.48 | +3.5 | 43.1%, 46.0% |
+| 50 | 55.0%, 1.54 | 56.9%, 1.47 | 59.4%, 1.39 | +4.4 | 43.5%, 47.8% |
+| 100 | 56.6%, 1.49 | 59.4%, 1.39 | 61.4%, 1.32 | +4.8 | 44.4%, 49.5% |
+| 200 | 58.0%, 1.45 | 61.1%, 1.33 | 62.9%, 1.26 | +4.9 | 45.0%, 51.0% |
+| all | 59.3%, 1.40 | 62.2%, 1.28 | 63.9%, 1.22 | +4.6 | 46.0%, 51.8% |
+
+One player had fewer than 100 earlier games and three fewer than 200, so they used all of theirs. The player history + network column matches the earlier curve exactly.
+
+- **Fine-tuning helps from 10 games on**, and its gain grows to about 5 points by 100 games, then holds.
+- **With 50 games, player history + fine-tuned network (59.4%) matches player history + network with all of a player's games (59.3%)**, a median of about 350. For a scout, that means a fair read on a player with a seventh of the games.
+- **The fine-tuned network alone overtakes history + network from 25 games.** With 10, it is slightly behind, but the two together still gain 2.9 points.
+- **In moves 6-10, the gap widens with more games**, from 1.8 points at 10 games to 5.8 with all of them. That's where counting moves in identical positions can't help, and learning habits can.
+
+These points have no 95% ranges, as the curve's runs don't keep the per-player results the bootstrap needs. With few games, 4 passes are only a few steps of training (10 games are about 100 moves, two batches a pass), so more passes might suit small histories better. That wasn't tried. The run took 77 minutes on the development machine, not counting 2¼ hours when it was asleep.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

@@ -119,6 +119,7 @@ domain/       Game, Result, position_key and position_hash
 - **Parallel `build-table --workers` was slower** on the 2-core development machine, probably because of memory pressure.
 - **`evaluate` takes about 9 minutes**, mostly repeated popularity lookups. The network adds little to that.
 - **Git warns that LF will become CRLF** on every commit, on Windows. It's harmless.
+- **Closing the laptop's lid sleeps it**, even while the session keeps it awake, and a run pauses until it wakes. Commands now print each line as it comes, so a run's progress shows in its log file.
 
 ## Next: Phase 4, personalisation
 
