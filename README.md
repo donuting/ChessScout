@@ -151,6 +151,22 @@ curl http://127.0.0.1:8000/api/reports/<username>            # its state, then t
 
 Reports are built one at a time and kept for 6 hours. `--host`, `--port`, `--network` and `--max-games` change the defaults. The routes are described at http://127.0.0.1:8000/docs, and in [The API](docs/architecture.md#the-api).
 
+### Running it with Docker, and deploying it
+
+```
+docker build -t chessscout .
+docker run -p 7860:7860 chessscout        # then open http://localhost:7860
+```
+
+To put it online as a [Hugging Face Space](https://huggingface.co/spaces):
+
+1. On Hugging Face, create a Space with the **Docker** SDK (blank template) and free CPU hardware.
+2. Create an access token with write access to that Space.
+3. On GitHub, under the repository's **Settings → Secrets and variables → Actions**, add the secret `HF_TOKEN` (the token) and the variable `HF_SPACE` (`<user>/<space>`).
+4. Under **Actions**, run **Deploy to Hugging Face**. The Space then builds itself, which took under 6 minutes locally.
+
+Or upload from your own machine: `pip install huggingface_hub`, set `HF_TOKEN` in your environment, and run `python deploy/huggingface_space.py <user>/<space>`. `--dry-run` lists what would be uploaded. See [The public demo](docs/architecture.md#the-public-demo).
+
 ## Building the moves table
 
 For larger data, such as the monthly dumps at [database.lichess.org](https://database.lichess.org), `build-table` writes a moves table of Parquet files that DuckDB queries directly. Explore it with choice 4.

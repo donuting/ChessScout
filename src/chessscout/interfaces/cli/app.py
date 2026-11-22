@@ -254,7 +254,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     tune = commands.add_parser("fine-tune",
                                help="Fine-tune the network on each test player's earlier games, and score it.")
     _add_scoring_arguments(tune)
-    tune.set_defaults(network="data/nets/net_32x4_full.pt")
+    tune.set_defaults(network=scouting.BUNDLED_NETWORK)
     tune.add_argument("--learning-rates", default="3e-5,1e-4,3e-4,1e-3",
                       help="Learning rates to try, separated by commas (default: %(default)s)")
     tune.add_argument("--passes", default="1,2,4",
@@ -270,8 +270,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     scout_parser = commands.add_parser("scout", help="Scout a Lichess player: what they'll likely play, and where "
                                                      "they do badly (needs the ml extra).")
     scout_parser.add_argument("username", help="Their Lichess username")
-    scout_parser.add_argument("--network", default="data/nets/net_32x4_full.pt",
-                              help="The network to fine-tune on their games (default: %(default)s)")
+    scout_parser.add_argument("--network", default=scouting.BUNDLED_NETWORK,
+                              help="The network to fine-tune on their games (default: the one shipped with ChessScout)")
     scout_parser.add_argument("--max-games", type=int, default=500,
                               help="How many of their most recent games to use (default: 500)")
     scout_parser.add_argument("--speeds", default=scouting.DEFAULT_SPEEDS,
@@ -280,8 +280,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                               help="How deep the tree of moves goes, in half-moves (default: %(default)s)")
     scout_parser.add_argument("--out", help="Also save the report as JSON here")
     serve = commands.add_parser("serve", help="Run the scouting API (needs the ml and web extras).")
-    serve.add_argument("--network", default="data/nets/net_32x4_full.pt",
-                       help="The network to fine-tune on each player's games (default: %(default)s)")
+    serve.add_argument("--network", default=scouting.BUNDLED_NETWORK,
+                       help="The network to fine-tune on each player's games (default: the one shipped with ChessScout)")
     serve.add_argument("--host", default="127.0.0.1", help="The address to listen on (default: %(default)s)")
     serve.add_argument("--port", type=int, default=8000, help="The port to listen on (default: %(default)s)")
     serve.add_argument("--max-games", type=int, default=500,

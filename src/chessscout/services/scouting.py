@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 import time
 from collections import Counter
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional, Sequence
 
@@ -29,6 +30,10 @@ import chess
 from chessscout.domain.game import Game, Result
 from chessscout.models.base import Context, Predictor, Situation
 from chessscout.services.evaluation_players import SPEEDS
+
+# The network trained in Phase 3 on 12.1M positions (data/nets/net_32x4_full.pt), shipped with the
+# package so a fresh install or a container can scout without the training data.
+BUNDLED_NETWORK = str(Path(__file__).parent.parent / "resources" / "nets" / "net_32x4_full.pt")
 
 # Every speed but correspondence, as in the evaluation the predictor was chosen by.
 DEFAULT_SPEEDS = SPEEDS
@@ -313,5 +318,5 @@ def scout(username: str, network_path: str, max_games: int = 500, speeds: Option
                           seconds)
 
 
-__all__ = ["DEFAULT_SPEEDS", "ColourReport", "Performance", "ReportNode", "ReportSettings", "ScoutingReport", "Spot", "build_report",
+__all__ = ["BUNDLED_NETWORK", "DEFAULT_SPEEDS", "ColourReport", "Performance", "ReportNode", "ReportSettings", "ScoutingReport", "Spot", "build_report",
            "colour_of", "expected_score", "performance", "RANGE_GAMES", "scout"]

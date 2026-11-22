@@ -1,0 +1,23 @@
+name: Deploy to Hugging Face
+
+# Run by hand, from the Actions tab: it uploads the current code to the Hugging Face Space,
+# which then rebuilds itself from the Dockerfile.
+#
+# Needs, in the repository's settings (Secrets and variables > Actions):
+# - the secret HF_TOKEN: a Hugging Face token with write access to the Space
+# - the variable HF_SPACE: the Space, as <user>/<name>
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "huggingface_hub>=0.25"
+      - run: python deploy/huggingface_space.py "${{ vars.HF_SPACE }}" --repository "${{ github.repository }}"
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}

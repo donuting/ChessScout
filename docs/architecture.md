@@ -712,7 +712,7 @@ This is a much smaller version of McIlroy-Young et al.'s fine-tuning of Maia: a 
 
 Phase 5 turns the predictor into a product: enter a Lichess username, get a report. Step 1 is the report itself, in `services/scouting.py`, with `chessscout scout <username>` to print it. The API and web page come next and will serve the same report.
 
-**What it runs on.** The best predictor from Phase 4, the player's history leaning on the network fine-tuned on their games, never touches the popularity table. So the report needs only the network (840 KB) and the Lichess API, not the 514 MB moves table. `fine_tuning.personalised_predictor` builds it with the settings chosen on validation, kept as `TUNED` and `TUNED_STRENGTH` (learning rate 0.0001, 4 passes, strength 2). In the product, every one of the player's games is learned from, as there's nothing later to predict.
+**What it runs on.** The best predictor from Phase 4, the player's history leaning on the network fine-tuned on their games, never touches the popularity table. So the report needs only the network (350 KB, shipped in `resources/nets/` as `BUNDLED_NETWORK`) and the Lichess API, not the 514 MB moves table. `fine_tuning.personalised_predictor` builds it with the settings chosen on validation, kept as `TUNED` and `TUNED_STRENGTH` (learning rate 0.0001, 4 passes, strength 2). In the product, every one of the player's games is learned from, as there's nothing later to predict.
 
 **The tree.** For each colour, starting from the first move:
 
@@ -788,6 +788,28 @@ Asking for the first player again returned the kept report straight away.
 **Safety.** Names in the report come from Lichess, so the page only ever sets text, never HTML.
 
 **Checked in a browser** (22 November 2026), on an evaluation player's report: the progress steps, both colours with the board turned for Black, clicking moves and spots, the shared link, a phone-width screen (375 px, no sideways scrolling), dark mode, and an unknown player's error. The console showed no errors. The JavaScript itself has no automated tests yet; the Python tests check that the page and its files are served, and that the report carries each position.
+
+### The public demo
+
+**The image.** The `Dockerfile` builds the page and API on Python 3.12 slim, with the CPU-only build of PyTorch, running as an ordinary user (uid 1000) on port 7860. Only `pyproject.toml`, `README.md` and `src/` go in (see `.dockerignore`).
+
+**The network ships with the package.** It used to live only in `data/nets/`, which git ignores, so a fresh clone or an image had none. A byte-for-byte copy (350 KB) is now in `src/chessscout/resources/nets/`, as `scouting.BUNDLED_NETWORK`, and `scout`, `serve` and `fine-tune` use it by default.
+
+**Measured with Docker on the development machine** (22 November 2026):
+
+| | |
+| - | - |
+| Build, from nothing | 5 min 40 s |
+| Image size | 1.89 GB, of which PyTorch is 809 MB installed |
+| Ready to answer after starting | 4.5 s |
+| Memory, after a report | 286 MB |
+| A first report, with nothing cached | 60 s: 44 s downloading 500 games, 15 s fine-tuning, 0.4 s building it |
+
+Fine-tuning took 15 s in the container, against 23 s directly on Windows; the container's Linux machine was given 4 CPUs. How fast it runs on the host depends on the hardware it gets.
+
+**Hugging Face Spaces.** A Space is its own git repository, which needs a README with a settings header and won't take binary files, such as the network, through a plain `git push`. So `deploy/huggingface_space.py` stages only what the image needs, gives it the Space's README (the project's goes in as `PROJECT.md`), and uploads it with `huggingface_hub`, which handles binary files. The project's README is untouched. The "Deploy to Hugging Face" workflow (`.github/workflows/deploy.yml`) runs it by hand from GitHub's Actions tab, with a token kept as a repository secret. The staged files were built with Docker as a check, and the network was in the image. The upload itself needs an account, so it hasn't been run.
+
+**What a public demo changes.** Anyone can now ask for a report, so the limits matter more: reports are built one at a time, at most 20 wait, and Lichess's own rate limits (HTTP 429) come back to the page as an error. Downloaded games are cached on the Space's disk, which is reset when the Space restarts, so the first report on a player after a restart downloads everything again.
 
 ## Open questions for Phase 1
 

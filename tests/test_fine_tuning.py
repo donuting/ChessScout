@@ -216,6 +216,13 @@ def test_docstring_examples():
     assert result.attempted and not result.failed
 
 
+def test_the_network_shipped_with_the_package_loads():
+    from chessscout.services.scouting import BUNDLED_NETWORK
+    net = fine_tuning.load_network(BUNDLED_NETWORK)
+    assert sum(p.numel() for p in net.parameters()) == 81_600  # the 32x4 network from Phase 3
+    assert NeuralPredictor(net).predict(Situation(chess.Board())).probabilities["e4"] > 0.2
+
+
 def test_the_personalised_predictor_learns_her_habit_from_all_her_games():
     _, games = alice()  # she always opens 1. a4
     net = untrained()
