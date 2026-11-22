@@ -85,6 +85,8 @@ class ReportNode:
       the share of the player's games where the opponent played it
     - games: how many of the player's games went this way
     - opening: the name of the opening reached, if it has one by then
+    - uci: the move as from and to squares (e.g. "e2e4"), and fen: the position after it, so a
+      page can draw them without knowing the rules of chess
     """
     move: str
     ply: int
@@ -94,6 +96,8 @@ class ReportNode:
     performance: Optional[Performance]
     opening: Optional[str]
     children: tuple[ReportNode, ...] = ()
+    uci: str = ""
+    fen: str = ""
 
 
 @dataclass(frozen=True)
@@ -225,7 +229,7 @@ def _colour_report(username: str, games: list[Game], colour: chess.Color, predic
         for move, probability in choices:
             after = board.copy(stack=False)
             try:
-                after.push_san(move)
+                played = after.push_san(move)
             except ValueError:
                 continue
             went = [g for g in reaching if g.moves[ply] == move]
@@ -233,7 +237,7 @@ def _colour_report(username: str, games: list[Game], colour: chess.Color, predic
             name = openings.get(longer, opening)
             children = expand(after, longer, went, name) if len(went) >= settings.min_games else ()
             nodes.append(ReportNode(move, ply, board.turn == colour, probability, len(went),
-                                    performance(went, colour), name, children))
+                                    performance(went, colour), name, children, played.uci(), after.fen()))
         return tuple(nodes)
 
     moves = expand(chess.Board(), (), games, None)

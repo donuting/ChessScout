@@ -774,6 +774,21 @@ Both report routes take `?speeds=blitz,rapid`, for example. FastAPI also serves 
 
 Asking for the first player again returned the kept report straight away.
 
+### The web page
+
+`chessscout serve` also serves a page at `/`, from `interfaces/web/static/` (`index.html`, `style.css`, `app.js`). It's plain HTML, CSS and JavaScript: no framework, no build step, and nothing loaded from another site, so it works offline and needs no second server.
+
+- **Asking:** a username box and a choice of speeds. While the report is built, the page polls every 1.5 seconds and ticks off the stages (waiting, downloading, fine-tuning, building), with its place in the queue. Errors from the API, such as Lichess's 404 for an unknown player, are shown as they come.
+- **The report:** a tab for each colour, opening on the one they've played more, with their games, rating and score against the ratings' prediction. A board shows the current position, with an arrow for each move on offer, thicker and stronger the likelier it is: green for the player's moves, grey for the replies they've faced. Beside it, a table of those moves with their chance, games and score; clicking a row plays it. A line of the moves so far, with back (or the left arrow key) and start, walks back.
+- **Spots:** the weak and strong spots are listed under the table; clicking one goes to that line on the board.
+- **Sharing:** the address becomes `/?u=<username>&speeds=…`, and opening it scouts straight away, or shows the kept report at once.
+
+**No rules of chess in the page.** Each move in the report now carries its squares (`uci`, e.g. `e2e4`) and the position after it (`fen`), worked out by python-chess on the server. The page only draws a FEN and an arrow between two squares. That keeps the JavaScript small, and it can't disagree with the server about the rules. The extra fields add 30% to a report: one player's went from 73 KB to 95 KB.
+
+**Safety.** Names in the report come from Lichess, so the page only ever sets text, never HTML.
+
+**Checked in a browser** (22 November 2026), on an evaluation player's report: the progress steps, both colours with the board turned for Black, clicking moves and spots, the shared link, a phone-width screen (375 px, no sideways scrolling), dark mode, and an unknown player's error. The console showed no errors. The JavaScript itself has no automated tests yet; the Python tests check that the page and its files are served, and that the report carries each position.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

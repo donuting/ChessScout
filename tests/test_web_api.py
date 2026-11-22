@@ -33,6 +33,25 @@ def test_health(setup):
     assert "/api/reports/{username}" in client.get("/openapi.json").json()["paths"]
 
 
+def test_the_page_is_served(setup):
+    client, _, _ = setup
+    page = client.get("/")
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert '<script src="/static/app.js" defer></script>' in page.text
+    script = client.get("/static/app.js")
+    assert script.status_code == 200 and "/api/reports/" in script.text
+    assert client.get("/static/style.css").status_code == 200
+    assert client.get("/static/missing.js").status_code == 404
+
+
+def test_the_report_gives_the_page_each_position(setup):
+    client, jobs, _ = setup
+    client.post("/api/reports/alice")
+    jobs.run_next()
+    first = client.get("/api/reports/alice").json()["report"]["white"]["moves"][0]
+    assert len(first["uci"]) == 4 and first["fen"].count("/") == 7
+
+
 def test_ask_wait_and_get_a_report(setup):
     client, jobs, scout = setup
     asked = client.post("/api/reports/Alice?speeds=rapid,blitz")

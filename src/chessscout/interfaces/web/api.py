@@ -9,6 +9,8 @@ Building a report takes about a minute, so asking for one and getting it are sep
 - GET /api/reports/{username}: how the report is coming along: its state, its place in the
   queue, and the report itself when done. 404 if it was never asked for (or has been dropped).
 - GET /api/health: whether the server is up, and how many reports are waiting.
+- GET /: the page that asks for a report and shows it (static/), served from the same app so it
+  needs no separate web server.
 
 Both report routes take ?speeds=blitz,rapid, for example; by default every speed but
 correspondence. Times are in UTC, as ISO 8601.
@@ -18,11 +20,16 @@ from __future__ import annotations
 import dataclasses
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, AsyncIterator, Optional
 
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from chessscout.services.report_jobs import DONE, Job, QueueFull, ReportJobs
+
+STATIC = Path(__file__).parent / "static"
 
 
 def _time(seconds: Optional[float]) -> Optional[str]:
@@ -53,6 +60,12 @@ def create_app(jobs: ReportJobs, run_worker: bool = True) -> FastAPI:
                 jobs.stop(timeout=5)
 
     app = FastAPI(title="ChessScout", summary="Scouting reports on Lichess players' openings.", lifespan=lifespan)
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(STATIC / "index.html")
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

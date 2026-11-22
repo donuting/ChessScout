@@ -218,6 +218,15 @@ def test_fetch_user_games_rejects_nonpositive_max():
         fetch_user_games("someone", max_games=0, cache_dir=None, opener=FakeOpener())
 
 
+def test_an_unknown_user_is_named():
+    with pytest.raises(LichessError, match="Lichess has no player called nobody9 \\(HTTP 404\\)") as raised:
+        fetch_user_games("nobody9", cache_dir=None, opener=FakeOpener(error=http_error(404)))
+    assert raised.value.status == 404
+    with pytest.raises(LichessError, match="rate limiting") as limited:
+        fetch_user_games("nobody9", cache_dir=None, opener=FakeOpener(error=http_error(429)))
+    assert limited.value.status == 429
+
+
 def lichess_game(i: int) -> str:
     """Game i of a user's history: later games have higher numbers, one minute apart."""
     return (f'[Event "Rated Blitz game"]\n[Site "https://lichess.org/game/g{i:07d}"]\n[GameId "g{i:07d}"]\n'

@@ -133,16 +133,16 @@ Weak spots:
 
 `--speeds` picks the speeds (by default every one but correspondence), `--max-games` how many games, `--max-plies` how deep the tree goes, and `--out` saves the report as JSON. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
 
-### The API
+### The web page and API
 
-`chessscout serve` runs the same reports as a web API, on http://127.0.0.1:8000 by default. It needs the `ml` and `web` extras:
+`chessscout serve` runs a web page and API for the same reports, on http://127.0.0.1:8000 by default. Open it, enter a username, and after about a minute you can walk through the player's likely moves on a board, with arrows sized by how likely each move is, and click their weak and strong spots to see them. A link such as `http://127.0.0.1:8000/?u=<username>` scouts straight away. It needs the `ml` and `web` extras:
 
 ```
 pip install -e ".[ml,web]" --extra-index-url https://download.pytorch.org/whl/cpu
 chessscout serve
 ```
 
-A report takes up to a minute, so you ask for one, then check back:
+The API on its own: a report takes up to a minute, so you ask for one, then check back:
 
 ```
 curl -X POST http://127.0.0.1:8000/api/reports/<username>    # queued: 202
@@ -230,7 +230,7 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 
 | LAYER | ROLE |
 | ----- | ---- |
-| `interfaces/` | Ways of using the app: the CLI (prompts, commands and all text shown to the user), and the web API. |
+| `interfaces/` | Ways of using the app: the CLI (prompts, commands and all text shown to the user), and the web API and page. |
 | `services/` | What the app does: loading and choosing games, exploring positions, scoring predictors, fine-tuning, and scouting a player. |
 | `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
 | `storage/` | The moves table: Parquet files, written and queried with DuckDB. |

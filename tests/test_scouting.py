@@ -93,6 +93,7 @@ def test_the_tree_follows_her_likely_moves_and_the_replies_she_faced():
     # d5 was faced only once, under min_games, so it isn't followed.
     assert [(n.move, n.probability, n.games, n.by_player) for n in e4.children] == [
         ("e5", pytest.approx(5 / 9), 5, False), ("c5", pytest.approx(3 / 9), 3, False)]
+    assert (e4.uci, e4.fen) == ("e2e4", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
     e5, c5 = e4.children
     assert e5.opening == "King's Pawn" and c5.opening == "Sicilian"
     assert [(n.move, n.games) for n in c5.children] == [("Nf3", 3), ("Nc3", 0)]
