@@ -4,9 +4,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from chessscout.domain.game import Game
-from chessscout.services.evaluation import Evaluation, Scores
+from chessscout.services.evaluation import Calibration, Evaluation, Scores
 from chessscout.services.evaluation_players import PlayerPick, player_data
-from chessscout.services.evaluation_report import PlayerResult, difference, pooled, pooled_for, run_baselines, summary
+from chessscout.services.evaluation_report import (PlayerResult, difference, pooled, pooled_calibration, pooled_for,
+                                                   run_baselines, summary)
 
 START = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -24,6 +25,22 @@ class NoCounts:
 def result(band, scores_by_predictor):
     data = data_for("x", band, [("e4",)] * 5)
     return PlayerResult(data, {name: Evaluation(name, s, {}) for name, s in scores_by_predictor.items()})
+
+
+def test_calibration_pools_over_players_and_is_in_the_summary():
+    def calibrated(pairs):
+        data = data_for("x", "under 1200", [("e4",)] * 5)
+        calibration = Calibration.of(pairs)
+        return PlayerResult(data, {"p": Evaluation("p", Scores(len(pairs), 0.0, 0.0, 0.0, 1.0), {}, calibration,
+                                                   calibration)})
+
+    results = [calibrated([(0.8, 1.0)]), calibrated([(0.8, 0.0), (0.3, 0.0)])]
+    pooled_first = pooled_calibration(results, "p")
+    assert pooled_first.counts[8] == 2 and pooled_first.counts[3] == 1
+    assert pooled_first.error() == pytest.approx((abs(1.6 - 1.0) + 0.3) / 3)
+    saved = summary(results)["calibration"]["p"]
+    assert saved["first_choice"]["error"] == pytest.approx(pooled_first.error())
+    assert [b["moves"] for b in saved["every_move"]["bins"]] == [1, 2]
 
 
 def test_pooled_weights_groups_by_their_moves():

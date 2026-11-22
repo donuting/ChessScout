@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from typing import Callable, Iterable, Mapping, Optional, Sequence
 
 from chessscout.models.base import MoveCounts, Predictor
-from chessscout.services.evaluation import Evaluation, Scores, evaluate
+from chessscout.services.evaluation import Calibration, Evaluation, Scores, evaluate
 from chessscout.services.evaluation_players import NETWORK_STRENGTH, PlayerData, baseline_predictors
 
 METRICS = ("top1", "top3", "log_loss", "known")
@@ -60,6 +60,14 @@ def pooled_for(results: Sequence[PlayerResult], predictor: str, stage: Optional[
                   for r in results)
 
 
+def pooled_calibration(results: Sequence[PlayerResult], predictor: str, view: str = "first_choice") -> Calibration:
+    """Return a predictor's calibration over the players: view is "first_choice" or "every_move"."""
+    total = Calibration()
+    for r in results:
+        total = total + getattr(r.evaluations[predictor], view)
+    return total
+
+
 @dataclass(frozen=True)
 class Interval:
     value: float
@@ -93,4 +101,8 @@ def summary(results: Sequence[PlayerResult]) -> dict:
         "by_stage": {s: {p: asdict(pooled_for(results, p, s)) for p in predictors} for s in stages},
         "by_band": {b: {p: asdict(pooled_for([r for r in results if r.data.pick.band == b], p)) for p in predictors}
                     for b in bands},
+        "calibration": {p: {view: {"error": c.error(), "bins": c.bins()}
+                            for view in ("first_choice", "every_move")
+                            for c in [pooled_calibration(results, p, view)]}
+                        for p in predictors},
     }

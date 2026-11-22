@@ -6,7 +6,7 @@ tested directly. The Traverser (the controller) decides what to show and prints 
 """
 from __future__ import annotations
 
-from typing import Iterable, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
@@ -169,6 +169,47 @@ def format_scores_table(title: str, rows: Mapping[str, Mapping[str, float]]) -> 
     lines = [title, f"{'PREDICTOR':<{width}}{'TOP-1':>8}{'TOP-3':>8}{'LOG LOSS':>10}{'HAD DATA':>10}"]
     for name, s in rows.items():
         lines.append(f"{name:<{width}}{s['top1']:>8.1%}{s['top3']:>8.1%}{s['log_loss']:>10.2f}{s['known']:>10.0%}")
+    return "\n".join(lines)
+
+
+def format_curve_table(title: str, rows: Sequence[tuple[str, int, Mapping[str, float], Mapping[str, float]]]) -> str:
+    """
+    Return one predictor's scores at each history size: rows hold the size, how many players had
+    fewer games than it, the pooled scores, and top-1 by stage of the opening.
+
+    >>> print(format_curve_table("history", [("10", 0, {"top1": 0.5, "top3": 0.7, "log_loss": 1.234, "known": 0.4},
+    ...                                       {"moves 1-5": 0.6})]))
+    history
+    GAMES  FEWER   TOP-1   TOP-3  LOG LOSS  HAD DATA  TOP-1 MOVES 1-5
+    10         0   50.0%   70.0%     1.234       40%            60.0%
+    """
+    stages = list(dict.fromkeys(stage for *_, by_stage in rows for stage in by_stage))
+    header = f"{'GAMES':<7}{'FEWER':>5}{'TOP-1':>8}{'TOP-3':>8}{'LOG LOSS':>10}{'HAD DATA':>10}"
+    header += "".join(f"{'TOP-1 ' + stage.upper():>17}" for stage in stages)
+    lines = [title, header]
+    for size, fewer, s, by_stage in rows:
+        line = f"{size:<7}{fewer:>5}{s['top1']:>8.1%}{s['top3']:>8.1%}{s['log_loss']:>10.3f}{s['known']:>10.0%}"
+        line += "".join(f"{by_stage[stage]:>17.1%}" if stage in by_stage else f"{'':>17}" for stage in stages)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def format_calibration_table(title: str, rows: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> str:
+    """
+    Return each predictor's calibration error, for its first choice and for every move: rows maps
+    each predictor to its calibration (as services.evaluation_report.summary gives it).
+
+    >>> print(format_calibration_table("Calibration", {"network": {"first_choice": {"error": 0.012},
+    ...                                                            "every_move": {"error": 0.0034}}}))
+    Calibration
+    PREDICTOR   FIRST CHOICE  EVERY MOVE
+    network            1.20%       0.34%
+    """
+    width = max([len(name) for name in rows] + [len("PREDICTOR")]) + 2
+    lines = [title, f"{'PREDICTOR':<{width}}{'FIRST CHOICE':>13}{'EVERY MOVE':>12}"]
+    for name, views in rows.items():
+        first, every = (float(views[view]["error"]) for view in ("first_choice", "every_move"))
+        lines.append(f"{name:<{width}}{first:>13.2%}{every:>12.2%}")
     return "\n".join(lines)
 
 

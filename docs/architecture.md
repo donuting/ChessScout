@@ -504,6 +504,210 @@ By rating band, player history + network gets 52.3% (under 1200), 57.2% (1200-15
 
 What it means: a network of 81,600 weights, trained for two hours on a CPU, more than doubles top-1 in moves 6-10 (20.9% to 46.4%), the gap the baselines left. In moves 1-5 the player's own history still does most of the work, and the network adds 2.7 points. All of this is on a 2-core CPU, with one pass over one 8-hour sample of September games; a larger network or more months of games would likely do better, as the gains hadn't stopped (see [Training](#training)).
 
+## Personalisation (Phase 4)
+
+Phase 4 adapts predictions to one player. It follows the same rules as Phases 2 and 3: tune on validation moves, and score the test moves once at the end.
+
+### The learning curve
+
+How much does a player's own history help, by how many of their games it has? A scout is most useful on players with few games, so this is the curve a personalised model has to beat.
+
+`chessscout learning-curve` (`services/learning_curve.py`) cuts each player's history to their most recent N games from before the ones being predicted, as if they had played no more, and scores the predictors that use it. The players are the same at every size. A player with fewer than N games uses all of theirs, and the FEWER column counts them: of the 45, 1 has fewer than 100 training games and 3 fewer than 200, and most have 350. The popularity and network predictions don't depend on N, so each is worked out once per player and reused (`CachedPredictor` in `models/base.py`). All 7 sizes took 14 minutes, against about 9 for one `evaluate` run.
+
+**On the validation moves** (31,370 moves of 45 players, 19 November 2026), top-1:
+
+| Games of history | 0 | 10 | 25 | 50 | 100 | 200 | all |
+| ---------------- | - | -- | -- | -- | --- | --- | --- |
+| player history alone | 3.9% | 18.5% | 23.2% | 26.6% | 30.2% | 33.7% | 36.7% |
+| player history + popularity | 30.7% | 37.6% | 39.5% | 41.1% | 42.6% | 44.1% | 45.6% |
+| **player history + network** | 44.2% | 51.3% | 53.3% | 55.0% | 56.6% | 58.0% | **59.3%** |
+| … log loss | 1.825 | 1.643 | 1.588 | 1.539 | 1.491 | 1.447 | 1.405 |
+| … top-1, moves 1-5 | 45.7% | 59.5% | 63.3% | 66.2% | 68.5% | 70.6% | 72.3% |
+| … top-1, moves 6-10 | 42.5% | 42.8% | 43.1% | 43.5% | 44.4% | 45.0% | 46.0% |
+
+With no history, each predictor is its prior alone, and with all of it, the scores are exactly those of `evaluate`. Three things stand out:
+
+- **The first games count most.** Ten games add 7.1 points of top-1 to the network alone, nearly half of the 15.1 that all of a player's games add. After that, each doubling of the history adds about 1.5 to 2 points.
+- **The network's lead holds at every size**, at 13.5 to 14.0 points over player history + popularity. The network and the player's history help in different places, so they add up.
+- **History hardly helps in moves 6-10.** It adds 3.5 points there with all of a player's games, against 26.6 in moves 1-5, because a player rarely reaches the same position twice after the first few moves: with all their games, their history had the position for only 10% of those moves. This is the gap Phase 4 targets. A model that learns a player's style from their earlier games, rather than counting their moves in identical positions, could help where counting can't.
+
+### Fine-tuning per player
+
+The network learned how people in general play. Fine-tuning carries on training a copy of it on a single player's earlier moves, with a small learning rate and for only a few passes, so it shifts towards that player's habits while keeping what it knew. This follows McIlroy-Young, Sen, Kleinberg and Anderson, *Learning Models of Individual Behavior in Chess* (KDD 2022), who fine-tuned Maia on individual players with thousands of games each. Here each player has a median of 3,457 moves to learn from, from about 350 games.
+
+`chessscout fine-tune` (`services/fine_tuning.py`) does it for each test player, at every combination of the learning rates and numbers of passes asked for, and scores the result alone and behind the player's history (at the same strength, 0.5), next to the untuned network:
+
+- **What it learns from:** the player's own moves in their training games, and nothing later. For the test moves, the training and validation games.
+- **The optimiser:** AdamW at a constant learning rate, in batches of 64, without weight decay.
+- **Batch normalisation keeps the statistics** it learned from 12 million positions. Re-estimating them from one player's few thousand moves would shift every layer at once.
+- **The cost:** 674 moves a second on the development machine, so one pass over all 45 players' moves takes about 3.7 minutes. Passes are counted up as it goes, so 1, 2 and 4 passes cost 4 passes, not 7.
+
+**On the validation moves** (31,370 moves of 45 players, 19 November 2026), top-1 and log loss of player history + fine-tuned network:
+
+| Learning rate | 1 pass | 2 passes | 4 passes | 6 passes | 8 passes |
+| ------------- | ------ | -------- | -------- | -------- | -------- |
+| 0.00003 | 61.9%, 1.30 | 62.6%, 1.27 | 63.3%, 1.25 | | |
+| **0.0001** | 62.9%, 1.26 | 63.5%, 1.24 | **63.9%, 1.232** | 64.0%, 1.232 | 64.1%, 1.239 |
+| 0.0003 | 63.1%, 1.26 | 63.7%, 1.25 | 63.9%, 1.26 | | |
+| 0.001 | 62.3%, 1.32 | 62.6%, 1.34 | 62.6%, 1.40 | | |
+| (untuned network) | 59.3%, 1.40 | | | | |
+
+Every setting beats the untuned network. The highest learning rate starts memorising: its log loss rises with more passes, most in moves 6-10 (1.78 to 1.91). At 0.0001, gains level off by 4 passes: 4 and 6 have the same log loss (1.2317 and 1.2315), and 8 is slightly worse. **The setting taken forward is 0.0001 for 4 passes**, the cheaper of the two. Fine-tuning only the output layer helps less; see below.
+
+At that setting:
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| network | 44.2% | 72.0% | 1.83 | 45.7% | 42.5% |
+| player history + network | 59.3% | 79.7% | 1.40 | 72.3% | 46.0% |
+| fine-tuned network | 62.2% | 83.5% | 1.28 | 73.0% | 51.1% |
+| **player history + fine-tuned network** | **63.9%** | **84.1%** | **1.23** | **75.7%** | **51.8%** |
+
+Player history + fine-tuned network beats player history + network by **+4.6 points of top-1** (95% range +3.4 to +5.9) and 0.17 of log loss (0.13 to 0.23).
+
+- **It helps where history couldn't.** In moves 6-10, top-1 goes from 46.0% to 51.8%. History only counts moves in identical positions, which a player rarely reaches twice after the first few moves; the fine-tuned network carries their habits over to positions they haven't played.
+- **The fine-tuned network alone beats history + network** (62.2% against 59.3%). The history on top adds 1.7 points more, mostly in moves 1-5, where it has the positions.
+
+**By rating band**, the gain holds in every band, and is largest in the middle:
+
+| Band | Moves | Player history + network | Player history + fine-tuned network |
+| ---- | ----- | ------------------------ | ----------------------------------- |
+| under 1200 | 6,047 | 53.2%, 1.62 | 55.3%, 1.52 |
+| 1200-1599 | 6,885 | 57.4%, 1.43 | 62.5%, 1.24 |
+| 1600-1999 | 7,374 | 60.0%, 1.46 | 67.1%, 1.20 |
+| 2000-2399 | 6,575 | 65.1%, 1.21 | 69.9%, 1.01 |
+| 2400+ | 4,489 | 61.1%, 1.27 | 63.6%, 1.21 |
+
+Each band has only 9 to 10 players (6 at 2400+), so the differences between bands are rough.
+
+#### The history's strength, again
+
+The strength (how many games' worth the network's prediction weighs against the player's own moves) was tuned for the untuned network, at 0.5. The fine-tuned network already knows the player, so it may deserve more weight. On the validation moves (20 November 2026), behind the network fine-tuned at 0.0001 for 4 passes:
+
+| Strength | 0.1 | 0.25 | 0.5 | 1 | **2** | 4 |
+| -------- | --- | ---- | --- | - | ----- | - |
+| Top-1 | 63.9% | 63.9% | 63.9% | 63.9% | **63.9%** | 63.8% |
+| Log loss | 1.272 | 1.246 | 1.232 | 1.223 | **1.221** | 1.225 |
+
+The strength hardly changes which move comes first, so top-1 stays put; it changes how sure the prediction is. **Strength 2 is taken forward for the fine-tuned network**, against 0.5 for the untuned one. It gains only 0.011 of log loss over 0.5, and 1 is nearly as good.
+
+#### Fine-tuning only the output layer
+
+`--layers head` keeps everything the network learned about positions and changes only its last layer, which turns that into a score for each move. It needs higher learning rates, as it has fewer weights to move. On the validation moves (20 November 2026), player history + fine-tuned network, at strength 0.5:
+
+| Learning rate | 1 pass | 2 passes | 4 passes |
+| ------------- | ------ | -------- | -------- |
+| **0.001** | 61.4%, 1.32 | 61.8%, 1.30 | **62.3%, 1.29** |
+| 0.003 | 61.6%, 1.32 | 61.8%, 1.32 | 62.1%, 1.31 |
+| 0.01 | 60.9%, 1.40 | 61.2%, 1.41 | 60.9%, 1.44 |
+
+Its best, 62.3%, beats player history + network by 2.9 points (95% range +2.0 to +4.0), but falls short of fine-tuning all the weights (63.9%). In moves 6-10 it reaches 49.8%, against 51.8%. Fine-tuning all the weights is kept. It is cheaper: its grid, 12 passes in all, took 21 minutes with scoring, against 41 for the full grid's 16 passes.
+
+#### Along the learning curve
+
+`learning-curve --fine-tune 4` fine-tunes the network again at each size of [the learning curve](#the-learning-curve), on only the player's most recent that many games, and puts it behind the history cut to the same games. The setting is the one chosen above: learning rate 0.0001, 4 passes, all the weights, strength 2. On the validation moves (31,370 moves of 45 players, 20 November 2026), top-1 and log loss:
+
+| Games of history | Player history + network | Fine-tuned network | Player history + fine-tuned network | Gain in top-1 (95% range) | Top-1, moves 6-10: history + network, history + fine-tuned |
+| ---------------- | ------------------------ | ------------------ | ----------------------------------- | ------------------------- | ----------------------------------------------------------- |
+| 0 | 44.2%, 1.83 | 44.2%, 1.83 | 44.2%, 1.83 | 0 | 42.5%, 42.5% |
+| 10 | 51.3%, 1.64 | 50.5%, 1.66 | 54.2%, 1.57 | +2.9 (+1.8 to +4.1) | 42.8%, 44.6% |
+| 25 | 53.3%, 1.59 | 53.5%, 1.56 | 56.8%, 1.48 | +3.5 (+2.2 to +4.8) | 43.1%, 46.0% |
+| 50 | 55.0%, 1.54 | 56.9%, 1.47 | 59.4%, 1.39 | +4.4 (+3.1 to +5.8) | 43.5%, 47.8% |
+| 100 | 56.6%, 1.49 | 59.4%, 1.39 | 61.4%, 1.32 | +4.8 (+3.5 to +6.4) | 44.4%, 49.5% |
+| 200 | 58.0%, 1.45 | 61.1%, 1.33 | 62.9%, 1.26 | +4.9 (+3.6 to +6.4) | 45.0%, 51.0% |
+| all | 59.3%, 1.40 | 62.2%, 1.28 | 63.9%, 1.22 | +4.5 (+3.4 to +5.9) | 46.0%, 51.8% |
+
+One player had fewer than 100 earlier games and three fewer than 200, so they used all of theirs. The player history + network column matches the earlier curve exactly. The gain is player history + fine-tuned network against player history + network, with its 95% range from resampling players. The ranges came from a second run, which repeated these numbers exactly; see below. (With all games the gain is +4.5 at strength 2, against +4.6 at 0.5 in the first table: top-1 hardly moves with strength.)
+
+- **Fine-tuning helps from 10 games on**, and its gain grows to about 5 points by 100 games, then holds. Even at 10 games, the whole 95% range is above zero.
+- **With 50 games, player history + fine-tuned network (59.4%) matches player history + network with all of a player's games (59.3%)**, a median of about 350. For a scout, that means a fair read on a player with a seventh of the games.
+- **The fine-tuned network alone needs about 50 games to beat history + network.** It is level at 10 and 25 games (−0.8, range −2.4 to +0.9; and +0.2, range −1.4 to +1.7), and ahead from 50 (+1.9, range +0.3 to +3.6). With fewer games, it is the two together that gain.
+- **In moves 6-10, the gap widens with more games**, from 1.8 points at 10 games to 5.8 with all of them. That's where counting moves in identical positions can't help, and learning habits can.
+
+The first run took 77 minutes on the development machine, not counting 2¼ hours when it was asleep.
+
+#### More passes for small histories
+
+With few games, 4 passes are only a few steps of training: 10 games are about 100 moves, two batches a pass. So 8 and 16 passes were tried at 10, 25 and 50 games (`learning-curve --sizes 10,25,50 --fine-tune 4,8,16 --tuned-strength 2`, 20 November 2026, 24 minutes). Player history + fine-tuned network, top-1 and log loss on the validation moves:
+
+| Games of history | 4 passes | 8 passes | 16 passes |
+| ---------------- | -------- | -------- | --------- |
+| 10 | 54.2%, 1.565 | 54.1%, 1.565 | 53.9%, 1.593 |
+| 25 | 56.8%, 1.476 | 57.3%, 1.463 | 57.9%, 1.480 |
+| 50 | 59.4%, 1.390 | 60.0%, 1.378 | 60.0%, 1.405 |
+
+8 passes are a little better at 25 and 50 games (0.5 points of top-1, 0.01 of log loss), well inside the ranges above, and no better at 10. 16 passes start to memorise: log loss rises again, and the probabilities become overconfident (a first-choice calibration error of 4.7% to 5.5%, against 1.3% to 2.6% at 4 passes; see [Calibration](#calibration)). The fine-tuned network alone gains more from extra passes (50.5% to 52.5% at 10 games), but behind the history the difference disappears. **4 passes are kept for every size.** A rule that depends on the number of games would gain too little to be worth it.
+
+#### Calibration
+
+A scout shows probabilities ("they play 1. e4 about 70% of the time"), so they need to be taken at their word. A predictor is **calibrated** if, of the moves it gives about 70%, about 70% are played. To check, the moves are sorted into ten bins by the probability given (0-10%, 10-20%, ...). For each bin, the average probability given is compared with how often those moves were played. The **calibration error** is the gap between the two, averaged over all the moves (the expected calibration error); 0 is perfect. There are two views:
+
+- **First choice:** the probability of the predictor's most likely move, and whether it was played. This is what a scout would lead with.
+- **Every move:** every move given a probability, and whether it was the one played. Most moves get tiny probabilities and are rightly never played, so this error is always small.
+
+Every results file now has both, bin by bin, under `calibration`. On the validation moves (from the two learning-curve runs, 20 November 2026), calibration error:
+
+| Games of history | Player history + network | Fine-tuned network | Player history + fine-tuned network |
+| ---------------- | ------------------------ | ------------------ | ----------------------------------- |
+| 0 (the network alone) | 2.2%, 0.17% | 2.2%, 0.17% | 2.2%, 0.17% |
+| 10 | 1.8%, 0.13% | 2.8%, 0.17% | 2.6%, 0.15% |
+| 50 | 2.0%, 0.16% | 3.2%, 0.17% | 1.3%, 0.10% |
+| all | 2.4%, 0.20% | 2.0%, 0.11% | 2.5%, 0.20% |
+
+(First choice, then every move.) With all of a player's games, first choice, bin by bin:
+
+| Probability given | Moves | Player history + network: said, played | Player history + fine-tuned network: said, played |
+| ----------------- | ----- | -------------------------------------- | ------------------------------------------------- |
+| 10-20% | 874, 559 | 17.5%, 16.1% | 17.4%, 13.1% |
+| 20-30% | 3,829, 2,144 | 25.5%, 24.1% | 25.6%, 21.9% |
+| 30-40% | 4,467, 3,373 | 34.8%, 32.2% | 35.1%, 31.0% |
+| 40-50% | 3,739, 3,770 | 44.8%, 41.7% | 45.0%, 41.0% |
+| 50-60% | 2,750, 3,617 | 54.9%, 50.1% | 54.9%, 52.2% |
+| 60-70% | 2,584, 3,065 | 65.6%, 60.5% | 65.0%, 62.3% |
+| 70-80% | 2,598, 3,039 | 74.6%, 70.4% | 75.0%, 71.4% |
+| 80-90% | 2,914, 3,406 | 85.2%, 82.9% | 85.2%, 83.7% |
+| 90-100% | 7,614, 8,396 | 96.8%, 96.8% | 96.9%, 96.4% |
+
+(One move in each fell below 10%.)
+
+- **The probabilities can be shown as they are.** Each predictor's first-choice probability is off by about 2 points on average, and by at most about 5 in any one bin.
+- **The combined predictors are slightly overconfident.** When they say 65%, the move is played about 61% of the time. The untuned network alone is too (it says 64%, and 60% is played), while the fine-tuned network alone leans the other way above 50% (it says 75%, and 78% is played). Why isn't known.
+- **A fix exists if it matters.** Temperature scaling softens or sharpens all the probabilities with one number tuned on validation, and is the usual remedy. It wasn't tried: at 2 to 3 points, it isn't needed yet.
+
+### Scoring fine-tuning on the test moves
+
+The test moves were scored once, with the settings chosen on validation: learning rate 0.0001, 4 passes, all the weights, and strength 2 for the history behind the fine-tuned network. For the test moves, each player's network is fine-tuned on their training and validation games. The baselines are scored with the same games, at strength 0.5 as before. `chessscout fine-tune --learning-rates 1e-4 --passes 4 --strengths 2`, 20 November 2026, 15 minutes on the development machine; results in `evaluation/fine_tune_test.json`.
+
+On the 31,554 test moves of 45 players:
+
+| Predictor | Top-1 | Top-3 | Log loss | Top-1, moves 1-5 | Top-1, moves 6-10 |
+| --------- | ----- | ----- | -------- | ---------------- | ----------------- |
+| network | 44.7% | 72.8% | 1.79 | 46.2% | 43.1% |
+| player history + network | 59.7% | 80.8% | 1.36 | 72.7% | 46.4% |
+| fine-tuned network | 63.1% | 84.3% | 1.24 | 73.6% | 52.4% |
+| **player history + fine-tuned network** | **64.6%** | **85.0%** | **1.18** | **75.9%** | **53.1%** |
+
+**Player history + fine-tuned network beats player history + network by +4.9 points of top-1** (95% range +3.7 to +6.3) and 0.18 of log loss (0.13 to 0.24). Player history + network scores exactly as in [Scoring the network](#scoring-the-network-against-the-baselines).
+
+By rating band:
+
+| Band | Moves | Player history + network | Player history + fine-tuned network | Gain in top-1 |
+| ---- | ----- | ------------------------ | ----------------------------------- | ------------- |
+| under 1200 | 6,108 | 52.3%, 1.57 | 55.2%, 1.48 | +2.8 |
+| 1200-1599 | 6,945 | 57.2%, 1.45 | 62.7%, 1.26 | +5.5 |
+| 1600-1999 | 7,420 | 61.3%, 1.31 | 68.9%, 1.01 | +7.7 |
+| 2000-2399 | 6,595 | 67.1%, 1.16 | 72.1%, 0.95 | +5.0 |
+| 2400+ | 4,486 | 59.8%, 1.33 | 62.0%, 1.27 | +2.2 |
+
+What it means:
+
+- **The validation result holds on the test moves.** The gain is +4.9 points, against +4.6 on validation, with ranges that overlap. Nothing was tuned on these moves.
+- **It helps most where counting couldn't.** In moves 6-10, top-1 goes from 46.4% to 53.1%, so a player's earlier games now help in positions they haven't reached before. Over the two phases, moves 6-10 went from 20.9% (player history + popularity) to 53.1%.
+- **It helps in every band**, most in the middle bands and least at the two ends. Each band has only 9 or 10 players (6 at 2400+), so this pattern is rough.
+- **The cost is small:** fine-tuning and scoring all 45 players took 15 minutes on a 2-core CPU, about 20 seconds a player.
+
+This is a much smaller version of McIlroy-Young et al.'s fine-tuning of Maia: a network of 81,600 weights, players with hundreds of games rather than thousands, and only the first 20 plies.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

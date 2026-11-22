@@ -90,8 +90,8 @@ def test_score_index_is_from_times_64_plus_to():
 
 def train_on(net, situations, moves, steps=150):
     """Fit the network to always play the given moves in the given situations."""
-    from chessscout.models.neural import _columns
-    planes = torch.from_numpy(encode_positions(_columns(situations)))
+    from chessscout.models.neural import situation_columns
+    planes = torch.from_numpy(encode_positions(situation_columns(situations)))
     targets = torch.from_numpy(move_indices(moves, np.array([s.board.turn for s in situations])))
     optimiser = torch.optim.Adam(net.parameters(), lr=0.01)
     net.train()

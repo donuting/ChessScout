@@ -1,0 +1,1168 @@
+{
+  "players": 45,
+  "moves": 31370,
+  "overall": {
+    "network": {
+      "examples": 31370,
+      "top1": 0.44156837743066624,
+      "top3": 0.7204016576346828,
+      "log_loss": 1.8252474916102872,
+      "known": 1.0
+    },
+    "player history + network": {
+      "examples": 31370,
+      "top1": 0.5934969716289449,
+      "top3": 0.7969397513547976,
+      "log_loss": 1.4049164983204174,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.001, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.5283072999681224,
+      "top3": 0.7908192540643927,
+      "log_loss": 1.5531534174703083,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.6139942620337903,
+      "top3": 0.8203379024545744,
+      "log_loss": 1.3155888822251638,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.001, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5467644246094995,
+      "top3": 0.7983423653171821,
+      "log_loss": 1.5118214284492784,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6183933694612688,
+      "top3": 0.8233662735097227,
+      "log_loss": 1.3038137511286487,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.001, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5653490596110934,
+      "top3": 0.8086069493146318,
+      "log_loss": 1.4685261071025835,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6229518648390182,
+      "top3": 0.827574115396876,
+      "log_loss": 1.2919740732514784,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.003, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.5486452024226969,
+      "top3": 0.7980235894166401,
+      "log_loss": 1.5188957351150654,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.6160344277972585,
+      "top3": 0.8209116990755498,
+      "log_loss": 1.322333568361322,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.003, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5629263627669748,
+      "top3": 0.8052279247688875,
+      "log_loss": 1.480130897716315,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6179470832005101,
+      "top3": 0.8237806821804272,
+      "log_loss": 1.3164763995259974,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.003, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5745616831367548,
+      "top3": 0.8132291998724896,
+      "log_loss": 1.4454981112864798,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6206248007650622,
+      "top3": 0.8272872170863883,
+      "log_loss": 1.3131284439755269,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.01, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.5507491233662735,
+      "top3": 0.7907236212942301,
+      "log_loss": 1.5682805777590016,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+      "examples": 31370,
+      "top1": 0.608798214854957,
+      "top3": 0.8114121772394007,
+      "log_loss": 1.40473158380852,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.01, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5623206885559452,
+      "top3": 0.7996174689193497,
+      "log_loss": 1.5453728784793566,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6122409945808097,
+      "top3": 0.8153012432260122,
+      "log_loss": 1.4130687708215244,
+      "known": 1.0
+    },
+    "fine-tuned (lr 0.01, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.5679948995855914,
+      "top3": 0.7988524067580491,
+      "log_loss": 1.5477424406833118,
+      "known": 1.0
+    },
+    "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+      "examples": 31370,
+      "top1": 0.6089894803952821,
+      "top3": 0.8129423015620019,
+      "log_loss": 1.4379060777458885,
+      "known": 1.0
+    }
+  },
+  "by_stage": {
+    "moves 1-5": {
+      "network": {
+        "examples": 15881,
+        "top1": 0.45746489515773564,
+        "top3": 0.7452931175618663,
+        "log_loss": 1.693874843330987,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 15881,
+        "top1": 0.7233171714627542,
+        "top3": 0.879163780618349,
+        "log_loss": 0.9604423273566683,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.592783829733644,
+        "top3": 0.8518984950569863,
+        "log_loss": 1.288793132359907,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.7393111265033688,
+        "top3": 0.8995025502172407,
+        "log_loss": 0.8879892737484639,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.6229456583338581,
+        "top3": 0.8615956174044456,
+        "log_loss": 1.2289751287024275,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7430262577923304,
+        "top3": 0.9020842516214345,
+        "log_loss": 0.881074916764437,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.65058875385681,
+        "top3": 0.8747559977331403,
+        "log_loss": 1.160832142443289,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7446004659656192,
+        "top3": 0.9043511113909704,
+        "log_loss": 0.8695042304771675,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.6295573326616711,
+        "top3": 0.8634846672123921,
+        "log_loss": 1.2114541179131162,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.7415779862729047,
+        "top3": 0.8992506769095145,
+        "log_loss": 0.8860212313038398,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.6531074869340722,
+        "top3": 0.8763931742333606,
+        "log_loss": 1.1439637498769646,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7430262577923304,
+        "top3": 0.9047918896794912,
+        "log_loss": 0.8763178569804548,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.6732573515521693,
+        "top3": 0.8844531200805995,
+        "log_loss": 1.0805549880143663,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7468673257351552,
+        "top3": 0.9061771928719854,
+        "log_loss": 0.8685202171107813,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.6454253510484227,
+        "top3": 0.8655626220011334,
+        "log_loss": 1.180408290420346,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 15881,
+        "top1": 0.7398778414457527,
+        "top3": 0.8976135004092941,
+        "log_loss": 0.9160376300593076,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.6642528808009571,
+        "top3": 0.8782192557143756,
+        "log_loss": 1.1153999537089219,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7439078143693723,
+        "top3": 0.9016434733329135,
+        "log_loss": 0.9068569464045575,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.6797430892261193,
+        "top3": 0.8818714186764057,
+        "log_loss": 1.0763648213101251,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 15881,
+        "top1": 0.7420817328883571,
+        "top3": 0.9027139348907499,
+        "log_loss": 0.9074790403951444,
+        "known": 1.0
+      }
+    },
+    "moves 6-10": {
+      "network": {
+        "examples": 15489,
+        "top1": 0.4252695461295113,
+        "top3": 0.6948802375879657,
+        "log_loss": 1.959944956089825,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 15489,
+        "top1": 0.46039124539996124,
+        "top3": 0.7126347730647556,
+        "log_loss": 1.8606395475214825,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.46219897992123443,
+        "top3": 0.7281942023371425,
+        "log_loss": 1.8242042075689768,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.48550584285622056,
+        "top3": 0.7391697333591581,
+        "log_loss": 1.7540103027312308,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4686551746400671,
+        "top3": 0.7334882820065853,
+        "log_loss": 1.801826082479866,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4906062366840984,
+        "top3": 0.7426560785073277,
+        "log_loss": 1.7372513796739426,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.47795209503518626,
+        "top3": 0.7407837820388663,
+        "log_loss": 1.784007277788505,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.498224546452321,
+        "top3": 0.7488540254374072,
+        "log_loss": 1.7251359024915087,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.4656853250694041,
+        "top3": 0.7309058041190523,
+        "log_loss": 1.8341181718627015,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.4873135773774937,
+        "top3": 0.7405900961973013,
+        "log_loss": 1.7696882216513912,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4704629091613403,
+        "top3": 0.7322616050100071,
+        "log_loss": 1.8248058589686054,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4897023694234618,
+        "top3": 0.740719220091678,
+        "log_loss": 1.7677745991622393,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.473368196784815,
+        "top3": 0.7402027245141714,
+        "log_loss": 1.8196773185099564,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4911872942087933,
+        "top3": 0.7464006714442507,
+        "log_loss": 1.7689889418023088,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.4536768028923752,
+        "top3": 0.7139905739557105,
+        "log_loss": 1.9659692468289984,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 15489,
+        "top1": 0.4744011879398283,
+        "top3": 0.7230292465620763,
+        "log_loss": 1.9057935425851507,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.45780876751242816,
+        "top3": 0.7190264058364,
+        "log_loss": 1.9862276798402738,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4772419136161147,
+        "top3": 0.7267738394989993,
+        "log_loss": 1.9320919474995437,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.45341855510362195,
+        "top3": 0.7137323261669571,
+        "log_loss": 2.0310498183878507,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 15489,
+        "top1": 0.4725288914713668,
+        "top3": 0.7208987023048615,
+        "log_loss": 1.9817573128267318,
+        "known": 1.0
+      }
+    }
+  },
+  "by_band": {
+    "under 1200": {
+      "network": {
+        "examples": 6047,
+        "top1": 0.44815611046800063,
+        "top3": 0.7150653216470977,
+        "log_loss": 1.8572966153257877,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 6047,
+        "top1": 0.5315032247395403,
+        "top3": 0.7560773937489664,
+        "log_loss": 1.6240658973972266,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.48503390110798744,
+        "top3": 0.7577311063337192,
+        "log_loss": 1.6900785904417206,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.5372912187861749,
+        "top3": 0.7694724656854639,
+        "log_loss": 1.5706279605466482,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.4909872664130974,
+        "top3": 0.7577311063337192,
+        "log_loss": 1.6666517015017859,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5389449313709277,
+        "top3": 0.7693070944269886,
+        "log_loss": 1.5655319934793634,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.4985943443029601,
+        "top3": 0.7630229866049281,
+        "log_loss": 1.6456320758464027,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5407640152141557,
+        "top3": 0.773772118405821,
+        "log_loss": 1.5623878526104735,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.4974367454936332,
+        "top3": 0.7550851661981147,
+        "log_loss": 1.6857118459424045,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.5381180750785514,
+        "top3": 0.7679841243591864,
+        "log_loss": 1.591476889975287,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5040515958326443,
+        "top3": 0.7539275673887879,
+        "log_loss": 1.6660571138800908,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5354721349429469,
+        "top3": 0.7646766991896808,
+        "log_loss": 1.5935440069816242,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5091781048453778,
+        "top3": 0.760046303952373,
+        "log_loss": 1.6559676687184934,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5359682487183728,
+        "top3": 0.7693070944269886,
+        "log_loss": 1.6007852591926026,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.4848685298495122,
+        "top3": 0.7387134116090623,
+        "log_loss": 1.778268420831763,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6047,
+        "top1": 0.5219116917479742,
+        "top3": 0.7499586571853811,
+        "log_loss": 1.6996609309105084,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.49710600297668267,
+        "top3": 0.7458243757234992,
+        "log_loss": 1.7693852504641767,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6047,
+        "top1": 0.5225731767818753,
+        "top3": 0.7557466512320159,
+        "log_loss": 1.7206995404610468,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.4989250868199107,
+        "top3": 0.742682321812469,
+        "log_loss": 1.7937830791826754,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6047,
+        "top1": 0.520588721680172,
+        "top3": 0.7514469985116586,
+        "log_loss": 1.7540533937013643,
+        "known": 1.0
+      }
+    },
+    "1200-1599": {
+      "network": {
+        "examples": 6885,
+        "top1": 0.4158315177923021,
+        "top3": 0.696877269426289,
+        "log_loss": 1.865817482708693,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 6885,
+        "top1": 0.5742919389978214,
+        "top3": 0.7790849673202614,
+        "log_loss": 1.4299949189893666,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.5214233841684822,
+        "top3": 0.7914306463326071,
+        "log_loss": 1.5574919958836533,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.5985475671750181,
+        "top3": 0.811038489469862,
+        "log_loss": 1.337316857144883,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5501815541031227,
+        "top3": 0.8042120551924473,
+        "log_loss": 1.5048681913426336,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.6039215686274509,
+        "top3": 0.8159767610748003,
+        "log_loss": 1.3251843399393806,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5728395061728395,
+        "top3": 0.8103122730573711,
+        "log_loss": 1.450302629222501,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.609440813362382,
+        "top3": 0.8201888162672476,
+        "log_loss": 1.307140572391352,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.556717501815541,
+        "top3": 0.7973856209150327,
+        "log_loss": 1.50668320874997,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.6014524328249818,
+        "top3": 0.8095860566448801,
+        "log_loss": 1.3440735884761705,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5745824255628177,
+        "top3": 0.8111837327523602,
+        "log_loss": 1.4614697406004369,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.6043572984749456,
+        "top3": 0.8185911401597676,
+        "log_loss": 1.3344266210597953,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5779230210602759,
+        "top3": 0.8183006535947712,
+        "log_loss": 1.419344306144699,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.6063907044299202,
+        "top3": 0.824400871459695,
+        "log_loss": 1.3218312987024228,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.5603485838779957,
+        "top3": 0.7947712418300653,
+        "log_loss": 1.534998288256065,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6885,
+        "top1": 0.5957879448075527,
+        "top3": 0.8043572984749455,
+        "log_loss": 1.419019328834205,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5613652868554829,
+        "top3": 0.7954974582425562,
+        "log_loss": 1.5290774933676552,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5965141612200435,
+        "top3": 0.8061002178649237,
+        "log_loss": 1.431675710550229,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5729847494553377,
+        "top3": 0.8013071895424837,
+        "log_loss": 1.5186942885652461,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6885,
+        "top1": 0.5994190268700073,
+        "top3": 0.8088598402323892,
+        "log_loss": 1.44003382152649,
+        "known": 1.0
+      }
+    },
+    "1600-1999": {
+      "network": {
+        "examples": 7374,
+        "top1": 0.43273664225657715,
+        "top3": 0.7042310821806347,
+        "log_loss": 1.9252450096875178,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 7374,
+        "top1": 0.6002169785733659,
+        "top3": 0.7923786276105235,
+        "log_loss": 1.4574335817928041,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.5446162191483591,
+        "top3": 0.7895307838350963,
+        "log_loss": 1.5567561963319432,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.6318144833197722,
+        "top3": 0.8237049091402224,
+        "log_loss": 1.3174431780800828,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.5644155139679956,
+        "top3": 0.8002441008950366,
+        "log_loss": 1.5016309505273013,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6392731217792244,
+        "top3": 0.8289937618660157,
+        "log_loss": 1.295076022283816,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.5923515052888527,
+        "top3": 0.8227556278817467,
+        "log_loss": 1.4431340933343912,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6470029834553838,
+        "top3": 0.8380797396257119,
+        "log_loss": 1.2752047974668104,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.5716029292107404,
+        "top3": 0.8094656902630866,
+        "log_loss": 1.49827206481194,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.6380526173040413,
+        "top3": 0.8307567127746135,
+        "log_loss": 1.308547831161059,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.5895036615134256,
+        "top3": 0.8199077841063195,
+        "log_loss": 1.4480653015245046,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6453756441551397,
+        "top3": 0.8356387306753458,
+        "log_loss": 1.2938026000259,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6101166259831842,
+        "top3": 0.8283157038242474,
+        "log_loss": 1.3988194297232148,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6524274477895308,
+        "top3": 0.8394358557092487,
+        "log_loss": 1.2827360276540485,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.5777054515866559,
+        "top3": 0.8116354759967453,
+        "log_loss": 1.5208941753044898,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 7374,
+        "top1": 0.6360184431787361,
+        "top3": 0.8262815296989422,
+        "log_loss": 1.3731917882054314,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6065907241659886,
+        "top3": 0.8177379983726607,
+        "log_loss": 1.4864085288130064,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6482234879305668,
+        "top3": 0.8296718199077842,
+        "log_loss": 1.3764834750725303,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6023867643070246,
+        "top3": 0.8162462706807703,
+        "log_loss": 1.494658704310573,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 7374,
+        "top1": 0.6369677244372118,
+        "top3": 0.8251966368321129,
+        "log_loss": 1.4119878440264966,
+        "known": 1.0
+      }
+    },
+    "2000-2399": {
+      "network": {
+        "examples": 6575,
+        "top1": 0.4765019011406844,
+        "top3": 0.7514828897338403,
+        "log_loss": 1.7177705439258442,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 6575,
+        "top1": 0.651254752851711,
+        "top3": 0.8393916349809886,
+        "log_loss": 1.2107362638312793,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.5808365019011407,
+        "top3": 0.8322433460076045,
+        "log_loss": 1.3898374818193788,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.6771102661596958,
+        "top3": 0.863574144486692,
+        "log_loss": 1.100129486245901,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6024334600760456,
+        "top3": 0.8393916349809886,
+        "log_loss": 1.349542024541875,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6825855513307985,
+        "top3": 0.8687452471482889,
+        "log_loss": 1.0882150194843765,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6182509505703422,
+        "top3": 0.8427376425855513,
+        "log_loss": 1.306244595297885,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6869961977186312,
+        "top3": 0.867680608365019,
+        "log_loss": 1.0784008472710258,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.5925475285171102,
+        "top3": 0.8386311787072244,
+        "log_loss": 1.3531946377894508,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.6771102661596958,
+        "top3": 0.8660076045627376,
+        "log_loss": 1.0997065501515568,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6091254752851711,
+        "top3": 0.8407604562737643,
+        "log_loss": 1.3149704098222506,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6806083650190115,
+        "top3": 0.8637262357414449,
+        "log_loss": 1.1002705252313243,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6252471482889734,
+        "top3": 0.8479087452471483,
+        "log_loss": 1.2780458086383197,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6836501901140685,
+        "top3": 0.8647908745247148,
+        "log_loss": 1.0972320011846322,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.6021292775665399,
+        "top3": 0.8249429657794677,
+        "log_loss": 1.392449947411564,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 6575,
+        "top1": 0.6749809885931559,
+        "top3": 0.8538403041825096,
+        "log_loss": 1.1750446889214443,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6031939163498099,
+        "top3": 0.8375665399239544,
+        "log_loss": 1.3787301961580862,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6733079847908745,
+        "top3": 0.8546007604562738,
+        "log_loss": 1.1872836135160083,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6208365019011407,
+        "top3": 0.8372623574144487,
+        "log_loss": 1.3496048724036003,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 6575,
+        "top1": 0.6711787072243346,
+        "top3": 0.8539923954372624,
+        "log_loss": 1.1972235046884743,
+        "known": 1.0
+      }
+    },
+    "2400+": {
+      "network": {
+        "examples": 4489,
+        "top1": 0.43550902205390957,
+        "top3": 0.7447092893740254,
+        "log_loss": 1.713007302905353,
+        "known": 1.0
+      },
+      "player history + network": {
+        "examples": 4489,
+        "top1": 0.6108264646914681,
+        "top3": 0.8246825573624416,
+        "log_loss": 1.2693880344570894,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.49342838048563153,
+        "top3": 0.7758966362218757,
+        "log_loss": 1.5953404863598488,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.6192916016930274,
+        "top3": 0.8342615281799955,
+        "log_loss": 1.25124349060057,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5061260859879706,
+        "top3": 0.7807975050122522,
+        "log_loss": 1.5683476127260871,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6192916016930274,
+        "top3": 0.8318110937848073,
+        "log_loss": 1.2486226078019025,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5219425261750946,
+        "top3": 0.794163510804188,
+        "log_loss": 1.5373054570364295,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.001, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6210737357986188,
+        "top3": 0.8353753619959902,
+        "log_loss": 1.2448114824953505,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.5032301180663845,
+        "top3": 0.7785698373802629,
+        "log_loss": 1.589492723660826,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.6177322343506348,
+        "top3": 0.8273557585208287,
+        "log_loss": 1.2751602483688018,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5130318556471375,
+        "top3": 0.7890398752506126,
+        "log_loss": 1.5528794278616378,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6130541323234573,
+        "top3": 0.8333704611271998,
+        "log_loss": 1.2696363735640466,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5248384940966808,
+        "top3": 0.8015148139897528,
+        "log_loss": 1.5240383256702934,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.003, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6119402985074627,
+        "top3": 0.8349298284695923,
+        "log_loss": 1.2784331605922292,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.5052350189351749,
+        "top3": 0.7701047003787035,
+        "log_loss": 1.6718372278816767,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 1 pass, head)": {
+        "examples": 4489,
+        "top1": 0.6041434617955002,
+        "top3": 0.8184450879928714,
+        "log_loss": 1.373757402528084,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5190465582535085,
+        "top3": 0.7930496769881934,
+        "log_loss": 1.609545225060745,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 2 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6085987970594787,
+        "top3": 0.8284695923368234,
+        "log_loss": 1.3609336262669491,
+        "known": 1.0
+      },
+      "fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.5194920917799064,
+        "top3": 0.7859211405658276,
+        "log_loss": 1.6382710149267776,
+        "known": 1.0
+      },
+      "player history + fine-tuned (lr 0.01, 4 passes, head)": {
+        "examples": 4489,
+        "top1": 0.6057028291378926,
+        "top3": 0.8217865894408555,
+        "log_loss": 1.403871022675069,
+        "known": 1.0
+      }
+    }
+  },
+  "moves_scored": "validation",
+  "network": "data/nets/net_32x4_full.pt",
+  "network_strength": 0.5,
+  "tuned_strengths": null,
+  "batch_size": 64,
+  "left_out": [
+    "bohlabu",
+    "arquitectodeltablero",
+    "loongshardware",
+    "rookielancet"
+  ],
+  "best": "player history + fine-tuned (lr 0.001, 4 passes, head)",
+  "best_against_player history + network": {
+    "top1": {
+      "value": 0.02945489321007333,
+      "low": 0.020203945487467845,
+      "high": 0.03957834211787248
+    },
+    "log_loss": {
+      "value": -0.11294242506893903,
+      "low": -0.15477197805348375,
+      "high": -0.0758416808770821
+    }
+  }
+}

@@ -10,15 +10,18 @@ import json
 import os
 import sys
 import tempfile
+from datetime import datetime
 from typing import Optional, Union
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
-from chessscout.interfaces.cli.views import format_interval, format_scores_table
+from chessscout.interfaces.cli.views import (format_calibration_table, format_curve_table, format_interval,
+                                             format_scores_table)
 from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
+from chessscout.services import learning_curve as curve_service
 from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
 
@@ -183,6 +186,24 @@ def explore(folder: str, plies: int, openings: dict[tuple[str, ...], str]) -> No
         traverser.interactive()
 
 
+def _add_scoring_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the arguments evaluate and learning-curve share: whose games to score, and against what."""
+    parser.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
+    parser.add_argument("--games", default="evaluation/games.csv",
+                        help="Which of their games to use, by id (default: evaluation/games.csv). "
+                             "If missing, their recent games are downloaded and saved here.")
+    parser.add_argument("--population", default="data/moves_2026-09-01",
+                        help="The moves table popularity counts from (default: data/moves_2026-09-01)")
+    parser.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
+    parser.add_argument("--validation", action="store_true",
+                        help="Score the validation moves instead of the test moves, e.g. while tuning")
+    parser.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
+                                          "(needs PyTorch)")
+    parser.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                        help="How many games' worth the network weighs against a player's own history "
+                             f"(default: {evaluation_players.NETWORK_STRENGTH})")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Return the command-line arguments. With no command, the explorer runs interactively."""
     parser = argparse.ArgumentParser(prog="chessscout", description="Explore how chess openings are played.")
@@ -209,21 +230,41 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     pick.add_argument("--allow-truncated", action="store_true",
                       help="Accept a compressed file that ends in the middle, such as a partial download")
     run_eval = commands.add_parser("evaluate", help="Score the baseline predictors on the test players' games.")
-    run_eval.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
-    run_eval.add_argument("--games", default="evaluation/games.csv",
-                          help="Which of their games to use, by id (default: evaluation/games.csv). "
-                               "If missing, their recent games are downloaded and saved here.")
-    run_eval.add_argument("--population", default="data/moves_2026-09-01",
-                          help="The moves table popularity counts from (default: data/moves_2026-09-01)")
-    run_eval.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
-    run_eval.add_argument("--validation", action="store_true",
-                          help="Score the validation moves instead of the test moves, e.g. while tuning")
+    _add_scoring_arguments(run_eval)
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
-    run_eval.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
-                                            "(needs PyTorch)")
-    run_eval.add_argument("--network-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
-                          help="How many games' worth the network weighs against a player's own history "
-                               f"(default: {evaluation_players.NETWORK_STRENGTH})")
+    curve = commands.add_parser("learning-curve",
+                                help="Score the predictors that use a player's history, with it cut to each size.")
+    _add_scoring_arguments(curve)
+    curve.add_argument("--sizes", default=",".join(curve_service.size_label(s) for s in curve_service.HISTORY_SIZES),
+                       help="How many of each player's most recent games to keep, separated by commas; "
+                            "'all' keeps every one (default: %(default)s)")
+    curve.add_argument("--fine-tune", metavar="PASSES",
+                       help="Also fine-tune the network on each player's kept games, for these numbers of passes "
+                            "separated by commas, and score it alone and behind their history (needs --network)")
+    curve.add_argument("--learning-rate", type=float, default=1e-4, help="For --fine-tune (default: 0.0001)")
+    curve.add_argument("--layers", default="all", help="For --fine-tune: all or head (default: all)")
+    curve.add_argument("--batch-size", type=int, default=64, help="For --fine-tune: moves per step (default: 64)")
+    curve.add_argument("--tuned-strength", type=float, default=evaluation_players.NETWORK_STRENGTH,
+                       help="For --fine-tune: how many games' worth the fine-tuned network weighs against a "
+                            f"player's own history (default: {evaluation_players.NETWORK_STRENGTH})")
+    curve.add_argument("--out", help="Where to save the results "
+                                     "(default: evaluation/learning_curve_validation.json, or _test.json)")
+    tune = commands.add_parser("fine-tune",
+                               help="Fine-tune the network on each test player's earlier games, and score it.")
+    _add_scoring_arguments(tune)
+    tune.set_defaults(network="data/nets/net_32x4_full.pt")
+    tune.add_argument("--learning-rates", default="3e-5,1e-4,3e-4,1e-3",
+                      help="Learning rates to try, separated by commas (default: %(default)s)")
+    tune.add_argument("--passes", default="1,2,4",
+                      help="Numbers of passes over the player's moves to try, separated by commas (default: %(default)s)")
+    tune.add_argument("--layers", default="all",
+                      help="Which weights may change: all, head, or both separated by a comma (default: %(default)s)")
+    tune.add_argument("--batch-size", type=int, default=64, help="Moves per step (default: 64)")
+    tune.add_argument("--strengths",
+                      help="History strengths to try behind the fine-tuned network, separated by commas "
+                           "(default: --network-strength only)")
+    tune.add_argument("--out", help="Where to save the results "
+                                    "(default: evaluation/fine_tune_validation.json, or _test.json)")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -334,23 +375,26 @@ def build_table(args: argparse.Namespace) -> int:
     return 0
 
 
-def evaluate(args: argparse.Namespace) -> int:
-    """Score the baselines as asked, print the results and save them. Return the exit status."""
-    if not has_table(args.population):
-        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
-        return 1
-    network = None
-    if args.network:
-        try:
-            from chessscout.services.training import load_predictor
-        except ImportError:
-            print('Scoring a network needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
-            return 1
-        try:
-            network = load_predictor(args.network)
-        except (OSError, RuntimeError, KeyError) as error:
-            print(f"Could not load the network: {error}", file=sys.stderr)
-            return 1
+class _CommandError(Exception):
+    """A command can't go on; the message says why."""
+
+
+def _load_network(path: Optional[str]):
+    """Return the network saved at path as a predictor, or None if no path is given."""
+    if not path:
+        return None
+    try:
+        from chessscout.services.training import load_predictor
+    except ImportError:
+        raise _CommandError('Scoring a network needs PyTorch: pip install -e ".[ml]"') from None
+    try:
+        return load_predictor(path)
+    except (OSError, RuntimeError, KeyError) as error:
+        raise _CommandError(f"Could not load the network: {error}") from None
+
+
+def _players_data(args: argparse.Namespace) -> list[evaluation_players.PlayerData]:
+    """Return the test players' games split by date, loading the pinned games or downloading and pinning them."""
     try:
         picks = evaluation_players.read_players(args.players)
         if os.path.exists(args.games):
@@ -365,16 +409,43 @@ def evaluate(args: argparse.Namespace) -> int:
             games = fetched.games
             evaluation_players.write_pinned_games(args.games, games)
     except (GameSourceError, OSError, ValueError) as error:
-        print(f"Could not get the games: {error}", file=sys.stderr)
+        raise _CommandError(f"Could not get the games: {error}") from None
+    return [evaluation_players.player_data(pick, games[pick.name]) for pick in picks if games.get(pick.name)]
+
+
+def _after_population(data: list[evaluation_players.PlayerData], population_end: Optional[datetime],
+                      which: str) -> tuple[list[evaluation_players.PlayerData], list[evaluation_players.PlayerData]]:
+    """Return the players that can be scored against the population sample, and the rest, saying who is left out."""
+    kept, dropped = evaluation_players.after_population(data, population_end)
+    for player in dropped:
+        print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
+    return kept, dropped
+
+
+def _save_json(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    print()
+    print(f"Saved the results to {path}.")
+
+
+def evaluate(args: argparse.Namespace) -> int:
+    """Score the baselines as asked, print the results and save them. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        network = _load_network(args.network)
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
         return 1
 
-    data = [evaluation_players.player_data(pick, games[pick.name]) for pick in picks if games.get(pick.name)]
     which = "validation" if args.validation else "test"
     with open_population(args.population) as counts:
         population_end = counts.latest_played_at()
-        kept, dropped = evaluation_players.after_population(data, population_end)
-        for player in dropped:
-            print(f"  {player.pick.name}: left out, as their {which} games aren't all after the population sample")
+        kept, dropped = _after_population(data, population_end, which)
         print(f"Scoring {len(kept)} players' {which} moves...")
         results = evaluation_report.run_baselines(kept, counts, for_test=not args.validation, network=network,
                                                   network_strength=args.network_strength)
@@ -408,11 +479,164 @@ def evaluate(args: argparse.Namespace) -> int:
                     "network_strength": args.network_strength if network is not None else None,
                     "against_popularity": comparisons["player history + popularity against popularity"],
                     "comparisons": comparisons})
-    os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    _save_json(args.out, summary)
+    return 0
+
+
+def learning_curve(args: argparse.Namespace) -> int:
+    """Score the history predictors with each player's history cut to each size. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        sizes = [None if size.strip() == "all" else int(size) for size in args.sizes.split(",")]
+    except ValueError:
+        print(f"--sizes must be whole numbers or 'all', separated by commas, not {args.sizes!r}", file=sys.stderr)
+        return 1
+    try:
+        network = _load_network(args.network)
+        personalised = _fine_tuner(args) if args.fine_tune else None
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        kept, dropped = _after_population(data, counts.latest_played_at(), which)
+        if not kept:
+            print("No players to score.", file=sys.stderr)
+            return 1
+        print(f"Scoring {len(kept)} players' {which} moves at {len(sizes)} history sizes...")
+        points = curve_service.learning_curve(kept, counts, sizes, for_test=not args.validation, network=network,
+                                              network_strength=args.network_strength, personalised=personalised,
+                                              personalised_strength=args.tuned_strength,
+                                              on_player=(lambda d: print(f"  {d.pick.name}")) if personalised else None)
+
+    summaries = [evaluation_report.summary(point.results) for point in points]
+    first = summaries[0]
+    for predictor in first["overall"]:
+        rows = [(curve_service.size_label(point.games), point.fewer, s["overall"][predictor],
+                 {stage: s["by_stage"][stage][predictor]["top1"] for stage in s["by_stage"]})
+                for point, s in zip(points, summaries)]
+        print()
+        print(format_curve_table(f"{predictor}, on {first['moves']:,} {which} moves of {first['players']} players",
+                                 rows))
+    base = "player history + network"
+    tuned = [name for name in first["overall"] if "fine-tuned" in name] if network is not None else []
+    for point, s in zip(points, summaries):
+        s["against " + base] = {}
+        for name in tuned:
+            intervals = {m: evaluation_report.difference(point.results, name, base, m) for m in ("top1", "log_loss")}
+            s["against " + base][name] = {m: vars(i) for m, i in intervals.items()}
+            print()
+            print(f"{name}, against {base}, with {curve_service.size_label(point.games)} games:")
+            print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+            print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
     print()
-    print(f"Saved the results to {args.out}.")
+    print(format_calibration_table(f"Calibration error, with {curve_service.size_label(points[-1].games)} games",
+                                   summaries[-1]["calibration"]))
+    _save_json(args.out or f"evaluation/learning_curve_{which}.json", {
+        "moves_scored": which, "population": args.population, "left_out": [player.pick.name for player in dropped],
+        "network": args.network, "network_strength": args.network_strength if network is not None else None,
+        "fine_tune": {"passes": args.fine_tune, "learning_rate": args.learning_rate, "layers": args.layers,
+                      "batch_size": args.batch_size, "strength": args.tuned_strength} if personalised else None,
+        "sizes": [{"games": point.games, "fewer": point.fewer, **s} for point, s in zip(points, summaries)]})
+    return 0
+
+
+def _fine_tuner(args: argparse.Namespace):
+    """Return what makes the learning curve's fine-tuned networks for a player and size, from args."""
+    if not args.network:
+        raise _CommandError("--fine-tune needs --network")
+    try:
+        from chessscout.services import fine_tuning
+    except ImportError:
+        raise _CommandError('Fine-tuning needs PyTorch: pip install -e ".[ml]"') from None
+    try:
+        passes = [int(count) for count in args.fine_tune.split(",")]
+        if min(passes) < 1 or args.learning_rate <= 0 or args.layers not in fine_tuning.LAYERS:
+            raise ValueError
+    except ValueError:
+        raise _CommandError("--fine-tune must be whole numbers from 1 separated by commas, --learning-rate "
+                            f"positive, and --layers one of {', '.join(fine_tuning.LAYERS)}") from None
+    try:
+        net = fine_tuning.load_network(args.network)
+    except (OSError, RuntimeError, KeyError) as error:
+        raise _CommandError(f"Could not load the network: {error}") from None
+    for_test = not args.validation
+    return lambda data, size: fine_tuning.fine_tuned_predictors(
+        net, data, args.learning_rate, passes, args.layers, for_test=for_test, games=size, batch_size=args.batch_size)
+
+
+def fine_tune(args: argparse.Namespace) -> int:
+    """Fine-tune the network for each player at each setting, and score it. Return the exit status."""
+    if not has_table(args.population):
+        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+        return 1
+    try:
+        from chessscout.services import fine_tuning
+    except ImportError:
+        print('Fine-tuning needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
+        return 1
+    try:
+        rates = [float(rate) for rate in args.learning_rates.split(",")]
+        passes = [int(count) for count in args.passes.split(",")]
+        layers = [layer.strip() for layer in args.layers.split(",")]
+        strengths = [float(strength) for strength in args.strengths.split(",")] if args.strengths else None
+        if not rates or not passes or min(passes) < 1 or any(rate <= 0 for rate in rates):
+            raise ValueError
+        if strengths is not None and any(strength <= 0 for strength in strengths):
+            raise ValueError
+        if any(layer not in fine_tuning.LAYERS for layer in layers):
+            raise ValueError
+    except ValueError:
+        print("--learning-rates and --strengths must be positive numbers, --passes whole numbers from 1, and "
+              f"--layers one or more of {', '.join(fine_tuning.LAYERS)}, each separated by commas", file=sys.stderr)
+        return 1
+    try:
+        net = fine_tuning.load_network(args.network)
+    except (OSError, RuntimeError, KeyError) as error:
+        print(f"Could not load the network: {error}", file=sys.stderr)
+        return 1
+    try:
+        data = _players_data(args)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        kept, dropped = _after_population(data, counts.latest_played_at(), which)
+    if not kept:
+        print("No players to score.", file=sys.stderr)
+        return 1
+    print(f"Fine-tuning for {len(kept)} players at {len(rates) * len(passes) * len(layers)} settings, "
+          f"and scoring their {which} moves...")
+    results = fine_tuning.score_fine_tuning(
+        kept, net, rates, passes, layers, for_test=not args.validation, network_strength=args.network_strength,
+        batch_size=args.batch_size, on_player=lambda d: print(f"  {d.pick.name}"), tuned_strengths=strengths)
+
+    summary = evaluation_report.summary(results)
+    print()
+    print(format_scores_table(f"All {summary['moves']:,} {which} moves of {summary['players']} players", summary["overall"]))
+    for name, rows in summary["by_stage"].items():
+        print()
+        print(format_scores_table(f"Stage: {name}", rows))
+    base = "player history + network"
+    tuned = [name for name in summary["overall"] if name.startswith("player history + fine-tuned")]
+    best = min(tuned, key=lambda name: summary["overall"][name]["log_loss"])
+    intervals = {m: evaluation_report.difference(results, best, base, m) for m in ("top1", "log_loss")}
+    print()
+    print(f"{best}, the lowest log loss, against {base}:")
+    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
+    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    print()
+    print(format_calibration_table("Calibration error", summary["calibration"]))
+    summary.update({"moves_scored": which, "network": args.network, "network_strength": args.network_strength,
+                    "tuned_strengths": strengths, "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
+                    "best": best, "best_against_" + base: {m: vars(i) for m, i in intervals.items()}})
+    _save_json(args.out or f"evaluation/fine_tune_{which}.json", summary)
     return 0
 
 
@@ -423,9 +647,10 @@ def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
 def main(argv: Optional[list[str]] = None) -> None:
     """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
-    # characters that 'tree' draws, so printing them would crash.
+    # characters that 'tree' draws, so printing them would crash. Lines go out as they're printed,
+    # so a long run's progress shows even when it's written to a file.
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == "build-table":
         sys.exit(build_table(args))
@@ -433,6 +658,10 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(pick_players(args))
     if args.command == "evaluate":
         sys.exit(evaluate(args))
+    if args.command == "learning-curve":
+        sys.exit(learning_curve(args))
+    if args.command == "fine-tune":
+        sys.exit(fine_tune(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
     if args.command == "train":

@@ -208,3 +208,25 @@ def test_the_prior_is_asked_once_for_all_situations():
     prior = Fixed({"e4": 1.0})
     HistoryPredictor({}, prior=prior).predict_many([START, START, Situation(board_after("e4"))])
     assert prior.calls == 1
+
+
+def test_cached_predictor_asks_its_predictor_once_per_situation():
+    from chessscout.models.base import CachedPredictor
+    asked = []
+
+    class Counting(Predictor):
+        name = "counting"
+
+        def predict(self, situation):
+            asked.append(situation)
+            return UniformPredictor().predict(situation)
+
+    cached = CachedPredictor(Counting())
+    other = Situation(board_after("e4"))
+    first = cached.predict_many([START, other, START])
+    again = cached.predict_many([other, START])
+    assert asked == [START, other]
+    assert again == [first[1], first[0]] and cached.name == "counting"
+    # A different situation in the same position is asked about again: they are told apart by identity.
+    cached.predict(Situation(chess.Board()))
+    assert len(asked) == 3

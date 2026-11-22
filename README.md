@@ -138,6 +138,10 @@ It needs the population table built as described in [evaluation/README.md](evalu
 
 `--network data/nets/net_32x4_full.pt` also scores a network saved by `train`, alone and as what a player's own history leans on (see [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines)). It needs the `ml` extra.
 
+`learning-curve` scores the predictors that use a player's history with it cut to their most recent 0, 10, 25, 50, 100, 200 and all games, to show how quickly it pays off (see [The learning curve](docs/architecture.md#the-learning-curve)). It takes the same options, and `--sizes` changes the sizes.
+
+`fine-tune` fine-tunes the network on each test player's earlier moves, at each learning rate and number of passes given, and scores it alone and behind their history (see [Fine-tuning per player](docs/architecture.md#fine-tuning-per-player)). The best setting is `--learning-rates 1e-4 --passes 4 --strengths 2`. `--strengths` tries several strengths for the history behind the fine-tuned network, and `--layers head` fine-tunes only the output layer. It needs the `ml` extra, and takes about 4 minutes per pass. `learning-curve --fine-tune 4 --tuned-strength 2` adds the fine-tuned network to the learning curve, fine-tuned again at each size, with a 95% range for its gain at each. Every results file also records calibration: how often moves given each probability were played (see [Calibration](docs/architecture.md#calibration)).
+
 ## Exporting training data
 
 `export-training` replays every game in a moves table and writes one example per move played, the position before it and the player's rating, for training a move-prediction network:
@@ -196,5 +200,5 @@ The goal is an opponent scout: enter a Lichess username, and see what that playe
 - [x] **Data pipeline:** a Parquet moves table built from Lichess database files, queried with DuckDB, which the explorer runs on.
 - [x] **Baselines:** on 31,554 test moves of 45 players, a player's own history blended with popularity predicts their move 45.7% of the time, against 30.5% for popularity alone (+15.2 points, 95% range +12.4 to +17.8). See [Phase 2 results](docs/architecture.md#phase-2-results).
 - [x] **Neural model:** a small network trained on 12.1M positions, as the prior a player's own history leans on, predicts their move 59.7% of the time on the same test moves, against 45.7% with popularity (+14.0 points, 95% range +13.2 to +14.9). In moves 6-10 it more than doubles top-1, from 20.9% to 46.4%. See [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines).
-- [ ] **Personalisation:** adapt predictions to one player from a limited number of games.
+- [x] **Personalisation:** the network fine-tuned on each player's own earlier games, behind their history, predicts their move 64.6% of the time on the same test moves, against 59.7% with the untuned network (+4.9 points, 95% range +3.7 to +6.3). In moves 6-10, top-1 goes from 46.4% to 53.1%. On validation, 50 games were enough to match what the untuned network got with all of a player's games. See [Fine-tuning on the test moves](docs/architecture.md#scoring-fine-tuning-on-the-test-moves).
 - [ ] **Product:** an API and web interface with a public demo.
