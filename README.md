@@ -133,6 +133,24 @@ Weak spots:
 
 `--speeds` picks the speeds (by default every one but correspondence), `--max-games` how many games, `--max-plies` how deep the tree goes, and `--out` saves the report as JSON. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
 
+### The API
+
+`chessscout serve` runs the same reports as a web API, on http://127.0.0.1:8000 by default. It needs the `ml` and `web` extras:
+
+```
+pip install -e ".[ml,web]" --extra-index-url https://download.pytorch.org/whl/cpu
+chessscout serve
+```
+
+A report takes up to a minute, so you ask for one, then check back:
+
+```
+curl -X POST http://127.0.0.1:8000/api/reports/<username>    # queued: 202
+curl http://127.0.0.1:8000/api/reports/<username>            # its state, then the report when done
+```
+
+Reports are built one at a time and kept for 6 hours. `--host`, `--port`, `--network` and `--max-games` change the defaults. The routes are described at http://127.0.0.1:8000/docs, and in [The API](docs/architecture.md#the-api).
+
 ## Building the moves table
 
 For larger data, such as the monthly dumps at [database.lichess.org](https://database.lichess.org), `build-table` writes a moves table of Parquet files that DuckDB queries directly. Explore it with choice 4.
@@ -212,7 +230,7 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 
 | LAYER | ROLE |
 | ----- | ---- |
-| `interfaces/` | Ways of using the app. Currently the CLI: prompts, commands and all text shown to the user. |
+| `interfaces/` | Ways of using the app: the CLI (prompts, commands and all text shown to the user), and the web API. |
 | `services/` | What the app does: loading and choosing games, exploring positions, scoring predictors, fine-tuning, and scouting a player. |
 | `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
 | `storage/` | The moves table: Parquet files, written and queried with DuckDB. |

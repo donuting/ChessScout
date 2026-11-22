@@ -20,6 +20,12 @@ dev = [
     "pytest>=8,<9",
     "pyright>=1.1.380",
     "import-linter>=2,<3",
+    "httpx2>=2",  # for FastAPI's test client (Starlette 1.10 asks for it in place of httpx)
+]
+# For the scouting API and web page (Phase 5): chessscout serve. Scouting itself also needs ml.
+web = [
+    "fastapi>=0.110,<1",
+    "uvicorn>=0.29",
 ]
 # For training and running the neural move predictor (Phase 3). Kept apart so the core app and CI stay light.
 ml = [

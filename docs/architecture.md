@@ -741,6 +741,39 @@ A first report takes about 70 seconds, most of it waiting on Lichess and fine-tu
 
 Downloads default to every speed but correspondence (`DEFAULT_SPEEDS`), as in the evaluation; the PGN reader already leaves out variants such as Chess960.
 
+### The API
+
+`chessscout serve` runs the scouting API with FastAPI and uvicorn (the `web` extra, with `ml`). A report takes up to a minute, too long to hold a request open, so asking for one and getting it are separate calls:
+
+| Route | What it does |
+| ----- | ------------ |
+| `POST /api/reports/{username}` | Asks for a report: 202 while it's queued or being built, 200 once it's done. A bad username or speed is refused at once with 400, and a full queue with 503 and `Retry-After: 120`. |
+| `GET /api/reports/{username}` | The report's state (`queued`, then `download`, `fine-tune`, `report`, and `done` or `failed`), its place in the queue, any error, and the report itself when done. 404 if it was never asked for. |
+| `GET /api/health` | `ok`, and how many reports are waiting. |
+
+Both report routes take `?speeds=blitz,rapid`, for example. FastAPI also serves its generated documentation at `/docs`.
+
+**The queue** is `services/report_jobs.py`, which knows nothing of FastAPI:
+
+- **One report at a time,** built by a single worker thread. Fine-tuning keeps both cores of the development machine busy, so two at once would each take about twice as long, and Lichess asks API clients to make one request at a time.
+- **Reports are kept for 6 hours.** Asking again for the same player and speeds in that time returns the same job, whether it's waiting, being built or done, so a page that polls, or two people scouting the same player, never builds it twice. Names are matched ignoring case, as on Lichess, and speeds in a fixed order.
+- **A failed job is kept** with its error, such as Lichess's 404 for an unknown player, and asking again tries once more.
+- **At most 20 waiting.** Beyond that, the API asks the caller to come back later, rather than promising a report an hour away.
+- **Only in memory.** A restart loses the queue and the reports. Downloaded games stay cached on disk, so rebuilding a report after a restart skips most of the download.
+
+**Measured on the development machine** (21 November 2026), asking for two evaluation players' reports at once, with most of their games cached:
+
+| | First player | Second player |
+| - | ------------ | ------------- |
+| Waited in the queue | 0 s | 27 s |
+| Download | 3 s | 10 s |
+| Fine-tune | 23 s | 20 s |
+| Build the report | 1 s | 1 s |
+| Done after | 27 s | 57 s |
+| Response with the report | 74 KB | 76 KB |
+
+Asking for the first player again returned the kept report straight away.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

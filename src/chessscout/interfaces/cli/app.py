@@ -279,6 +279,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     scout_parser.add_argument("--max-plies", type=int, default=scouting.ReportSettings.max_plies,
                               help="How deep the tree of moves goes, in half-moves (default: %(default)s)")
     scout_parser.add_argument("--out", help="Also save the report as JSON here")
+    serve = commands.add_parser("serve", help="Run the scouting API (needs the ml and web extras).")
+    serve.add_argument("--network", default="data/nets/net_32x4_full.pt",
+                       help="The network to fine-tune on each player's games (default: %(default)s)")
+    serve.add_argument("--host", default="127.0.0.1", help="The address to listen on (default: %(default)s)")
+    serve.add_argument("--port", type=int, default=8000, help="The port to listen on (default: %(default)s)")
+    serve.add_argument("--max-games", type=int, default=500,
+                       help="How many of each player's most recent games to use (default: 500)")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -683,6 +690,24 @@ def scout(args: argparse.Namespace) -> int:
     return 0
 
 
+def serve(args: argparse.Namespace) -> int:
+    """Run the scouting API until stopped. Return the exit status."""
+    try:
+        import torch  # noqa: F401  - scouting fine-tunes the network
+        import uvicorn
+
+        from chessscout.interfaces.web.api import create_app
+    except ImportError:
+        print('Serving needs the ml and web extras: pip install -e ".[ml,web]"', file=sys.stderr)
+        return 1
+    if not os.path.exists(args.network):
+        print(f"No network at {args.network}. Pass --network, or see README.md to train one.", file=sys.stderr)
+        return 1
+    from chessscout.services.report_jobs import scouting_jobs
+    uvicorn.run(create_app(scouting_jobs(args.network, args.max_games)), host=args.host, port=args.port)
+    return 0
+
+
 def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
     return interval.value, interval.low, interval.high
 
@@ -707,6 +732,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(fine_tune(args))
     if args.command == "scout":
         sys.exit(scout(args))
+    if args.command == "serve":
+        sys.exit(serve(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
     if args.command == "train":

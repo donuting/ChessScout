@@ -38,6 +38,16 @@ class LichessError(GameSourceError):
     """Raised with a readable message when a Lichess request can't be completed."""
 
 
+def is_username(text: str) -> bool:
+    """
+    Return whether text could be a Lichess username: 2 to 30 letters, digits, - or _.
+
+    >>> is_username("DrNykterstein"), is_username("a b"), is_username("x")
+    (True, False, False)
+    """
+    return bool(_USERNAME.fullmatch(text))
+
+
 def parse_tournament_id(text: str) -> str:
     """
     Return the tournament id from a bare id or a lichess.org/tournament/<id> URL.
