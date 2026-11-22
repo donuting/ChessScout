@@ -708,6 +708,39 @@ What it means:
 
 This is a much smaller version of McIlroy-Young et al.'s fine-tuning of Maia: a network of 81,600 weights, players with hundreds of games rather than thousands, and only the first 20 plies.
 
+## The scouting report (Phase 5)
+
+Phase 5 turns the predictor into a product: enter a Lichess username, get a report. Step 1 is the report itself, in `services/scouting.py`, with `chessscout scout <username>` to print it. The API and web page come next and will serve the same report.
+
+**What it runs on.** The best predictor from Phase 4, the player's history leaning on the network fine-tuned on their games, never touches the popularity table. So the report needs only the network (840 KB) and the Lichess API, not the 514 MB moves table. `fine_tuning.personalised_predictor` builds it with the settings chosen on validation, kept as `TUNED` and `TUNED_STRENGTH` (learning rate 0.0001, 4 passes, strength 2). In the product, every one of the player's games is learned from, as there's nothing later to predict.
+
+**The tree.** For each colour, starting from the first move:
+
+- At the player's turn, their most likely moves: at most 3, each with a chance of at least 5%. A move they've never played can appear, if the fine-tuned network expects it.
+- At the opponent's turn, the replies the player actually faced: at most 4, each in at least 3 games. So every position the tree goes through is one the player has reached, and the report never guesses what their opponents do.
+- It stops at 10 plies, or where fewer than 3 games went that way.
+
+Lines are followed by move order, not by position. Two move orders reaching the same position are separate branches here, unlike in the explorer, because a report is read as lines.
+
+**How they score.** At every move, the player's points in the games that went that way are compared with the Elo expectation from both players' ratings at the time: `1 / (1 + 10^((opponent − player) / 400))`. The difference, in points per 100 games, says whether they did better or worse than their rating would predict. Comparing with the expectation, not the raw score, keeps a line from looking weak just because they played it against stronger opponents.
+
+- **The 95% range** is the mean difference ± 1.96 standard errors, from the spread of the games. It's given only with at least 10 games (`RANGE_GAMES`): with 3, the spread is unreliable and the range would look far surer than it is. In the first real report, one 3-game line showed "+52 (+45 to +59)".
+- **A weak spot** is a line with at least 10 games whose whole range is below zero; a strong spot, above. At most 5 of each per colour, worst (or best) first. A line that overlaps one already listed, inside it or containing it, is left out, so each spot is a separate finding.
+- **Some spots are luck.** A report checks dozens of lines, and about one 95% range in twenty misses by chance alone. So a spot is a lead to check, not a verdict. The report doesn't correct for this; a stricter level would hide real weaknesses in players with few games.
+
+**Speed.** On the development machine (21 November 2026), for two of the evaluation players with 500 games each:
+
+| Stage | Time |
+| ----- | ---- |
+| Download 500 games, none cached | 44 s |
+| Download, with earlier games cached | 3 to 22 s |
+| Fine-tune | 23 to 24 s |
+| Build the report | under 1 s |
+
+A first report takes about 70 seconds, most of it waiting on Lichess and fine-tuning. The API will need to build reports in the background, show progress, and keep the fine-tuned network and report for a while.
+
+Downloads default to every speed but correspondence (`DEFAULT_SPEEDS`), as in the evaluation; the PGN reader already leaves out variants such as Chess960.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?

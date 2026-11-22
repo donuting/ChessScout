@@ -26,8 +26,9 @@ from typing import Callable, Iterable, Iterator, Optional, Sequence
 import chess
 import torch
 
+from chessscout.domain.game import Game
 from chessscout.models.base import CachedPredictor, Predictor
-from chessscout.models.baselines import HistoryPredictor
+from chessscout.models.baselines import HistoryPredictor, count_history
 from chessscout.models.neural import MoveNet, NeuralPredictor, encode_positions, load_net, move_index, situation_columns
 from chessscout.services.evaluation import Example, evaluate, player_examples
 from chessscout.services.evaluation_players import (NETWORK_STRENGTH, PlayerData, earlier_games, player_history,
@@ -57,6 +58,11 @@ class FineTuneSettings:
         'lr 0.0003, 2 passes, head'
         """
         return f"lr {self.learning_rate:g}, {self.passes} pass{'' if self.passes == 1 else 'es'}, {self.layers}"
+
+
+# Chosen on the validation moves in Phase 4 (docs/architecture.md, "Fine-tuning per player").
+TUNED = FineTuneSettings(learning_rate=1e-4, passes=4)
+TUNED_STRENGTH = 2.0  # how many games' worth the fine-tuned network weighs against the player's own history
 
 
 def load_network(path: str) -> MoveNet:
@@ -190,6 +196,25 @@ def score_fine_tuning(players: Iterable[PlayerData], net: MoveNet, learning_rate
     return results
 
 
+def personalised_predictor(net: MoveNet, games: Sequence[Game], player: str,
+                           settings: FineTuneSettings = TUNED, strength: float = TUNED_STRENGTH) -> Predictor:
+    """
+    Return the best predictor from Phase 4 for player: their own move counts from games, leaning
+    on the network fine-tuned on their moves in them. Every game given is learned from, so give
+    only games from before the ones to predict. With no moves of theirs, it is the network alone.
+    """
+    examples = player_examples(games, player)
+    tuned = net
+    if examples:
+        planes, targets = training_moves(examples)
+        for _, tuned in fine_tune(net, planes, targets, settings.learning_rate, [settings.passes], settings.layers,
+                                  settings.batch_size, settings.seed):
+            pass
+    history = count_history((example.situation.board, example.move) for example in examples)
+    return HistoryPredictor(history, prior=CachedPredictor(NeuralPredictor(tuned, name="fine-tuned network")),
+                            strength=strength, name="player history + fine-tuned network")
+
+
 def moves_per_second(net: MoveNet, examples: Sequence[Example], batch_size: int = 64) -> float:
     """Return how many of the player's moves one pass of fine-tuning goes through per second, for planning."""
     planes, targets = training_moves(examples)
@@ -201,4 +226,5 @@ def moves_per_second(net: MoveNet, examples: Sequence[Example], batch_size: int 
 
 
 __all__ = ["FineTuneSettings", "LAYERS", "fine_tune", "fine_tuned_name", "fine_tuned_predictors", "history_name",
-           "load_network", "moves_per_second", "score_fine_tuning", "training_moves"]
+           "load_network", "moves_per_second", "personalised_predictor", "score_fine_tuning", "training_moves",
+           "TUNED", "TUNED_STRENGTH"]

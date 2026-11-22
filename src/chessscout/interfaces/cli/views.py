@@ -10,6 +10,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
+from chessscout.services.scouting import ColourReport, Performance, ReportNode, ScoutingReport, Spot
 
 # Column widths
 PADDING_STATS = 12
@@ -210,6 +211,100 @@ def format_calibration_table(title: str, rows: Mapping[str, Mapping[str, Mapping
     for name, views in rows.items():
         first, every = (float(views[view]["error"]) for view in ("first_choice", "every_move"))
         lines.append(f"{name:<{width}}{first:>13.2%}{every:>12.2%}")
+    return "\n".join(lines)
+
+
+def format_move(move: str, ply: int) -> str:
+    """
+    >>> format_move("e4", 0), format_move("c5", 1)
+    ('1. e4', '1... c5')
+    """
+    return f"{ply // 2 + 1}{'.' if ply % 2 == 0 else '...'} {move}"
+
+
+def format_line(moves: Sequence[str]) -> str:
+    """
+    >>> format_line(["e4", "c5", "Nf3"])
+    '1. e4 c5 2. Nf3'
+    """
+    return " ".join(f"{i // 2 + 1}. {move}" if i % 2 == 0 else move for i, move in enumerate(moves))
+
+
+def format_performance(p: Optional[Performance]) -> str:
+    """
+    The player's score against the ratings' prediction, in points per 100 games, with its 95%
+    range. Blank with too few games for a range, as the difference alone would mostly be luck.
+
+    >>> format_performance(Performance(20, 0.4, 0.55, -0.15, -0.3, -0.004))
+    '-15 (-30 to 0)'
+    >>> format_performance(Performance(3, 1.0, 0.5, 0.5, None, None))
+    ''
+    """
+    if p is None or p.low is None or p.high is None:
+        return ""
+
+    def points(value: float) -> str:
+        rounded = round(value * 100)  # an int, so -0.4 shows as 0, not -0
+        return f"{rounded:+d}" if rounded else "0"
+
+    return f"{points(p.difference)} ({points(p.low)} to {points(p.high)})"
+
+
+def format_spot(spot: Spot) -> str:
+    """
+    >>> print(format_spot(Spot(("e4", "c5"), "Sicilian Defense", Performance(20, 0.4, 0.55, -0.15, -0.3, -0.01))))
+    1. e4 c5 (Sicilian Defense): 20 games, scored 40% against 55% expected, -15 (-30 to -1)
+    """
+    p = spot.performance
+    name = f" ({spot.opening})" if spot.opening else ""
+    return (f"{format_line(spot.line)}{name}: {p.games} games, scored {p.score:.0%} against {p.expected:.0%} expected, "
+            f"{format_performance(p)}")
+
+
+def format_colour_report(report: ColourReport, username: str) -> str:
+    """Return one colour's part of a scouting report: the summary, the tree of moves, and the spots."""
+    lines = [f"{username} as {report.colour.capitalize()}: {report.games} games"
+             + (f", rating {report.rating}" if report.rating is not None else "")]
+    if report.performance is not None:
+        p = report.performance
+        against = format_performance(p)
+        lines.append(f"Scored {p.score:.1%} against {p.expected:.1%} expected from the ratings"
+                     + (f": {against} per 100 games" if against else ""))
+    if not report.moves:
+        return "\n".join(lines)
+
+    def rows(nodes: Sequence[ReportNode], opening: Optional[str]) -> list[tuple[str, ReportNode, str]]:
+        found = []
+        for node in nodes:
+            # The opening's name only where it changes, so a long line isn't the same name repeated.
+            named = node.opening if node.opening != opening else ""
+            found.append(("  " * node.ply + format_move(node.move, node.ply), node, named or ""))
+            found += rows(node.children, node.opening)
+        return found
+
+    table = rows(report.moves, None)
+    width = max(len(label) for label, _, _ in table) + 2
+    lines += ["", f"{'MOVE':<{width}}{'CHANCE':>7}{'GAMES':>7}  {'VS EXPECTED':<17}OPENING"]
+    for label, node, named in table:
+        chance = f"{node.probability:.0%}" if node.by_player else f"({node.probability:.0%})"
+        lines.append(f"{label:<{width}}{chance:>7}{node.games:>7}  {format_performance(node.performance):<17}"
+                     f"{named}".rstrip())
+    for title, spots in (("Weak spots", report.weak_spots), ("Strong spots", report.strong_spots)):
+        lines += ["", f"{title}:"]
+        lines += [f"  {format_spot(spot)}" for spot in spots] or ["  None clear."]
+    return "\n".join(lines)
+
+
+def format_scouting_report(report: ScoutingReport) -> str:
+    """Return a scouting report as text."""
+    speeds = report.speeds or "every speed"
+    lines = [f"Scouting report on {report.username}: {report.games} games ({speeds}), "
+             f"moves predicted by {report.predictor}.",
+             "CHANCE is how likely they are to play a move; in brackets, how often their opponents played it.",
+             "VS EXPECTED is their score against what the ratings predicted, in points per 100 games, "
+             "with a 95% range; blank with under 10 games."]
+    for colour in (report.white, report.black):
+        lines += ["", format_colour_report(colour, report.username)]
     return "\n".join(lines)
 
 

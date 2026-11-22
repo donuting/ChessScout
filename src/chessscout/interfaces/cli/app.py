@@ -5,6 +5,7 @@ With no arguments, it asks where the games come from, stores them as a moves tab
 over to the Traverser. `chessscout build-table` builds the moves table from .pgn or .pgn.zst files.
 """
 import argparse
+import dataclasses
 import io
 import json
 import os
@@ -17,11 +18,12 @@ from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.interfaces.cli.shell import Traverser
 from chessscout.interfaces.cli.views import (format_calibration_table, format_curve_table, format_interval,
-                                             format_scores_table)
+                                             format_scores_table, format_scouting_report)
 from chessscout.services import evaluation_players, evaluation_report, training_data
 from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
 from chessscout.services import learning_curve as curve_service
+from chessscout.services import scouting
 from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
 
@@ -265,6 +267,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                            "(default: --network-strength only)")
     tune.add_argument("--out", help="Where to save the results "
                                     "(default: evaluation/fine_tune_validation.json, or _test.json)")
+    scout_parser = commands.add_parser("scout", help="Scout a Lichess player: what they'll likely play, and where "
+                                                     "they do badly (needs the ml extra).")
+    scout_parser.add_argument("username", help="Their Lichess username")
+    scout_parser.add_argument("--network", default="data/nets/net_32x4_full.pt",
+                              help="The network to fine-tune on their games (default: %(default)s)")
+    scout_parser.add_argument("--max-games", type=int, default=500,
+                              help="How many of their most recent games to use (default: 500)")
+    scout_parser.add_argument("--speeds", default=scouting.DEFAULT_SPEEDS,
+                              help="Only games at these speeds, separated by commas (default: %(default)s)")
+    scout_parser.add_argument("--max-plies", type=int, default=scouting.ReportSettings.max_plies,
+                              help="How deep the tree of moves goes, in half-moves (default: %(default)s)")
+    scout_parser.add_argument("--out", help="Also save the report as JSON here")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -640,6 +654,35 @@ def fine_tune(args: argparse.Namespace) -> int:
     return 0
 
 
+def scout(args: argparse.Namespace) -> int:
+    """Print a scouting report on a Lichess player, and save it if asked. Return the exit status."""
+    if args.max_games < 1 or not MIN_PLIES <= args.max_plies <= MAX_PLIES:
+        print(f"--max-games must be at least 1, and --max-plies from {MIN_PLIES} to {MAX_PLIES}", file=sys.stderr)
+        return 1
+    stages = {"download": f"Downloading {args.username}'s games...", "fine-tune": "Fine-tuning the network on them...",
+              "report": "Building the report..."}
+    try:
+        report = scouting.scout(args.username, args.network, args.max_games, args.speeds,
+                                scouting.ReportSettings(max_plies=args.max_plies),
+                                on_stage=lambda stage: print(stages[stage]))
+    except ImportError:
+        print('Scouting needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
+        return 1
+    except (ValueError, GameSourceError) as error:
+        print(f"Could not get the games: {error}", file=sys.stderr)
+        return 1
+    except (OSError, RuntimeError, KeyError) as error:
+        print(f"Could not load the network: {error}", file=sys.stderr)
+        return 1
+    print()
+    print(format_scouting_report(report))
+    print()
+    print("Took " + ", ".join(f"{seconds:.1f} s to {stage}" for stage, seconds in report.seconds.items()) + ".")
+    if args.out:
+        _save_json(args.out, dataclasses.asdict(report))
+    return 0
+
+
 def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
     return interval.value, interval.low, interval.high
 
@@ -662,6 +705,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         sys.exit(learning_curve(args))
     if args.command == "fine-tune":
         sys.exit(fine_tune(args))
+    if args.command == "scout":
+        sys.exit(scout(args))
     if args.command == "export-training":
         sys.exit(export_training(args))
     if args.command == "train":
