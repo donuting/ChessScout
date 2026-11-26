@@ -106,6 +106,67 @@ d5            32.62%      45.65%        54.35%        0.0%       Zukertort Openi
 
 So _for these games, at this time control_, the most common reply to `Nf3` is `d5`, chosen about 33% of the time.
 
+## Scouting a player
+
+`chessscout scout <username>` downloads a Lichess player's most recent 500 games, fine-tunes the move-prediction network on them, and prints a scouting report. It needs the `ml` extra. It took about 70 seconds the first time on the development machine, and about 30 after that, as only new games are downloaded.
+
+For each colour, it shows:
+
+- **What they'll play:** a tree of their likely moves, each with its chance, and the replies they faced in at least 3 games.
+- **How they score:** their points against what the ratings predicted, per 100 games, with a 95% range, for every line with at least 10 games.
+- **Weak and strong spots:** the lines where that whole range is below (or above) zero.
+
+An excerpt from a real report, on a player rated about 1870 (name left out):
+
+```
+MOVE                          CHANCE  GAMES  VS EXPECTED      OPENING
+1. e4                            99%    246  -6 (-12 to 0)    King's Pawn Game
+  1... e5                      (20%)     50  -5 (-19 to +8)
+    2. Nf3                      100%     50  -5 (-19 to +8)   King's Knight Opening
+      2... Nc6                 (56%)     28  -9 (-27 to +9)   King's Knight Opening: Normal Variation
+        3. c3                    65%     19  -23 (-43 to -3)  Ponziani Opening
+        3. Bc4                   34%      9                   Italian Game
+
+Weak spots:
+  1. e4 e5 2. Nf3 Nc6 3. c3 (Ponziani Opening): 19 games, scored 29% against 52% expected, -23 (-43 to -3)
+```
+
+`--speeds` picks the speeds (by default every one but correspondence), `--max-games` how many games, `--max-plies` how deep the tree goes, and `--out` saves the report as JSON. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
+
+### The web page and API
+
+`chessscout serve` runs a web page and API for the same reports, on http://127.0.0.1:8000 by default. Open it, enter a username, and after about a minute you can walk through the player's likely moves on a board, with arrows sized by how likely each move is, and click their weak and strong spots to see them. A link such as `http://127.0.0.1:8000/?u=<username>` scouts straight away. It needs the `ml` and `web` extras:
+
+```
+pip install -e ".[ml,web]" --extra-index-url https://download.pytorch.org/whl/cpu
+chessscout serve
+```
+
+The API on its own: a report takes up to a minute, so you ask for one, then check back:
+
+```
+curl -X POST http://127.0.0.1:8000/api/reports/<username>    # queued: 202
+curl http://127.0.0.1:8000/api/reports/<username>            # its state, then the report when done
+```
+
+Reports are built one at a time and kept for 6 hours. `--host`, `--port`, `--network` and `--max-games` change the defaults. The routes are described at http://127.0.0.1:8000/docs, and in [The API](docs/architecture.md#the-api).
+
+### Running it with Docker, and deploying it
+
+```
+docker build -t chessscout .
+docker run -p 7860:7860 chessscout        # then open http://localhost:7860
+```
+
+To put it online as a [Hugging Face Space](https://huggingface.co/spaces):
+
+1. On Hugging Face, create a Space with the **Docker** SDK (blank template) and free CPU hardware.
+2. Create an access token with write access to that Space.
+3. On GitHub, under the repository's **Settings → Secrets and variables → Actions**, add the secret `HF_TOKEN` (the token) and the variable `HF_SPACE` (`<user>/<space>`).
+4. Under **Actions**, run **Deploy to Hugging Face**. The Space then builds itself, which took under 6 minutes locally.
+
+Or upload from your own machine: `pip install huggingface_hub`, set `HF_TOKEN` in your environment, and run `python deploy/huggingface_space.py <user>/<space>`. `--dry-run` lists what would be uploaded. See [The public demo](docs/architecture.md#the-public-demo).
+
 ## Building the moves table
 
 For larger data, such as the monthly dumps at [database.lichess.org](https://database.lichess.org), `build-table` writes a moves table of Parquet files that DuckDB queries directly. Explore it with choice 4.
@@ -185,8 +246,8 @@ The code in `src/chessscout/` is organised in layers, and imports only point dow
 
 | LAYER | ROLE |
 | ----- | ---- |
-| `interfaces/` | Ways of using the app. Currently the CLI: prompts, commands and all text shown to the user. |
-| `services/` | What the app does: loading and choosing games, exploring positions, and scoring predictors. |
+| `interfaces/` | Ways of using the app: the CLI (prompts, commands and all text shown to the user), and the web API and page. |
+| `services/` | What the app does: loading and choosing games, exploring positions, scoring predictors, fine-tuning, and scouting a player. |
 | `ingest/` | Getting games and opening names in: PGN files (plain or `.zst`), the Lichess API and its cache. |
 | `storage/` | The moves table: Parquet files, written and queried with DuckDB. |
 | `models/` | Move predictors behind one `Predictor` interface: so far the uniform, popularity and player-history baselines, which can back off to one another. They don't read storage themselves; services hand them what they need. |

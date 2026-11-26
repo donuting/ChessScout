@@ -1,0 +1,396 @@
+// The ChessScout page: ask the API for a report, follow its progress, then let the reader walk
+// through the player's likely moves on a board. No libraries: the report gives each move's
+// squares (uci) and the position after it (fen), so the page needs no rules of chess.
+"use strict";
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const POLL_MS = 1500;
+const STAGES = ["queued", "download", "fine-tune", "report"];
+const GLYPHS = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+
+const page = {
+  report: null,      // the report, as the API gives it
+  colour: "white",   // which side of the report is shown
+  path: [],          // the moves walked so far: report nodes, from the first move
+  polling: null,
+  startedAt: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+
+// Make an element. Text is always set as text, never parsed as HTML: names come from Lichess.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+
+// ---------------------------------------------------------------- formatting
+
+function moveLabel(move, ply) {
+  return `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? "." : "..."} ${move}`;
+}
+
+function lineText(moves) {
+  return moves.map((move, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${move}` : move)).join(" ");
+}
+
+function points(value) {
+  const rounded = Math.round(value * 100);
+  return rounded > 0 ? `+${rounded}` : `${rounded === 0 ? 0 : "−" + Math.abs(rounded)}`;
+}
+
+// The score against the ratings' prediction, in points per 100 games, with its 95% range.
+// Blank with too few games for a range, as the difference alone would mostly be luck.
+function vsExpected(p) {
+  if (!p || p.low === null || p.high === null) return { text: "", tone: "" };
+  const tone = p.high < 0 ? "weak" : p.low > 0 ? "strong" : "";
+  return { text: `${points(p.difference)} (${points(p.low)} to ${points(p.high)})`, tone };
+}
+
+function percent(x) {
+  return `${Math.round(x * 100)}%`;
+}
+
+// ---------------------------------------------------------------- asking the API
+
+function reportUrl(username, speeds) {
+  const query = speeds ? `?speeds=${encodeURIComponent(speeds)}` : "";
+  return `/api/reports/${encodeURIComponent(username)}${query}`;
+}
+
+async function callApi(method, url) {
+  const response = await fetch(url, { method, headers: { Accept: "application/json" } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body.detail || `The server answered ${response.status}.`);
+  }
+  return body;
+}
+
+async function scout(username, speeds) {
+  stopPolling();
+  showOnly("progress");
+  $("go").disabled = true;
+  $("progress-title").textContent = `Scouting ${username}…`;
+  page.startedAt = Date.now();
+  showStage({ state: "queued", place: null });
+  const query = new URLSearchParams({ u: username });
+  if (speeds) query.set("speeds", speeds);
+  history.replaceState(null, "", `?${query}`);
+  try {
+    const status = await callApi("POST", reportUrl(username, speeds));
+    follow(status, username, speeds);
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
+function follow(status, username, speeds) {
+  showStage(status);
+  if (status.state === "done") {
+    $("go").disabled = false;
+    showReport(status.report);
+    return;
+  }
+  if (status.state === "failed") {
+    fail(status.error || "Building the report failed.");
+    return;
+  }
+  page.polling = setTimeout(async () => {
+    try {
+      follow(await callApi("GET", reportUrl(username, speeds)), username, speeds);
+    } catch (error) {
+      fail(error.message);
+    }
+  }, POLL_MS);
+}
+
+function stopPolling() {
+  if (page.polling) clearTimeout(page.polling);
+  page.polling = null;
+}
+
+function showStage(status) {
+  const reached = STAGES.indexOf(status.state);
+  document.querySelectorAll(".steps li").forEach((item) => {
+    const index = STAGES.indexOf(item.dataset.stage);
+    item.classList.toggle("done", status.state === "done" || (reached >= 0 && index < reached));
+    item.classList.toggle("current", index === reached);
+  });
+  $("place").textContent = status.state === "queued" && status.place > 1 ? ` (${status.place - 1} ahead)` : "";
+  $("elapsed").textContent = Math.round((Date.now() - page.startedAt) / 1000);
+}
+
+function fail(message) {
+  stopPolling();
+  $("go").disabled = false;
+  $("problem").textContent = message;
+  showOnly("problem");
+}
+
+function showOnly(id) {
+  for (const section of ["intro", "progress", "problem", "report"]) {
+    $(section).hidden = section !== id;
+  }
+}
+
+// ---------------------------------------------------------------- the report
+
+function showReport(report) {
+  page.report = report;
+  page.path = [];
+  $("report-title").textContent = report.username;
+  const seconds = Object.values(report.seconds || {}).reduce((a, b) => a + b, 0);
+  const speeds = report.speeds ? report.speeds.replaceAll(",", ", ") : "every speed";
+  $("report-meta").textContent = `${report.games} recent games (${speeds})` +
+    (seconds ? `, scouted in ${Math.round(seconds)} s` : "") + ".";
+  // Show the colour they've played more as, first.
+  setColour(report.black.games > report.white.games ? "black" : "white");
+  showOnly("report");
+}
+
+function setColour(colour) {
+  page.colour = colour;
+  page.path = [];
+  document.querySelectorAll(".tabs button").forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.colour === colour));
+  });
+  const side = page.report[colour];
+  const name = colour === "white" ? "White" : "Black";
+  const summary = $("summary");
+  summary.replaceChildren();
+  summary.append(el("b", { text: `As ${name}: ${side.games} games` }));
+  if (side.rating) summary.append(`, rating ${side.rating}`);
+  if (side.performance) {
+    const p = side.performance;
+    const vs = vsExpected(p);
+    summary.append(`. Scored ${percent(p.score)} against ${percent(p.expected)} expected from the ratings`);
+    if (vs.text) summary.append(": ", el("span", { class: `vs ${vs.tone}`, text: vs.text }), " per 100 games");
+    summary.append(".");
+  }
+  showSpots(side);
+  showPosition();
+}
+
+function currentChildren() {
+  const side = page.report[page.colour];
+  return page.path.length ? page.path[page.path.length - 1].children : side.moves;
+}
+
+function showPosition() {
+  const node = page.path[page.path.length - 1];
+  const ply = page.path.length;
+  const theirTurn = (page.colour === "white") === (ply % 2 === 0);
+  const options = currentChildren();
+  drawBoard(node ? node.fen : START_FEN, node ? node.uci : "", options, theirTurn);
+  showLine();
+
+  $("turn").textContent = theirTurn
+    ? `Their move${ply ? ` after ${lineText(page.path.map((n) => n.move))}` : ""}: what they're likely to play`
+    : `Their opponent's move: replies they've faced`;
+  $("chance-head").textContent = theirTurn ? "Chance" : "Faced";
+  $("opening").textContent = node && node.opening ? node.opening : "";
+
+  const rows = $("options");
+  rows.replaceChildren();
+  for (const option of options) {
+    const vs = vsExpected(option.performance);
+    const row = el("tr", { class: "pick", tabindex: "0", title: "Show this move" },
+      el("td", { class: "move", text: moveLabel(option.move, option.ply) }),
+      el("td", { class: "chance" },
+        el("div", { class: `bar${theirTurn ? "" : " faced"}` },
+          el("span", { style: `width: ${Math.max(2, Math.round(option.probability * 100))}%` }),
+          el("b", { text: percent(option.probability) }))),
+      el("td", { text: String(option.games) }),
+      el("td", { class: `vs ${vs.tone}`, text: vs.text }));
+    row.addEventListener("click", () => go(option));
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        go(option);
+      }
+    });
+    rows.append(row);
+  }
+  const none = $("no-options");
+  none.hidden = options.length > 0;
+  if (!options.length) {
+    if (!node && page.report[page.colour].games === 0) {
+      none.textContent = `None of their recent games were with ${page.colour === "white" ? "White" : "Black"}.`;
+    } else if (node && node.games === 0) {
+      none.textContent = "They haven't played this here; the network expects it from their other games. " +
+        "The tree stops here.";
+    } else {
+      none.textContent = "Fewer than 3 of their games went further this way, so the tree stops here.";
+    }
+  }
+}
+
+function go(node) {
+  page.path.push(node);
+  showPosition();
+}
+
+function back(steps = 1) {
+  page.path.splice(Math.max(0, page.path.length - steps));
+  showPosition();
+}
+
+function showLine() {
+  const line = $("line");
+  line.replaceChildren();
+  page.path.forEach((node, i) => {
+    const label = i % 2 === 0 ? `${i / 2 + 1}. ${node.move}` : node.move;
+    const button = el("button", { type: "button", text: label, onclick: () => back(page.path.length - i - 1) });
+    if (i === page.path.length - 1) button.setAttribute("aria-current", "step");
+    line.append(el("li", {}, button));
+  });
+  $("back").disabled = page.path.length === 0;
+  $("start").disabled = page.path.length === 0;
+}
+
+function showSpots(side) {
+  for (const [id, spots, kind] of [["weak", side.weak_spots, "weak"], ["strong", side.strong_spots, "strong"]]) {
+    const list = $(id);
+    list.className = `spot-list ${kind}-list`;
+    list.replaceChildren();
+    if (!spots.length) {
+      list.append(el("li", { class: "none", text: "None clear." }));
+      continue;
+    }
+    for (const spot of spots) {
+      const p = spot.performance;
+      const vs = vsExpected(p);
+      const button = el("button", { type: "button", title: "Show this line", onclick: () => walk(spot.line) },
+        el("span", { class: "spot-line", text: lineText(spot.line) }),
+        el("span", { class: "spot-name", text: spot.opening || "" }),
+        el("span", { class: "spot-stats",
+          text: `${p.games} games, scored ${percent(p.score)} vs ${percent(p.expected)} expected: ${vs.text}` }));
+      list.append(el("li", {}, button));
+    }
+  }
+}
+
+// Go to the position after a line of moves, following the tree as far as it goes.
+function walk(moves) {
+  page.path = [];
+  let options = page.report[page.colour].moves;
+  for (const move of moves) {
+    const next = options.find((node) => node.move === move);
+    if (!next) break;
+    page.path.push(next);
+    options = next.children;
+  }
+  showPosition();
+}
+
+// ---------------------------------------------------------------- the board
+
+function squareXY(square, flipped) {
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  return flipped ? [7 - file, rank] : [file, 7 - rank];
+}
+
+function drawBoard(fen, lastUci, options, theirTurn) {
+  const flipped = page.colour === "black";
+  const rows = fen.split(" ")[0].split("/");
+  const pieces = {};
+  rows.forEach((row, r) => {
+    let file = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) file += Number(ch);
+      else pieces[`${"abcdefgh"[file++]}${8 - r}`] = ch;
+    }
+  });
+  const last = lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : [];
+  const board = $("board");
+  board.replaceChildren();
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const file = flipped ? 7 - x : x;
+      const rank = flipped ? y : 7 - y;
+      const square = `${"abcdefgh"[file]}${rank + 1}`;
+      const cell = el("div", { class: `square ${(file + rank) % 2 ? "light" : "dark"}` });
+      if (last.includes(square)) cell.classList.add("last");
+      const piece = pieces[square];
+      if (piece) {
+        const white = piece === piece.toUpperCase();
+        cell.append(el("span", { class: `piece ${white ? "w" : "b"}`, text: GLYPHS[piece.toLowerCase()],
+          "aria-label": `${white ? "white" : "black"} ${piece.toLowerCase()} on ${square}` }));
+      }
+      if (y === 7) cell.append(el("span", { class: "coord file", text: "abcdefgh"[file] }));
+      if (x === 0) cell.append(el("span", { class: "coord rank", text: String(rank + 1) }));
+      board.append(cell);
+    }
+  }
+  drawArrows(options, theirTurn, flipped);
+}
+
+// An arrow for each move offered, thicker the likelier it is.
+function drawArrows(options, theirTurn, flipped) {
+  const svg = $("arrows");
+  const ns = "http://www.w3.org/2000/svg";
+  svg.replaceChildren();
+  const colour = getComputedStyle(document.documentElement)
+    .getPropertyValue(theirTurn ? "--arrow-player" : "--arrow-faced").trim();
+  const defs = document.createElementNS(ns, "defs");
+  const marker = document.createElementNS(ns, "marker");
+  for (const [k, v] of Object.entries({ id: "head", viewBox: "0 0 10 10", refX: "5", refY: "5", markerWidth: "3",
+    markerHeight: "3", orient: "auto-start-reverse", markerUnits: "strokeWidth" })) marker.setAttribute(k, v);
+  const tip = document.createElementNS(ns, "path");
+  tip.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+  tip.setAttribute("fill", colour);
+  marker.append(tip);
+  defs.append(marker);
+  svg.append(defs);
+  for (const option of options) {
+    if (!option.uci || option.probability < 0.05) continue;
+    const [x1, y1] = squareXY(option.uci.slice(0, 2), flipped);
+    const [x2, y2] = squareXY(option.uci.slice(2, 4), flipped);
+    const dx = x2 - x1, dy = y2 - y1;
+    const length = Math.hypot(dx, dy);
+    const shorten = 0.3 / length;  // stop short of the centre, so the head sits on the square
+    const line = document.createElementNS(ns, "line");
+    const width = 0.07 + 0.16 * option.probability;
+    for (const [k, v] of Object.entries({ x1: x1 + 0.5, y1: y1 + 0.5, x2: x2 + 0.5 - dx * shorten,
+      y2: y2 + 0.5 - dy * shorten, stroke: colour, "stroke-width": width, "stroke-linecap": "round",
+      "marker-end": "url(#head)", opacity: String(0.45 + 0.55 * option.probability) })) line.setAttribute(k, v);
+    svg.append(line);
+  }
+}
+
+// ---------------------------------------------------------------- wiring up
+
+document.addEventListener("DOMContentLoaded", () => {
+  $("scout").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const username = $("username").value.trim();
+    if (username) scout(username, $("speeds").value);
+  });
+  document.querySelectorAll(".tabs button").forEach((tab) => {
+    tab.addEventListener("click", () => setColour(tab.dataset.colour));
+  });
+  $("back").addEventListener("click", () => back());
+  $("start").addEventListener("click", () => back(page.path.length));
+  document.addEventListener("keydown", (event) => {
+    if (!page.report || $("report").hidden || event.target.closest("input, select, textarea")) return;
+    if (event.key === "ArrowLeft") back();
+  });
+
+  // A shared link, ?u=name&speeds=blitz, scouts straight away.
+  const params = new URLSearchParams(location.search);
+  const username = params.get("u");
+  if (username) {
+    $("username").value = username;
+    $("speeds").value = params.get("speeds") || "";
+    scout(username, params.get("speeds") || "");
+  }
+});

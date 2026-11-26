@@ -35,7 +35,24 @@ Opener = Callable[..., Any]
 
 
 class LichessError(GameSourceError):
-    """Raised with a readable message when a Lichess request can't be completed."""
+    """
+    Raised with a readable message when a Lichess request can't be completed. status is the
+    HTTP status Lichess answered with, if it answered.
+    """
+
+    def __init__(self, message: str, status: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def is_username(text: str) -> bool:
+    """
+    Return whether text could be a Lichess username: 2 to 30 letters, digits, - or _.
+
+    >>> is_username("DrNykterstein"), is_username("a b"), is_username("x")
+    (True, False, False)
+    """
+    return bool(_USERNAME.fullmatch(text))
 
 
 def parse_tournament_id(text: str) -> str:
@@ -91,7 +108,7 @@ def fetch_pgn(url: str, token: Optional[str] = None, opener: Opener = urllib.req
         with opener(request, timeout=timeout) as response:
             return response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        raise LichessError(_describe_http_error(error.code)) from error
+        raise LichessError(_describe_http_error(error.code), error.code) from error
     except (urllib.error.URLError, TimeoutError) as error:
         raise LichessError(f"Could not reach Lichess: {getattr(error, 'reason', error)}") from error
 
@@ -153,7 +170,12 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
         params["perfType"] = perf_type
 
     def download(**limits: int) -> list[str]:
-        return split_games(fetch_pgn(build_url(f"/games/user/{username}", {**params, **limits}), token, opener))
+        try:
+            return split_games(fetch_pgn(build_url(f"/games/user/{username}", {**params, **limits}), token, opener))
+        except LichessError as error:
+            if error.status == 404:
+                raise LichessError(f"Lichess has no player called {username} (HTTP 404).", 404) from error
+            raise
 
     speeds = perf_type.replace(",", "-") if perf_type else "all"
     path = _cache_path(cache_dir, f"lichess_user_{username.lower()}_{speeds}.pgn")

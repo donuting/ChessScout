@@ -3,7 +3,7 @@ from collections import Counter
 from typing import Iterable, Optional
 
 from chessscout.domain.game import Game
-from chessscout.ingest.lichess import fetch_tournament_games, fetch_user_games
+from chessscout.ingest.lichess import fetch_tournament_games, fetch_user_games, is_username
 from chessscout.ingest.pgn import read_pgn
 from chessscout.storage.moves_table import WriteResult, write_games
 
@@ -19,6 +19,11 @@ def load_pgn_files(paths: Iterable[str]) -> list[Game]:
 def download_tournament(tournament: str) -> list[Game]:
     """Return the games of a Lichess tournament, given by id or URL."""
     return fetch_tournament_games(tournament)
+
+
+def valid_username(text: str) -> bool:
+    """Return whether text could be a Lichess username, without asking Lichess."""
+    return is_username(text)
 
 
 def download_user_games(username: str, max_games: int, speeds: Optional[str] = None) -> list[Game]:

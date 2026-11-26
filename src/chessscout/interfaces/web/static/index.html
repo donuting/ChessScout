@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChessScout</title>
+  <meta name="description" content="Scout a Lichess player's openings: what they'll likely play, and where they do badly.">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>ChessScout</h1>
+      <p>What a Lichess player is likely to play in the opening, and where they do badly.</p>
+    </div>
+    <form id="scout" class="ask" autocomplete="off">
+      <label class="field">
+        <span>Lichess username</span>
+        <input id="username" name="u" required minlength="2" maxlength="30" pattern="[A-Za-z0-9_\-]{2,30}"
+               placeholder="their username" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>Speeds</span>
+        <select id="speeds" name="speeds">
+          <option value="">All but correspondence</option>
+          <option value="bullet">Bullet</option>
+          <option value="blitz">Blitz</option>
+          <option value="rapid">Rapid</option>
+          <option value="classical">Classical</option>
+          <option value="blitz,rapid">Blitz and rapid</option>
+        </select>
+      </label>
+      <button id="go" type="submit">Scout</button>
+    </form>
+  </header>
+
+  <main>
+    <section id="intro" class="panel intro">
+      <h2>How it works</h2>
+      <ol>
+        <li>It downloads the player's last 500 games from Lichess.</li>
+        <li>It fine-tunes a small neural network on their moves, so it learns their habits as well as how people play in general.</li>
+        <li>It builds a tree of the moves they're likely to play, and checks how they score in each line against what the ratings predicted.</li>
+      </ol>
+      <p class="muted">A report takes about a minute the first time. On 45 test players, this model named the move they played 64.6% of the time in the first 10 moves.</p>
+    </section>
+
+    <section id="progress" class="panel" hidden>
+      <h2 id="progress-title">Scouting…</h2>
+      <ol class="steps">
+        <li data-stage="queued">Waiting for its turn<span class="detail" id="place"></span></li>
+        <li data-stage="download">Downloading their games from Lichess</li>
+        <li data-stage="fine-tune">Fine-tuning the network on their moves</li>
+        <li data-stage="report">Building the report</li>
+      </ol>
+      <p class="muted"><span id="elapsed">0</span> s so far. Usually under a minute.</p>
+    </section>
+
+    <section id="problem" class="panel problem" hidden role="alert"></section>
+
+    <section id="report" hidden>
+      <div class="report-head">
+        <h2 id="report-title"></h2>
+        <p id="report-meta" class="muted"></p>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-colour="white" aria-selected="true">As White</button>
+        <button type="button" role="tab" data-colour="black" aria-selected="false">As Black</button>
+      </div>
+      <p id="summary" class="summary"></p>
+
+      <div class="layout">
+        <div class="board-column">
+          <div class="board-wrap">
+            <div id="board" class="board" aria-label="Chess board"></div>
+            <svg id="arrows" class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+          </div>
+          <div class="line-bar">
+            <button type="button" id="back" title="Back one move (left arrow)">←</button>
+            <button type="button" id="start" title="Back to the start">Start</button>
+            <ol id="line" class="line"></ol>
+          </div>
+        </div>
+
+        <div class="explore-column">
+          <h3 id="turn"></h3>
+          <p id="opening" class="opening"></p>
+          <table class="options">
+            <thead>
+              <tr><th>Move</th><th id="chance-head">Chance</th><th>Games</th><th title="Their score against what the ratings predicted, in points per 100 games, with a 95% range">Vs expected</th></tr>
+            </thead>
+            <tbody id="options"></tbody>
+          </table>
+          <p id="no-options" class="muted" hidden></p>
+
+          <div class="spots">
+            <div>
+              <h3>Weak spots</h3>
+              <ul id="weak" class="spot-list"></ul>
+            </div>
+            <div>
+              <h3>Strong spots</h3>
+              <ul id="strong" class="spot-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details class="panel reading">
+        <summary>Reading the numbers</summary>
+        <ul>
+          <li><b>Chance</b>, at their turn: how likely they are to play the move, from their own games and a neural network fine-tuned on them. These chances are well calibrated: of the moves it gives about 60%, about 60% are played.</li>
+          <li><b>Faced</b>, at their opponent's turn: how often their opponents played each reply. Only replies they faced in at least 3 games are shown.</li>
+          <li><b>Vs expected</b>: their score in the games that went that way, against what both players' ratings predicted, in points per 100 games, with a 95% range. It's shown only with at least 10 games.</li>
+          <li><b>Weak and strong spots</b> are lines where that whole range is below, or above, zero. A report checks dozens of lines, so about one in twenty can be luck: treat a spot as a lead to check, not a verdict.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="muted">
+    ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.
+  </footer>
+</body>
+</html>

@@ -214,3 +214,75 @@ def test_docstring_examples():
     import doctest
     result = doctest.testmod(fine_tuning)
     assert result.attempted and not result.failed
+
+
+def test_the_network_shipped_with_the_package_loads():
+    from chessscout.services.scouting import BUNDLED_NETWORK
+    net = fine_tuning.load_network(BUNDLED_NETWORK)
+    assert sum(p.numel() for p in net.parameters()) == 81_600  # the 32x4 network from Phase 3
+    assert NeuralPredictor(net).predict(Situation(chess.Board())).probabilities["e4"] > 0.2
+
+
+def test_the_personalised_predictor_learns_her_habit_from_all_her_games():
+    _, games = alice()  # she always opens 1. a4
+    net = untrained()
+    start = Situation(chess.Board())
+    untuned = NeuralPredictor(net).predict(start).probabilities["a4"]
+    settings = fine_tuning.FineTuneSettings(1e-2, 3, batch_size=4)
+    personal = fine_tuning.personalised_predictor(net, games, "alice", settings)
+    assert personal.name == "player history + fine-tuned network"
+    assert personal.predict(start).probabilities["a4"] > 0.9 > untuned
+    # Behind no history, the network alone: with no moves of hers, nothing is fine-tuned.
+    nobody = fine_tuning.personalised_predictor(net, games, "carol", settings)
+    assert nobody.predict(start).probabilities["a4"] == pytest.approx(untuned)
+
+
+def test_scout_command(monkeypatch, tmp_path, capsys):
+    from chessscout.services import games as game_service
+    _, games = alice()
+    asked = []
+
+    def download(username, max_games, speeds):
+        asked.append((username, max_games, speeds))
+        return games
+
+    monkeypatch.setattr(game_service, "download_user_games", download)
+    save_net(str(tmp_path / "net.pt"), untrained())
+    out = tmp_path / "report.json"
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["scout", "alice", "--network", str(tmp_path / "net.pt"), "--max-games", "50", "--max-plies", "4",
+                  "--out", str(out)])
+    assert exit_info.value.code == 0
+    assert asked == [("alice", 50, "ultraBullet,bullet,blitz,rapid,classical")]
+    printed = capsys.readouterr().out
+    assert "Downloading alice's games..." in printed and "Fine-tuning the network on them..." in printed
+    assert "Scouting report on alice: 20 games" in printed and "alice as White: 20 games" in printed
+    assert "s to download" in printed and "s to fine-tune" in printed
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["username"] == "alice" and saved["games"] == 20
+    assert saved["white"]["moves"][0]["move"] == "a4"  # her history: she always opens 1. a4
+    assert set(saved["seconds"]) == {"download", "fine-tune", "report"}
+
+
+@pytest.mark.parametrize("option, message", [(["not a name"], "Could not get the games"),
+                                             (["alice", "--max-plies", "30"], "--max-plies from 1 to 20"),
+                                             (["alice", "--network", "missing.pt"], "Could not load the network")])
+def test_scout_command_says_what_went_wrong(monkeypatch, tmp_path, capsys, option, message):
+    from chessscout.services import games as game_service
+    monkeypatch.setattr(game_service, "download_user_games", lambda username, max_games, speeds: [])
+    option = [str(tmp_path / o) if o == "missing.pt" else o for o in option]
+    if option[0] == "not a name":
+        monkeypatch.undo()  # the real download checks the name before asking Lichess
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["scout"] + option)
+    assert exit_info.value.code == 1
+    assert message in capsys.readouterr().err
+
+
+def test_scout_command_without_pytorch(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "chessscout.services.fine_tuning", None)
+    monkeypatch.delattr("chessscout.services.fine_tuning", raising=False)
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["scout", "alice"])
+    assert exit_info.value.code == 1
+    assert "needs PyTorch" in capsys.readouterr().err

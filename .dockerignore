@@ -1,0 +1,15 @@
+# Only pyproject.toml, README.md and src/ go into the image.
+.git
+.github
+.claude
+.venv
+.idea
+.pytest_cache
+**/__pycache__
+data
+evaluation
+latex-build
+tests
+docs
+dist
+build

@@ -708,6 +708,109 @@ What it means:
 
 This is a much smaller version of McIlroy-Young et al.'s fine-tuning of Maia: a network of 81,600 weights, players with hundreds of games rather than thousands, and only the first 20 plies.
 
+## The scouting report (Phase 5)
+
+Phase 5 turns the predictor into a product: enter a Lichess username, get a report. Step 1 is the report itself, in `services/scouting.py`, with `chessscout scout <username>` to print it. The API and web page come next and will serve the same report.
+
+**What it runs on.** The best predictor from Phase 4, the player's history leaning on the network fine-tuned on their games, never touches the popularity table. So the report needs only the network (350 KB, shipped in `resources/nets/` as `BUNDLED_NETWORK`) and the Lichess API, not the 514 MB moves table. `fine_tuning.personalised_predictor` builds it with the settings chosen on validation, kept as `TUNED` and `TUNED_STRENGTH` (learning rate 0.0001, 4 passes, strength 2). In the product, every one of the player's games is learned from, as there's nothing later to predict.
+
+**The tree.** For each colour, starting from the first move:
+
+- At the player's turn, their most likely moves: at most 3, each with a chance of at least 5%. A move they've never played can appear, if the fine-tuned network expects it.
+- At the opponent's turn, the replies the player actually faced: at most 4, each in at least 3 games. So every position the tree goes through is one the player has reached, and the report never guesses what their opponents do.
+- It stops at 10 plies, or where fewer than 3 games went that way.
+
+Lines are followed by move order, not by position. Two move orders reaching the same position are separate branches here, unlike in the explorer, because a report is read as lines.
+
+**How they score.** At every move, the player's points in the games that went that way are compared with the Elo expectation from both players' ratings at the time: `1 / (1 + 10^((opponent − player) / 400))`. The difference, in points per 100 games, says whether they did better or worse than their rating would predict. Comparing with the expectation, not the raw score, keeps a line from looking weak just because they played it against stronger opponents.
+
+- **The 95% range** is the mean difference ± 1.96 standard errors, from the spread of the games. It's given only with at least 10 games (`RANGE_GAMES`): with 3, the spread is unreliable and the range would look far surer than it is. In the first real report, one 3-game line showed "+52 (+45 to +59)".
+- **A weak spot** is a line with at least 10 games whose whole range is below zero; a strong spot, above. At most 5 of each per colour, worst (or best) first. A line that overlaps one already listed, inside it or containing it, is left out, so each spot is a separate finding.
+- **Some spots are luck.** A report checks dozens of lines, and about one 95% range in twenty misses by chance alone. So a spot is a lead to check, not a verdict. The report doesn't correct for this; a stricter level would hide real weaknesses in players with few games.
+
+**Speed.** On the development machine (21 November 2026), for two of the evaluation players with 500 games each:
+
+| Stage | Time |
+| ----- | ---- |
+| Download 500 games, none cached | 44 s |
+| Download, with earlier games cached | 3 to 22 s |
+| Fine-tune | 23 to 24 s |
+| Build the report | under 1 s |
+
+A first report takes about 70 seconds, most of it waiting on Lichess and fine-tuning. The API will need to build reports in the background, show progress, and keep the fine-tuned network and report for a while.
+
+Downloads default to every speed but correspondence (`DEFAULT_SPEEDS`), as in the evaluation; the PGN reader already leaves out variants such as Chess960.
+
+### The API
+
+`chessscout serve` runs the scouting API with FastAPI and uvicorn (the `web` extra, with `ml`). A report takes up to a minute, too long to hold a request open, so asking for one and getting it are separate calls:
+
+| Route | What it does |
+| ----- | ------------ |
+| `POST /api/reports/{username}` | Asks for a report: 202 while it's queued or being built, 200 once it's done. A bad username or speed is refused at once with 400, and a full queue with 503 and `Retry-After: 120`. |
+| `GET /api/reports/{username}` | The report's state (`queued`, then `download`, `fine-tune`, `report`, and `done` or `failed`), its place in the queue, any error, and the report itself when done. 404 if it was never asked for. |
+| `GET /api/health` | `ok`, and how many reports are waiting. |
+
+Both report routes take `?speeds=blitz,rapid`, for example. FastAPI also serves its generated documentation at `/docs`.
+
+**The queue** is `services/report_jobs.py`, which knows nothing of FastAPI:
+
+- **One report at a time,** built by a single worker thread. Fine-tuning keeps both cores of the development machine busy, so two at once would each take about twice as long, and Lichess asks API clients to make one request at a time.
+- **Reports are kept for 6 hours.** Asking again for the same player and speeds in that time returns the same job, whether it's waiting, being built or done, so a page that polls, or two people scouting the same player, never builds it twice. Names are matched ignoring case, as on Lichess, and speeds in a fixed order.
+- **A failed job is kept** with its error, such as Lichess's 404 for an unknown player, and asking again tries once more.
+- **At most 20 waiting.** Beyond that, the API asks the caller to come back later, rather than promising a report an hour away.
+- **Only in memory.** A restart loses the queue and the reports. Downloaded games stay cached on disk, so rebuilding a report after a restart skips most of the download.
+
+**Measured on the development machine** (21 November 2026), asking for two evaluation players' reports at once, with most of their games cached:
+
+| | First player | Second player |
+| - | ------------ | ------------- |
+| Waited in the queue | 0 s | 27 s |
+| Download | 3 s | 10 s |
+| Fine-tune | 23 s | 20 s |
+| Build the report | 1 s | 1 s |
+| Done after | 27 s | 57 s |
+| Response with the report | 74 KB | 76 KB |
+
+Asking for the first player again returned the kept report straight away.
+
+### The web page
+
+`chessscout serve` also serves a page at `/`, from `interfaces/web/static/` (`index.html`, `style.css`, `app.js`). It's plain HTML, CSS and JavaScript: no framework, no build step, and nothing loaded from another site, so it works offline and needs no second server.
+
+- **Asking:** a username box and a choice of speeds. While the report is built, the page polls every 1.5 seconds and ticks off the stages (waiting, downloading, fine-tuning, building), with its place in the queue. Errors from the API, such as Lichess's 404 for an unknown player, are shown as they come.
+- **The report:** a tab for each colour, opening on the one they've played more, with their games, rating and score against the ratings' prediction. A board shows the current position, with an arrow for each move on offer, thicker and stronger the likelier it is: green for the player's moves, grey for the replies they've faced. Beside it, a table of those moves with their chance, games and score; clicking a row plays it. A line of the moves so far, with back (or the left arrow key) and start, walks back.
+- **Spots:** the weak and strong spots are listed under the table; clicking one goes to that line on the board.
+- **Sharing:** the address becomes `/?u=<username>&speeds=…`, and opening it scouts straight away, or shows the kept report at once.
+
+**No rules of chess in the page.** Each move in the report now carries its squares (`uci`, e.g. `e2e4`) and the position after it (`fen`), worked out by python-chess on the server. The page only draws a FEN and an arrow between two squares. That keeps the JavaScript small, and it can't disagree with the server about the rules. The extra fields add 30% to a report: one player's went from 73 KB to 95 KB.
+
+**Safety.** Names in the report come from Lichess, so the page only ever sets text, never HTML.
+
+**Checked in a browser** (22 November 2026), on an evaluation player's report: the progress steps, both colours with the board turned for Black, clicking moves and spots, the shared link, a phone-width screen (375 px, no sideways scrolling), dark mode, and an unknown player's error. The console showed no errors. The JavaScript itself has no automated tests yet; the Python tests check that the page and its files are served, and that the report carries each position.
+
+### The public demo
+
+**The image.** The `Dockerfile` builds the page and API on Python 3.12 slim, with the CPU-only build of PyTorch, running as an ordinary user (uid 1000) on port 7860. Only `pyproject.toml`, `README.md` and `src/` go in (see `.dockerignore`).
+
+**The network ships with the package.** It used to live only in `data/nets/`, which git ignores, so a fresh clone or an image had none. A byte-for-byte copy (350 KB) is now in `src/chessscout/resources/nets/`, as `scouting.BUNDLED_NETWORK`, and `scout`, `serve` and `fine-tune` use it by default.
+
+**Measured with Docker on the development machine** (22 November 2026):
+
+| | |
+| - | - |
+| Build, from nothing | 5 min 40 s |
+| Image size | 1.89 GB, of which PyTorch is 809 MB installed |
+| Ready to answer after starting | 4.5 s |
+| Memory, after a report | 286 MB |
+| A first report, with nothing cached | 60 s: 44 s downloading 500 games, 15 s fine-tuning, 0.4 s building it |
+
+Fine-tuning took 15 s in the container, against 23 s directly on Windows; the container's Linux machine was given 4 CPUs. How fast it runs on the host depends on the hardware it gets.
+
+**Hugging Face Spaces.** A Space is its own git repository, which needs a README with a settings header and won't take binary files, such as the network, through a plain `git push`. So `deploy/huggingface_space.py` stages only what the image needs, gives it the Space's README (the project's goes in as `PROJECT.md`), and uploads it with `huggingface_hub`, which handles binary files. The project's README is untouched. The "Deploy to Hugging Face" workflow (`.github/workflows/deploy.yml`) runs it by hand from GitHub's Actions tab, with a token kept as a repository secret. The staged files were built with Docker as a check, and the network was in the image. The upload itself needs an account, so it hasn't been run.
+
+**What a public demo changes.** Anyone can now ask for a report, so the limits matter more: reports are built one at a time, at most 20 wait, and Lichess's own rate limits (HTTP 429) come back to the page as an error. Downloaded games are cached on the Space's disk, which is reset when the Space restarts, so the first report on a player after a restart downloads everything again.
+
 ## Open questions for Phase 1
 
 - How many games and what ply limit give enough data at a reasonable size?
