@@ -271,7 +271,7 @@ function fail(message) {
 }
 
 function showOnly(id) {
-  for (const section of ["intro", "progress", "problem", "report"]) {
+  for (const section of ["progress", "problem", "report"]) {
     $(section).hidden = section !== id;
   }
 }
@@ -573,31 +573,33 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tabs button").forEach((tab) => {
     tab.addEventListener("click", () => setColour(tab.dataset.colour));
   });
-  // "How it works" brings back the explanation, which a report hides, or hides it again.
-  $("how-link").addEventListener("click", (event) => {
-    event.preventDefault();
-    const intro = $("intro");
-    if (!intro.hidden && !$("report").hidden) {
-      intro.hidden = true;
-      return;
-    }
-    intro.hidden = false;
-    intro.scrollIntoView({ behavior: "smooth", block: "start" });
+  // "About" and "How it works" open on top of the page. Esc, the ×, or a click outside closes them.
+  // #about or #how-it-works in the address opens one straight away.
+  for (const [link, id] of [["about-link", "about"], ["how-link", "intro"]]) {
+    const dialog = $(id);
+    $(link).addEventListener("click", (event) => {
+      event.preventDefault();
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    });
+    // A click on the dimmed page around it closes it. The dialog's own padding counts as inside.
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right &&
+        event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) dialog.close();
+    });
+  }
+  // The About contents list scrolls the write-up to a section, without changing the address.
+  document.querySelectorAll(".about-toc a").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      document.querySelector(link.getAttribute("href")).scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   });
-  // "About" shows the project's write-up, or hides it again. #about in the address opens it.
-  const showAbout = (open) => {
-    $("about").hidden = !open;
-    if (open) $("about").scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  $("about-link").addEventListener("click", (event) => {
-    event.preventDefault();
-    showAbout($("about").hidden);
-  });
-  $("about-close").addEventListener("click", () => {
-    showAbout(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-  if (location.hash === "#about") showAbout(true);
+  if (location.hash === "#about") $("about").showModal();
+  if (location.hash === "#how-it-works") $("intro").showModal();
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
   document.addEventListener("keydown", (event) => {
