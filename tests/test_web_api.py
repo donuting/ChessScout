@@ -37,7 +37,7 @@ def test_the_page_is_served(setup):
     client, _, _ = setup
     page = client.get("/")
     assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
-    assert '<script src="/static/app.js" defer></script>' in page.text
+    assert '<script src="static/app.js" defer></script>' in page.text
     script = client.get("/static/app.js")
     assert script.status_code == 200 and "/api/reports/" in script.text
     assert client.get("/static/style.css").status_code == 200

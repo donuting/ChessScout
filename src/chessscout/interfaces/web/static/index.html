@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ChessScout</title>
   <meta name="description" content="Scout a Lichess player's openings: what they'll likely play, and where they do badly.">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="static/style.css">
+  <script src="static/app.js" defer></script>
 </head>
 <body>
   <header class="top">
@@ -20,7 +20,7 @@
         <input id="username" name="u" required minlength="2" maxlength="30" pattern="[A-Za-z0-9_\-]{2,30}"
                placeholder="their username" spellcheck="false">
       </label>
-      <label class="field">
+      <label class="field" id="speeds-field">
         <span>Speeds</span>
         <select id="speeds" name="speeds">
           <option value="">All but correspondence</option>
@@ -36,6 +36,13 @@
   </header>
 
   <main>
+    <section id="demo" class="panel demo" hidden>
+      <p><b>This is a static demo.</b> Its reports were built ahead of time, on these players:</p>
+      <ul id="demo-players" class="demo-players"></ul>
+      <p class="muted">To scout anyone, run ChessScout yourself: it takes one command, and the
+        <a id="demo-source" href="https://github.com/donuting/ChessScout">source on GitHub</a> says how.</p>
+    </section>
+
     <section id="intro" class="panel intro">
       <h2>How it works</h2>
       <ol>
@@ -122,6 +129,7 @@
 
   <footer class="muted">
     ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.
+    <a href="https://github.com/donuting/ChessScout">Source, method and measured results.</a>
   </footer>
 </body>
 </html>

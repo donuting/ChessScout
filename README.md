@@ -4,6 +4,8 @@ Explore how chess openings are really played. Load a set of games, then walk thr
 
 Today this is a command-line explorer. It's the foundation for an opponent-scouting tool (see [Roadmap](#roadmap)).
 
+**Live demo:** [donuting.github.io/ChessScout](https://donuting.github.io/ChessScout/): scouting reports on a few well-known players, built ahead of time (see [The static demo](#the-static-demo)).
+
 ## Features
 
 - **Built from real games, organised by position.** Different move orders that reach the same position (`1. d4 Nf6 2. c4` and `1. c4 Nf6 2. d4`) are treated as one position, so its statistics combine every game that got there.
@@ -170,6 +172,18 @@ To put it online, any Linux server with Docker will do. An [Oracle Cloud](https:
 4. **Deploy from GitHub later.** Under the repository's **Settings → Secrets and variables → Actions**, add the secret `DEPLOY_SSH_KEY` (the whole private key file) and the variable `DEPLOY_HOST` (the IP). Then **Actions → Deploy → Run workflow** pulls the latest code on the server and rebuilds it. On the server itself, `~/chessscout/deploy/update.sh` does the same.
 
 The demo runs with [Caddy](https://caddyserver.com) in front of it (see `deploy/compose.yaml`). For HTTPS, point a domain at the IP (a free one from [DuckDNS](https://www.duckdns.org) works), put `SITE_ADDRESS=<the domain>` in `~/chessscout/deploy/.env`, and run `update.sh` again: Caddy gets and renews the certificate itself. `LICHESS_TOKEN=...` in the same file gives a higher Lichess rate limit. Oracle may reclaim an Always Free VM that stays almost idle for a week; upgrading the account to pay-as-you-go stops that, and the free resources stay free. See [The public demo](docs/architecture.md#the-public-demo).
+
+### The static demo
+
+The [live demo](https://donuting.github.io/ChessScout/) is the same page without a server: reports on a few players are made ahead of time, and GitHub Pages serves them. It can't scout anyone new, but it never sleeps and costs nothing.
+
+```
+python deploy/static_site.py scout DrNykterstein Fins    # make or refresh reports (needs the ml extra)
+python deploy/static_site.py build --out _site           # put the site together (needs only Python)
+python -m http.server -d _site                           # look at it on http://localhost:8000
+```
+
+The reports are kept in `demo/reports/`. On every push to `main`, the **Static demo** workflow builds the site and publishes it. It needs **Settings → Pages → Build and deployment → Source: GitHub Actions** set once, and GitHub Pages needs the repository to be public (or a paid plan).
 
 ## Building the moves table
 
