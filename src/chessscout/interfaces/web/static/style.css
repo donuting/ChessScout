@@ -113,13 +113,50 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .panel h2 { margin-top: 0; font-size: 1.15rem; }
 .intro ol { padding-left: 1.25rem; }
 .about { line-height: 1.55; }
-.about h2 { margin-bottom: 4px; }
-.about h3 { font-size: 1.1rem; margin: 12px 0 6px; }
-.about h4 { font-size: 1rem; margin: 22px 0 6px; }
+.modal {
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 20px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+.modal::backdrop { background: rgba(15, 18, 22, 0.55); }
+.modal h2 { margin: 0 40px 10px 0; font-size: 1.2rem; }
+.modal-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  margin: -6px -10px 0 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+  border-radius: 50%;
+}
+.intro { width: min(600px, calc(100vw - 24px)); }
+.about { width: min(1040px, calc(100vw - 24px)); }
+.about-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 32px; align-items: start; }
+.about-body { grid-column: 1; grid-row: 1; }
+.about-body > h3:first-child { margin-top: 4px; }
+.about h3 { font-size: 1.05rem; margin: 26px 0 6px; scroll-margin-top: 12px; }
+.about-toc { grid-column: 2; grid-row: 1; position: sticky; top: 44px; font-size: 0.88rem; border-left: 1px solid var(--line); padding-left: 16px; }
+.about-toc .toc-title { margin: 0 0 6px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.about-toc ol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.about-toc a { color: var(--text); text-decoration: none; }
+.about-toc a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .about-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .about-toc { grid-column: 1; position: static; border-left: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .about-body { grid-row: 2; }
+}
 .about ul, .about ol { padding-left: 1.25rem; }
 .about li { margin: 4px 0; }
 .about code { font-size: 0.9em; }
-.about-note { font-size: 0.85rem; margin-top: 0; }
 .about-table { overflow-x: auto; margin: 10px 0; }
 .about-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 .about-table th, .about-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
