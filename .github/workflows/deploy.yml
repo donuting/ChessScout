@@ -1,23 +1,32 @@
-name: Deploy to Hugging Face
+name: Deploy
 
-# Run by hand, from the Actions tab: it uploads the current code to the Hugging Face Space,
-# which then rebuilds itself from the Dockerfile.
+# Run by hand, from the Actions tab: it logs in to the demo server over SSH and runs
+# deploy/update.sh there, which pulls this branch and rebuilds the demo.
 #
 # Needs, in the repository's settings (Secrets and variables > Actions):
-# - the secret HF_TOKEN: a Hugging Face token with write access to the Space
-# - the variable HF_SPACE: the Space, as <user>/<name>
+# - the secret DEPLOY_SSH_KEY: a private SSH key the server accepts (the whole file)
+# - the variable DEPLOY_HOST: the server's public IP address or domain
+# - the variable DEPLOY_USER, optional: the user to log in as (default: ubuntu)
 on:
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install "huggingface_hub>=0.25"
-      - run: python deploy/huggingface_space.py "${{ vars.HF_SPACE }}" --repository "${{ github.repository }}"
+      - name: Set up the SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      - name: Update the server
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "$DEPLOY_USER@$DEPLOY_HOST" "~/chessscout/deploy/update.sh '$BRANCH'"
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+          BRANCH: ${{ github.ref_name }}
