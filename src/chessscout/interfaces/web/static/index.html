@@ -25,6 +25,7 @@
           </g>
         </svg>ChessScout</h1>
       <p>What a Lichess player is likely to play in the opening, and where they do badly.</p>
+      <p class="how">How to use it: pick a player, then click the moves beside the board to step through their openings.</p>
     </div>
     <form id="scout" class="ask" autocomplete="off">
       <label class="field">
@@ -136,6 +137,7 @@
           <li><b>Faced</b>, at their opponent's turn: how often their opponents played each reply. Only replies they faced in at least 3 games are shown.</li>
           <li><b>Vs expected</b>: their score in the games that went that way, against what both players' ratings predicted, in points per 100 games, with a 95% range. It's shown only with at least 10 games.</li>
           <li><b>Weak and strong spots</b> are lines where that whole range is below, or above, zero. A report checks dozens of lines, so about one in twenty can be luck: treat a spot as a lead to check, not a verdict.</li>
+          <li>When no line is clear, the three that lean that way the most are shown instead, marked with a dashed edge. Their range still crosses zero, so they may well be luck.</li>
         </ul>
       </details>
     </section>

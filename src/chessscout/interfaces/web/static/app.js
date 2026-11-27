@@ -301,16 +301,51 @@ function showLine() {
   $("start").disabled = page.path.length === 0;
 }
 
+// When no line is clearly weak (or strong), the lines that lean that way the most, so there is
+// always something to look at. They're marked as not clear: their 95% range still crosses zero.
+const SPOT_GAMES = 10;
+const LEANING = 3;
+
+function leaningSpots(side, weak) {
+  const found = [];
+  const visit = (nodes, line) => {
+    for (const node of nodes) {
+      const longer = [...line, node.move];
+      const p = node.performance;
+      if (p && p.low !== null && p.games >= SPOT_GAMES && (weak ? p.difference < 0 : p.difference > 0)) {
+        found.push({ line: longer, opening: node.opening, performance: p });
+      }
+      visit(node.children, longer);
+    }
+  };
+  visit(side.moves, []);
+  found.sort((a, b) => (weak ? a.performance.difference - b.performance.difference
+                              : b.performance.difference - a.performance.difference));
+  const chosen = [];
+  const overlaps = (a, b) => a.slice(0, b.length).join() === b.join() || b.slice(0, a.length).join() === a.join();
+  for (const spot of found) {
+    if (chosen.some((c) => overlaps(spot.line, c.line))) continue;
+    chosen.push(spot);
+    if (chosen.length === LEANING) break;
+  }
+  return chosen;
+}
+
 function showSpots(side) {
   for (const [id, spots, kind] of [["weak", side.weak_spots, "weak"], ["strong", side.strong_spots, "strong"]]) {
     const list = $(id);
     list.className = `spot-list ${kind}-list`;
     list.replaceChildren();
-    if (!spots.length) {
-      list.append(el("li", { class: "none", text: "None clear." }));
+    const leaning = spots.length ? [] : leaningSpots(side, kind === "weak");
+    if (!spots.length && !leaning.length) {
+      list.append(el("li", { class: "none", text: "None yet: no line has enough games." }));
       continue;
     }
-    for (const spot of spots) {
+    if (leaning.length) {
+      list.append(el("li", { class: "spot-note muted",
+        text: `None clear yet. These lean ${kind === "weak" ? "worst" : "best"}, but could still be luck:` }));
+    }
+    for (const spot of spots.length ? spots : leaning) {
       const p = spot.performance;
       const vs = vsExpected(p);
       const button = el("button", { type: "button", title: "Show this line", onclick: () => walk(spot.line) },
@@ -318,7 +353,7 @@ function showSpots(side) {
         el("span", { class: "spot-name", text: spot.opening || "" }),
         el("span", { class: "spot-stats",
           text: `${p.games} games, scored ${percent(p.score)} vs ${percent(p.expected)} expected: ${vs.text}` }));
-      list.append(el("li", {}, button));
+      list.append(el("li", { class: spots.length ? "" : "leaning" }, button));
     }
   }
 }
