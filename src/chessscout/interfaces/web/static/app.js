@@ -1,7 +1,13 @@
 // The ChessScout page: ask the API for a report, follow its progress, then let the reader walk
 // through the player's likely moves on a board. No libraries: the report gives each move's
 // squares (uci) and the position after it (fen), so the page needs no rules of chess.
+//
+// The static demo (deploy/static_site.py) has no API: it sets window.CHESSSCOUT_DEMO to the
+// players whose reports it was built with, and the page reads their reports from files instead.
 "use strict";
+
+// {players: [{username, file, scouted}]} in the static demo, null with the API.
+const DEMO = window.CHESSSCOUT_DEMO || null;
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const POLL_MS = 1500;
@@ -75,6 +81,7 @@ async function callApi(method, url) {
 }
 
 async function scout(username, speeds) {
+  if (DEMO) return showDemoReport(username);
   stopPolling();
   showOnly("progress");
   $("go").disabled = true;
@@ -112,6 +119,42 @@ function follow(status, username, speeds) {
   }, POLL_MS);
 }
 
+// ---------------------------------------------------------------- the static demo
+
+function demoPlayer(username) {
+  return DEMO.players.find((player) => player.username.toLowerCase() === username.toLowerCase());
+}
+
+async function showDemoReport(username) {
+  const player = demoPlayer(username);
+  if (!player) {
+    const names = DEMO.players.map((p) => p.username).join(", ");
+    fail(`This static demo only has reports on ${names}. To scout ${username}, run ChessScout yourself: ` +
+      "the source on GitHub says how.");
+    return;
+  }
+  history.replaceState(null, "", `?${new URLSearchParams({ u: player.username })}`);
+  $("username").value = player.username;
+  try {
+    const response = await fetch(player.file);
+    if (!response.ok) throw new Error(`The report on ${player.username} couldn't be loaded (${response.status}).`);
+    showReport(await response.json(), player.scouted);
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
+function setUpDemo() {
+  $("demo").hidden = false;
+  $("speeds-field").hidden = true;
+  $("username").placeholder = "a player below";
+  const list = $("demo-players");
+  for (const player of DEMO.players) {
+    list.append(el("li", {}, el("button", { type: "button", text: player.username,
+      onclick: () => showDemoReport(player.username) })));
+  }
+}
+
 function stopPolling() {
   if (page.polling) clearTimeout(page.polling);
   page.polling = null;
@@ -143,14 +186,14 @@ function showOnly(id) {
 
 // ---------------------------------------------------------------- the report
 
-function showReport(report) {
+function showReport(report, scouted = null) {
   page.report = report;
   page.path = [];
   $("report-title").textContent = report.username;
   const seconds = Object.values(report.seconds || {}).reduce((a, b) => a + b, 0);
   const speeds = report.speeds ? report.speeds.replaceAll(",", ", ") : "every speed";
   $("report-meta").textContent = `${report.games} recent games (${speeds})` +
-    (seconds ? `, scouted in ${Math.round(seconds)} s` : "") + ".";
+    (scouted ? `, scouted on ${scouted}` : seconds ? `, scouted in ${Math.round(seconds)} s` : "") + ".";
   // Show the colour they've played more as, first.
   setColour(report.black.games > report.white.games ? "black" : "white");
   showOnly("report");
@@ -370,6 +413,7 @@ function drawArrows(options, theirTurn, flipped) {
 // ---------------------------------------------------------------- wiring up
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (DEMO) setUpDemo();
   $("scout").addEventListener("submit", (event) => {
     event.preventDefault();
     const username = $("username").value.trim();
