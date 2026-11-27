@@ -129,7 +129,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "b1c3",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.6581140570622337,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "cxd5",
@@ -148,7 +154,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 2,
+                                  "value": 0.602435860580461,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "Bg5",
@@ -167,11 +179,23 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "c1g5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.5513469434902709,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "e7e6",
-                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 11,
+                              "value": 0.6041144894869315,
+                              "low": 0.5434566860930958,
+                              "high": 0.6647722928807671
+                            }
                           },
                           {
                             "move": "c6",
@@ -254,31 +278,73 @@
                                             "opening": "Zukertort Opening",
                                             "children": [],
                                             "uci": "b8c6",
-                                            "fen": "r1bqkb1r/pp2pppp/2n2n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 2 6"
+                                            "fen": "r1bqkb1r/pp2pppp/2n2n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 2 6",
+                                            "position": {
+                                              "games": 6,
+                                              "value": 0.6674147629700641,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "b1c3",
-                                        "fen": "rnbqkb1r/pp2pppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 5"
+                                        "fen": "rnbqkb1r/pp2pppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 5",
+                                        "position": {
+                                          "games": 8,
+                                          "value": 0.6547546157182731,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "c6d5",
-                                    "fen": "rnbqkb1r/pp2pppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqkb1r/pp2pppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5",
+                                    "position": {
+                                      "games": 8,
+                                      "value": 0.6547546157182731,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 9,
+                                  "value": 0.6827974709124583,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "c7c6",
-                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 9,
+                              "value": 0.6827974709124583,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "c2c4",
-                        "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 23,
+                          "value": 0.6461707232378501,
+                          "low": 0.5943991654998579,
+                          "high": 0.6979422809758422
+                        }
                       }
                     ],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 23,
+                      "value": 0.6461707232378501,
+                      "low": 0.5943991654998579,
+                      "high": 0.6979422809758422
+                    }
                   },
                   {
                     "move": "e6",
@@ -345,7 +411,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "b1c3",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 2 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 2 4",
+                                "position": {
+                                  "games": 2,
+                                  "value": 0.525746183355662,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "cxd5",
@@ -396,15 +468,33 @@
                                         "opening": "Zukertort Opening",
                                         "children": [],
                                         "uci": "b1c3",
-                                        "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 5"
+                                        "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 5",
+                                        "position": {
+                                          "games": 4,
+                                          "value": 0.6232296056078572,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "e6d5",
-                                    "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5",
+                                    "position": {
+                                      "games": 4,
+                                      "value": 0.6232296056078572,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.6232296056078572,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "Bg5",
@@ -416,19 +506,38 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "c1g5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 2 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 2 4",
+                                "position": null
                               }
                             ],
                             "uci": "g8f6",
-                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 1 4"
+                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 1 4",
+                            "position": {
+                              "games": 6,
+                              "value": 0.5907351315237922,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "c2c4",
-                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 9,
+                          "value": 0.6058778521890023,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "e7e6",
-                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 9,
+                      "value": 0.6058778521890023,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c6",
@@ -463,11 +572,23 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "c2c4",
-                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.6634075188999007,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.6634075188999007,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c5",
@@ -502,7 +623,13 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "c2c4",
-                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 3,
+                          "value": 0.7095369258540258,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "c3",
@@ -514,19 +641,38 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "c2c3",
-                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P4/2P2N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P4/2P2N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": null
                       }
                     ],
                     "uci": "c7c5",
-                    "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.7095369258540258,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 48,
+                  "value": 0.6557955971404462,
+                  "low": 0.6132350525585508,
+                  "high": 0.6983561417223416
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 50,
+              "value": 0.655752450869803,
+              "low": 0.6138004457223818,
+              "high": 0.6977044560172243
+            }
           },
           {
             "move": "Nf6",
@@ -673,19 +819,43 @@
                                             "opening": "Zukertort Opening",
                                             "children": [],
                                             "uci": "e8g8",
-                                            "fen": "rnbq1rk1/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R w KQ - 1 6"
+                                            "fen": "rnbq1rk1/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R w KQ - 1 6",
+                                            "position": {
+                                              "games": 5,
+                                              "value": 0.5276181473343416,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "d2d4",
-                                        "fen": "rnbqk2r/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R b KQkq - 0 5"
+                                        "fen": "rnbqk2r/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R b KQkq - 0 5",
+                                        "position": {
+                                          "games": 6,
+                                          "value": 0.5457447238859063,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "d7d6",
-                                    "fen": "rnbqk2r/ppp1ppbp/3p1np1/8/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqk2r/ppp1ppbp/3p1np1/8/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R w KQkq - 0 5",
+                                    "position": {
+                                      "games": 6,
+                                      "value": 0.5457447238859063,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "e2e4",
-                                "fen": "rnbqk2r/ppppppbp/5np1/8/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqk2r/ppppppbp/5np1/8/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 7,
+                                  "value": 0.5233058312092408,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "d4",
@@ -697,11 +867,18 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "d2d4",
-                                "fen": "rnbqk2r/ppppppbp/5np1/8/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqk2r/ppppppbp/5np1/8/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": null
                               }
                             ],
                             "uci": "f8g7",
-                            "fen": "rnbqk2r/ppppppbp/5np1/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 2 4"
+                            "fen": "rnbqk2r/ppppppbp/5np1/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 2 4",
+                            "position": {
+                              "games": 7,
+                              "value": 0.5233058312092408,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "d5",
@@ -784,19 +961,43 @@
                                             "opening": "Zukertort Opening",
                                             "children": [],
                                             "uci": "d5c3",
-                                            "fen": "rnbqkb1r/ppp1pp1p/6p1/8/4P3/2n2N2/PP1P1PPP/R1BQKB1R w KQkq - 0 6"
+                                            "fen": "rnbqkb1r/ppp1pp1p/6p1/8/4P3/2n2N2/PP1P1PPP/R1BQKB1R w KQkq - 0 6",
+                                            "position": {
+                                              "games": 6,
+                                              "value": 0.6507565230647074,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "e2e4",
-                                        "fen": "rnbqkb1r/ppp1pp1p/6p1/3n4/4P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 5"
+                                        "fen": "rnbqkb1r/ppp1pp1p/6p1/3n4/4P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 5",
+                                        "position": {
+                                          "games": 6,
+                                          "value": 0.6507565230647074,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "f6d5",
-                                    "fen": "rnbqkb1r/ppp1pp1p/6p1/3n4/8/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqkb1r/ppp1pp1p/6p1/3n4/8/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 5",
+                                    "position": {
+                                      "games": 6,
+                                      "value": 0.6507565230647074,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/ppp1pp1p/5np1/3P4/8/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp1pp1p/5np1/3P4/8/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 6,
+                                  "value": 0.6507565230647074,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "d4",
@@ -808,15 +1009,28 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "d2d4",
-                                "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": null
                               }
                             ],
                             "uci": "d7d5",
-                            "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 6,
+                              "value": 0.6507565230647074,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 14,
+                          "value": 0.5878598637621497,
+                          "low": 0.535386409821318,
+                          "high": 0.6403333177029814
+                        }
                       },
                       {
                         "move": "g3",
@@ -835,11 +1049,23 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "g2g3",
-                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/5NP1/PP1PPP1P/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/5NP1/PP1PPP1P/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 1,
+                          "value": 0.6095763271311208,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "g7g6",
-                    "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppppp1p/5np1/8/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 15,
+                      "value": 0.5893076279867479,
+                      "low": 0.5403751541622626,
+                      "high": 0.6382401018112331
+                    }
                   },
                   {
                     "move": "e6",
@@ -906,7 +1132,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "d2d4",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 6,
+                                  "value": 0.646626757413875,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "e3",
@@ -918,7 +1150,8 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "e2e3",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2P5/2N1PN2/PP1P1PPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2P5/2N1PN2/PP1P1PPP/R1BQKB1R b KQkq - 0 4",
+                                "position": null
                               },
                               {
                                 "move": "cxd5",
@@ -930,15 +1163,28 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/8/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/8/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": null
                               }
                             ],
                             "uci": "d7d5",
-                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 6,
+                              "value": 0.646626757413875,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 8,
+                          "value": 0.7053785382438426,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "d4",
@@ -957,11 +1203,23 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "d2d4",
-                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 1,
+                          "value": 0.6156928792462818,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "e7e6",
-                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 9,
+                      "value": 0.6954134650218914,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c5",
@@ -1028,7 +1286,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "g2g3",
-                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P5/2N2NP1/PP1PPP1P/R1BQKB1R b KQkq - 0 4"
+                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P5/2N2NP1/PP1PPP1P/R1BQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.5589002703417604,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "d4",
@@ -1047,7 +1311,13 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "d2d4",
-                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 1,
+                                  "value": 0.5513672504375507,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "e4",
@@ -1059,15 +1329,28 @@
                                 "opening": "Zukertort Opening",
                                 "children": [],
                                 "uci": "e2e4",
-                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 4"
+                                "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P1P3/2N2N2/PP1P1PPP/R1BQKB1R b KQkq - 0 4",
+                                "position": null
                               }
                             ],
                             "uci": "b8c6",
-                            "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 2 4"
+                            "fen": "r1bqkb1r/pp1ppppp/2n2n2/2p5/2P5/2N2N2/PP1PPPPP/R1BQKB1R w KQkq - 2 4",
+                            "position": {
+                              "games": 4,
+                              "value": 0.5570170153657079,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/2N2N2/PP1PPPPP/R1BQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.5570170153657079,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "g3",
@@ -1079,15 +1362,28 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "g2g3",
-                        "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/5NP1/PP1PPP1P/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/5NP1/PP1PPP1P/RNBQKB1R b KQkq - 0 3",
+                        "position": null
                       }
                     ],
                     "uci": "c7c5",
-                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2P5/5N2/PP1PPPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.5570170153657079,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "c2c4",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 32,
+                  "value": 0.6340967371103172,
+                  "low": 0.586140602982602,
+                  "high": 0.6820528712380325
+                }
               },
               {
                 "move": "d4",
@@ -1138,7 +1434,13 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "c2c4",
-                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/pppppp1p/5np1/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 2,
+                          "value": 0.5562748375691009,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "Nc3",
@@ -1157,7 +1459,13 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "b1c3",
-                        "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/2N2N2/PPP1PPPP/R1BQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/2N2N2/PPP1PPPP/R1BQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 1,
+                          "value": 0.5586421525846197,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "Bg5",
@@ -1169,19 +1477,38 @@
                         "opening": "Zukertort Opening",
                         "children": [],
                         "uci": "c1g5",
-                        "fen": "rnbqkb1r/pppppp1p/5np1/6B1/3P4/5N2/PPP1PPPP/RN1QKB1R b KQkq - 1 3"
+                        "fen": "rnbqkb1r/pppppp1p/5np1/6B1/3P4/5N2/PPP1PPPP/RN1QKB1R b KQkq - 1 3",
+                        "position": null
                       }
                     ],
                     "uci": "g7g6",
-                    "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.5570639425742739,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "d2d4",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 6,
+                  "value": 0.5446003047706299,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "g8f6",
-            "fen": "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 2"
+            "fen": "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 2",
+            "position": {
+              "games": 39,
+              "value": 0.6170784883003565,
+              "low": 0.5759253377885957,
+              "high": 0.6582316388121173
+            }
           },
           {
             "move": "e6",
@@ -1280,19 +1607,43 @@
                                 "opening": "Zukertort Opening: Queen's Gambit Invitation",
                                 "children": [],
                                 "uci": "c4d5",
-                                "fen": "rnbqkbnr/pp3ppp/4p3/2pP4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkbnr/pp3ppp/4p3/2pP4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.7551672867847138,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "c7c5",
-                            "fen": "rnbqkbnr/pp3ppp/4p3/2pp4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkbnr/pp3ppp/4p3/2pp4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 3,
+                              "value": 0.7551672867847138,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "c2c4",
-                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 6,
+                          "value": 0.6735721864485723,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "d7d5",
-                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 6,
+                      "value": 0.6735721864485723,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Be7",
@@ -1327,11 +1678,23 @@
                         "opening": "Zukertort Opening: Queen's Gambit Invitation",
                         "children": [],
                         "uci": "c2c4",
-                        "fen": "rnbqk1nr/ppppbppp/4p3/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqk1nr/ppppbppp/4p3/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.8177535160180229,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "f8e7",
-                    "fen": "rnbqk1nr/ppppbppp/4p3/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rnbqk1nr/ppppbppp/4p3/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.8177535160180229,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Nf6",
@@ -1398,7 +1761,13 @@
                                 "opening": "Zukertort Opening: Queen's Gambit Invitation",
                                 "children": [],
                                 "uci": "b1c3",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 1 4",
+                                "position": {
+                                  "games": 2,
+                                  "value": 0.5119644756166626,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "cxd5",
@@ -1417,7 +1786,13 @@
                                 "opening": "Zukertort Opening: Queen's Gambit Invitation",
                                 "children": [],
                                 "uci": "c4d5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3P4/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 2,
+                                  "value": 0.7413869322632188,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "Bg5",
@@ -1429,23 +1804,48 @@
                                 "opening": "Zukertort Opening: Queen's Gambit Invitation",
                                 "children": [],
                                 "uci": "c1g5",
-                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 4"
+                                "fen": "rnbqkb1r/ppp2ppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R b KQkq - 1 4",
+                                "position": null
                               }
                             ],
                             "uci": "d7d5",
-                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 4,
+                              "value": 0.6266757039399407,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "c2c4",
-                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.6266757039399407,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.6266757039399407,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/pppp1ppp/4p3/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/pppp1ppp/4p3/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 17,
+                  "value": 0.6712334042098571,
+                  "low": 0.5902069092081719,
+                  "high": 0.7522598992115423
+                }
               },
               {
                 "move": "c4",
@@ -1464,11 +1864,23 @@
                 "opening": "Zukertort Opening: Queen's Gambit Invitation",
                 "children": [],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/pppp1ppp/4p3/8/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/pppp1ppp/4p3/8/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.7313584554765282,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "e7e6",
-            "fen": "rnbqkbnr/pppp1ppp/4p3/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/pppp1ppp/4p3/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 18,
+              "value": 0.6745736848357833,
+              "low": 0.5979011443869169,
+              "high": 0.7512462252846497
+            }
           },
           {
             "move": "c5",
@@ -1567,23 +1979,53 @@
                                 "opening": "Zukertort Opening: Sicilian Invitation",
                                 "children": [],
                                 "uci": "c3d4",
-                                "fen": "r1bqkbnr/pp1ppppp/2n5/8/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "r1bqkbnr/pp1ppppp/2n5/8/3P4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.6223423708326772,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "c5d4",
-                            "fen": "r1bqkbnr/pp1ppppp/2n5/8/3p4/2P2N2/PP2PPPP/RNBQKB1R w KQkq - 0 4"
+                            "fen": "r1bqkbnr/pp1ppppp/2n5/8/3p4/2P2N2/PP2PPPP/RNBQKB1R w KQkq - 0 4",
+                            "position": {
+                              "games": 4,
+                              "value": 0.6223423708326772,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "d2d4",
-                        "fen": "r1bqkbnr/pp1ppppp/2n5/2p5/3P4/2P2N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "r1bqkbnr/pp1ppppp/2n5/2p5/3P4/2P2N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 7,
+                          "value": 0.6028270759160842,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "b8c6",
-                    "fen": "r1bqkbnr/pp1ppppp/2n5/2p5/8/2P2N2/PP1PPPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "r1bqkbnr/pp1ppppp/2n5/2p5/8/2P2N2/PP1PPPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 7,
+                      "value": 0.6028270759160842,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "c2c3",
-                "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/2P2N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/2P2N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 13,
+                  "value": 0.6057850661433537,
+                  "low": 0.5775560652275179,
+                  "high": 0.6340140670591895
+                }
               },
               {
                 "move": "c4",
@@ -1602,7 +2044,13 @@
                 "opening": "Zukertort Opening: Sicilian Invitation",
                 "children": [],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/pp1ppppp/8/2p5/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/8/2p5/2P5/5N2/PP1PPPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 2,
+                  "value": 0.7115423378189918,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "d4",
@@ -1621,15 +2069,33 @@
                 "opening": "Zukertort Opening: Sicilian Invitation",
                 "children": [],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/pp1ppppp/8/2p5/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/8/2p5/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.7919294393422582,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "c7c5",
-            "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 17,
+              "value": 0.6231165592214031,
+              "low": 0.5746986785149671,
+              "high": 0.671534439927839
+            }
           }
         ],
         "uci": "g1f3",
-        "fen": "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1",
+        "position": {
+          "games": 179,
+          "value": 0.646502406811503,
+          "low": 0.6262424333026311,
+          "high": 0.6667623803203748
+        }
       },
       {
         "move": "e4",
@@ -1712,7 +2178,13 @@
                         "opening": "Italian Game",
                         "children": [],
                         "uci": "f1c4",
-                        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+                        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.7926223591957573,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "Bb5",
@@ -1731,7 +2203,13 @@
                         "opening": "Ruy Lopez",
                         "children": [],
                         "uci": "f1b5",
-                        "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+                        "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+                        "position": {
+                          "games": 3,
+                          "value": 0.7795604749455848,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "d4",
@@ -1743,15 +2221,28 @@
                         "opening": "Scotch Game",
                         "children": [],
                         "uci": "d2d4",
-                        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
+                        "position": null
                       }
                     ],
                     "uci": "b8c6",
-                    "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+                    "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+                    "position": {
+                      "games": 7,
+                      "value": 0.7870244088028263,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                "position": {
+                  "games": 10,
+                  "value": 0.8248404839528982,
+                  "low": 0.7113827980459957,
+                  "high": 0.9382981698598007
+                }
               },
               {
                 "move": "d4",
@@ -1770,7 +2261,13 @@
                 "opening": "Center Game",
                 "children": [],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pppp1ppp/8/4p3/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.8963860196951275,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "f4",
@@ -1789,11 +2286,23 @@
                 "opening": "King's Gambit",
                 "children": [],
                 "uci": "f2f4",
-                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.9637619020655448,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "e7e5",
-            "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 12,
+              "value": 0.8423793967741379,
+              "low": 0.7455289439946626,
+              "high": 0.9392298495536131
+            }
           },
           {
             "move": "c5",
@@ -1828,7 +2337,13 @@
                 "opening": "Sicilian Defense",
                 "children": [],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                "position": {
+                  "games": 4,
+                  "value": 0.5431330170595284,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "d4",
@@ -1847,11 +2362,23 @@
                 "opening": "Sicilian Defense: Smith-Morra Gambit",
                 "children": [],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/pp1ppppp/8/2p5/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/8/2p5/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 4,
+                  "value": 0.7578075302214129,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "c7c5",
-            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 8,
+              "value": 0.6504702736404707,
+              "low": null,
+              "high": null
+            }
           },
           {
             "move": "c6",
@@ -1886,7 +2413,13 @@
                 "opening": "Caro-Kann Defense",
                 "children": [],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.6889744833321929,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nf3",
@@ -1905,7 +2438,13 @@
                 "opening": "Caro-Kann Defense",
                 "children": [],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.7225890732124075,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "c4",
@@ -1924,11 +2463,23 @@
                 "opening": "Caro-Kann Defense: Accelerated Panov Attack",
                 "children": [],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/pp1ppppp/2p5/8/2P1P3/8/PP1P1PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/2p5/8/2P1P3/8/PP1P1PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.6866024721808975,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "c7c6",
-            "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 3,
+              "value": 0.6993886762418327,
+              "low": null,
+              "high": null
+            }
           },
           {
             "move": "d5",
@@ -1995,7 +2546,13 @@
                         "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                         "children": [],
                         "uci": "b1c3",
-                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3"
+                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3",
+                        "position": {
+                          "games": 3,
+                          "value": 0.7225974507953357,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "Nf3",
@@ -2007,23 +2564,48 @@
                         "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                         "children": [],
                         "uci": "g1f3",
-                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3"
+                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3",
+                        "position": null
                       }
                     ],
                     "uci": "d8d5",
-                    "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.7225974507953357,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "e4d5",
-                "fen": "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 3,
+                  "value": 0.7225974507953357,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 3,
+              "value": 0.7225974507953357,
+              "low": null,
+              "high": null
+            }
           }
         ],
         "uci": "e2e4",
-        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "position": {
+          "games": 31,
+          "value": 0.7300770639315574,
+          "low": 0.6630516837358101,
+          "high": 0.7971024441273046
+        }
       },
       {
         "move": "d4",
@@ -2106,7 +2688,13 @@
                         "opening": "Queen's Gambit Declined: Queen's Knight Variation",
                         "children": [],
                         "uci": "b1c3",
-                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3"
+                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.6456255256312421,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "cxd5",
@@ -2118,7 +2706,8 @@
                         "opening": "Queen's Gambit Declined",
                         "children": [],
                         "uci": "c4d5",
-                        "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/3P4/8/PP2PPPP/RNBQKBNR b KQkq - 0 3"
+                        "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/3P4/8/PP2PPPP/RNBQKBNR b KQkq - 0 3",
+                        "position": null
                       },
                       {
                         "move": "Nf3",
@@ -2130,19 +2719,38 @@
                         "opening": "Queen's Gambit Declined",
                         "children": [],
                         "uci": "g1f3",
-                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3",
+                        "position": null
                       }
                     ],
                     "uci": "e7e6",
-                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.6456255256312421,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 11,
+                  "value": 0.6686783968167831,
+                  "low": 0.5959593184043908,
+                  "high": 0.7413974752291754
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 11,
+              "value": 0.6686783968167831,
+              "low": 0.5959593184043908,
+              "high": 0.7413974752291754
+            }
           },
           {
             "move": "Nf6",
@@ -2209,15 +2817,33 @@
                         "opening": "Indian Defense: Knights Variation",
                         "children": [],
                         "uci": "c2c4",
-                        "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3"
+                        "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 0 3",
+                        "position": {
+                          "games": 3,
+                          "value": 0.5529013897053455,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "d7d5",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.5529013897053455,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "g1f3",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 2 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 2 2",
+                "position": {
+                  "games": 3,
+                  "value": 0.5529013897053455,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "c4",
@@ -2236,7 +2862,13 @@
                 "opening": "Indian Defense: Normal Variation",
                 "children": [],
                 "uci": "c2c4",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 3,
+                  "value": 0.5269738471772571,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nc3",
@@ -2255,11 +2887,23 @@
                 "opening": "Indian Defense",
                 "children": [],
                 "uci": "b1c3",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 2 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 2 2",
+                "position": {
+                  "games": 1,
+                  "value": 0.968230708285093,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "g8f6",
-            "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2"
+            "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+            "position": {
+              "games": 8,
+              "value": 0.6101043707907138,
+              "low": null,
+              "high": null
+            }
           },
           {
             "move": "c6",
@@ -2294,7 +2938,13 @@
                 "opening": "Queen's Pawn Game",
                 "children": [],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/pp1ppppp/2p5/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/pp1ppppp/2p5/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 3,
+                  "value": 0.584721308562799,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nf3",
@@ -2306,15 +2956,28 @@
                 "opening": "Queen's Pawn Game",
                 "children": [],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/pp1ppppp/2p5/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/pp1ppppp/2p5/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 2",
+                "position": null
               }
             ],
             "uci": "c7c6",
-            "fen": "rnbqkbnr/pp1ppppp/2p5/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/2p5/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 3,
+              "value": 0.584721308562799,
+              "low": null,
+              "high": null
+            }
           }
         ],
         "uci": "d2d4",
-        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+        "position": {
+          "games": 28,
+          "value": 0.6500026633362622,
+          "low": 0.5964723089080511,
+          "high": 0.7035330177644733
+        }
       }
     ],
     "weak_spots": [],
@@ -2331,7 +2994,14 @@
           "difference": 0.08180112616092093,
           "low": 0.032323774560219294,
           "high": 0.13127847776162258
-        }
+        },
+        "position": {
+          "games": 28,
+          "value": 0.6500026633362622,
+          "low": 0.5964723089080511,
+          "high": 0.7035330177644733
+        },
+        "cause": "opening"
       },
       {
         "line": [
@@ -2346,9 +3016,22 @@
           "difference": 0.012741268635705646,
           "low": 0.002402658353412978,
           "high": 0.023079878917998314
-        }
+        },
+        "position": {
+          "games": 12,
+          "value": 0.8423793967741379,
+          "low": 0.7455289439946626,
+          "high": 0.9392298495536131
+        },
+        "cause": "opening"
       }
-    ]
+    ],
+    "position": {
+      "games": 247,
+      "value": 0.6572727020896226,
+      "low": 0.6388259489825404,
+      "high": 0.6757194551967048
+    }
   },
   "black": {
     "colour": "black",
@@ -2524,11 +3207,23 @@
                                             "opening": "Scandinavian Defense: Classical Variation",
                                             "children": [],
                                             "uci": "c8f5",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 3 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 3 6",
+                                            "position": {
+                                              "games": 13,
+                                              "value": 0.5322936103534425,
+                                              "low": 0.4519283995113558,
+                                              "high": 0.6126588211955292
+                                            }
                                           }
                                         ],
                                         "uci": "g1f3",
-                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 2 5"
+                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 2 5",
+                                        "position": {
+                                          "games": 13,
+                                          "value": 0.5322936103534425,
+                                          "low": 0.4519283995113558,
+                                          "high": 0.6126588211955292
+                                        }
                                       },
                                       {
                                         "move": "Bd2",
@@ -2563,7 +3258,13 @@
                                             "opening": "Scandinavian Defense: Main Line, Mieses Variation",
                                             "children": [],
                                             "uci": "c8g4",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/3P2b1/2N5/PPPB1PPP/R2QKBNR w KQkq - 3 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/3P2b1/2N5/PPPB1PPP/R2QKBNR w KQkq - 3 6",
+                                            "position": {
+                                              "games": 5,
+                                              "value": 0.7266999334822728,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Bf5",
@@ -2582,11 +3283,23 @@
                                             "opening": "Scandinavian Defense: Main Line, Mieses Variation",
                                             "children": [],
                                             "uci": "c8f5",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N5/PPPB1PPP/R2QKBNR w KQkq - 3 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N5/PPPB1PPP/R2QKBNR w KQkq - 3 6",
+                                            "position": {
+                                              "games": 1,
+                                              "value": 0.5211593152406621,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "c1d2",
-                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N5/PPPB1PPP/R2QKBNR b KQkq - 2 5"
+                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N5/PPPB1PPP/R2QKBNR b KQkq - 2 5",
+                                        "position": {
+                                          "games": 6,
+                                          "value": 0.6924431637753377,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       },
                                       {
                                         "move": "Bc4",
@@ -2621,7 +3334,13 @@
                                             "opening": "Scandinavian Defense: Main Line, Mieses Variation",
                                             "children": [],
                                             "uci": "c8g4",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/2BP2b1/2N5/PPP2PPP/R1BQK1NR w KQkq - 3 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/2BP2b1/2N5/PPP2PPP/R1BQK1NR w KQkq - 3 6",
+                                            "position": {
+                                              "games": 3,
+                                              "value": 0.8242139681941505,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Bf5",
@@ -2633,19 +3352,38 @@
                                             "opening": "Scandinavian Defense: Main Line, Mieses Variation",
                                             "children": [],
                                             "uci": "c8f5",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/2BP4/2N5/PPP2PPP/R1BQK1NR w KQkq - 3 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/2BP4/2N5/PPP2PPP/R1BQK1NR w KQkq - 3 6",
+                                            "position": null
                                           }
                                         ],
                                         "uci": "f1c4",
-                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/2BP4/2N5/PPP2PPP/R1BQK1NR b KQkq - 2 5"
+                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/2BP4/2N5/PPP2PPP/R1BQK1NR b KQkq - 2 5",
+                                        "position": {
+                                          "games": 3,
+                                          "value": 0.8242139681941505,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "g8f6",
-                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N5/PPP2PPP/R1BQKBNR w KQkq - 1 5"
+                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N5/PPP2PPP/R1BQKBNR w KQkq - 1 5",
+                                    "position": {
+                                      "games": 23,
+                                      "value": 0.6105041272374301,
+                                      "low": 0.5350665085838524,
+                                      "high": 0.6859417458910078
+                                    }
                                   }
                                 ],
                                 "uci": "d2d4",
-                                "fen": "rnb1kbnr/ppp1pppp/8/q7/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/q7/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 4",
+                                "position": {
+                                  "games": 23,
+                                  "value": 0.6105041272374301,
+                                  "low": 0.5350665085838524,
+                                  "high": 0.6859417458910078
+                                }
                               },
                               {
                                 "move": "Nf3",
@@ -2712,11 +3450,23 @@
                                             "opening": "Scandinavian Defense: Main Line",
                                             "children": [],
                                             "uci": "c8f5",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 1 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/3P4/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 1 6",
+                                            "position": {
+                                              "games": 6,
+                                              "value": 0.4995148030468291,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "d2d4",
-                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 0 5"
+                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/3P4/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 0 5",
+                                        "position": {
+                                          "games": 6,
+                                          "value": 0.4995148030468291,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       },
                                       {
                                         "move": "g3",
@@ -2751,7 +3501,13 @@
                                             "opening": "Scandinavian Defense: Main Line",
                                             "children": [],
                                             "uci": "c7c6",
-                                            "fen": "rnb1kb1r/pp2pppp/2p2n2/q7/8/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 0 6"
+                                            "fen": "rnb1kb1r/pp2pppp/2p2n2/q7/8/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 0 6",
+                                            "position": {
+                                              "games": 2,
+                                              "value": 0.5122863476025628,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Bg4",
@@ -2770,7 +3526,13 @@
                                             "opening": "Scandinavian Defense: Main Line",
                                             "children": [],
                                             "uci": "c8g4",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/6b1/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 1 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q7/6b1/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 1 6",
+                                            "position": {
+                                              "games": 1,
+                                              "value": 0.8494862867151544,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Bf5",
@@ -2782,19 +3544,38 @@
                                             "opening": "Scandinavian Defense: Main Line",
                                             "children": [],
                                             "uci": "c8f5",
-                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/8/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 1 6"
+                                            "fen": "rn2kb1r/ppp1pppp/5n2/q4b2/8/2N2NP1/PPPP1P1P/R1BQKB1R w KQkq - 1 6",
+                                            "position": null
                                           }
                                         ],
                                         "uci": "g2g3",
-                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2NP1/PPPP1P1P/R1BQKB1R b KQkq - 0 5"
+                                        "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2NP1/PPPP1P1P/R1BQKB1R b KQkq - 0 5",
+                                        "position": {
+                                          "games": 3,
+                                          "value": 0.62468632730676,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "g8f6",
-                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 5"
+                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 5",
+                                    "position": {
+                                      "games": 19,
+                                      "value": 0.5232096603589409,
+                                      "low": 0.47948651225462696,
+                                      "high": 0.5669328084632549
+                                    }
                                   }
                                 ],
                                 "uci": "g1f3",
-                                "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 3 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 3 4",
+                                "position": {
+                                  "games": 19,
+                                  "value": 0.5232096603589409,
+                                  "low": 0.47948651225462696,
+                                  "high": 0.5669328084632549
+                                }
                               },
                               {
                                 "move": "b4",
@@ -2861,7 +3642,13 @@
                                             "opening": "Scandinavian Defense: Main Line, Leonhardt Gambit",
                                             "children": [],
                                             "uci": "b4d6",
-                                            "fen": "rnb1kbnr/ppp1pppp/3q4/8/8/2N5/P1PP1PPP/1RBQKBNR w Kkq - 2 6"
+                                            "fen": "rnb1kbnr/ppp1pppp/3q4/8/8/2N5/P1PP1PPP/1RBQKBNR w Kkq - 2 6",
+                                            "position": {
+                                              "games": 3,
+                                              "value": 0.6390561407618921,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Nf6",
@@ -2873,15 +3660,28 @@
                                             "opening": "Scandinavian Defense: Main Line, Leonhardt Gambit",
                                             "children": [],
                                             "uci": "g8f6",
-                                            "fen": "rnb1kb1r/ppp1pppp/5n2/8/1q6/2N5/P1PP1PPP/1RBQKBNR w Kkq - 2 6"
+                                            "fen": "rnb1kb1r/ppp1pppp/5n2/8/1q6/2N5/P1PP1PPP/1RBQKBNR w Kkq - 2 6",
+                                            "position": null
                                           }
                                         ],
                                         "uci": "a1b1",
-                                        "fen": "rnb1kbnr/ppp1pppp/8/8/1q6/2N5/P1PP1PPP/1RBQKBNR b Kkq - 1 5"
+                                        "fen": "rnb1kbnr/ppp1pppp/8/8/1q6/2N5/P1PP1PPP/1RBQKBNR b Kkq - 1 5",
+                                        "position": {
+                                          "games": 3,
+                                          "value": 0.6390561407618921,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "a5b4",
-                                    "fen": "rnb1kbnr/ppp1pppp/8/8/1q6/2N5/P1PP1PPP/R1BQKBNR w KQkq - 0 5"
+                                    "fen": "rnb1kbnr/ppp1pppp/8/8/1q6/2N5/P1PP1PPP/R1BQKBNR w KQkq - 0 5",
+                                    "position": {
+                                      "games": 4,
+                                      "value": 0.6674170005944045,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Qb6",
@@ -2893,11 +3693,18 @@
                                     "opening": "Scandinavian Defense: Main Line, Leonhardt Gambit",
                                     "children": [],
                                     "uci": "a5b6",
-                                    "fen": "rnb1kbnr/ppp1pppp/1q6/8/1P6/2N5/P1PP1PPP/R1BQKBNR w KQkq - 1 5"
+                                    "fen": "rnb1kbnr/ppp1pppp/1q6/8/1P6/2N5/P1PP1PPP/R1BQKBNR w KQkq - 1 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "b2b4",
-                                "fen": "rnb1kbnr/ppp1pppp/8/q7/1P6/2N5/P1PP1PPP/R1BQKBNR b KQkq - 0 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/q7/1P6/2N5/P1PP1PPP/R1BQKBNR b KQkq - 0 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.6674170005944045,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "Bc4",
@@ -2932,7 +3739,13 @@
                                     "opening": "Scandinavian Defense: Main Line",
                                     "children": [],
                                     "uci": "g8f6",
-                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 4 5"
+                                    "fen": "rnb1kb1r/ppp1pppp/5n2/q7/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 4 5",
+                                    "position": {
+                                      "games": 4,
+                                      "value": 0.7174039933054304,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "c6",
@@ -2944,19 +3757,38 @@
                                     "opening": "Scandinavian Defense: Main Line",
                                     "children": [],
                                     "uci": "c7c6",
-                                    "fen": "rnb1kbnr/pp2pppp/2p5/q7/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 0 5"
+                                    "fen": "rnb1kbnr/pp2pppp/2p5/q7/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 0 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "f1c4",
-                                "fen": "rnb1kbnr/ppp1pppp/8/q7/2B5/2N5/PPPP1PPP/R1BQK1NR b KQkq - 3 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/q7/2B5/2N5/PPPP1PPP/R1BQK1NR b KQkq - 3 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.7174039933054304,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "d5a5",
-                            "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 2 4"
+                            "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 2 4",
+                            "position": {
+                              "games": 54,
+                              "value": 0.5877284449780933,
+                              "low": 0.5465130837455265,
+                              "high": 0.62894380621066
+                            }
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3"
+                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3",
+                        "position": {
+                          "games": 54,
+                          "value": 0.5877284449780933,
+                          "low": 0.5465130837455265,
+                          "high": 0.62894380621066
+                        }
                       },
                       {
                         "move": "Nf3",
@@ -3055,15 +3887,33 @@
                                             "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                             "children": [],
                                             "uci": "e8c8",
-                                            "fen": "2kr1bnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP1BPPP/RNBQK2R w KQ - 1 6"
+                                            "fen": "2kr1bnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP1BPPP/RNBQK2R w KQ - 1 6",
+                                            "position": {
+                                              "games": 3,
+                                              "value": 0.5511828512272087,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "d2d4",
-                                        "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP1BPPP/RNBQK2R b KQkq - 0 5"
+                                        "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP1BPPP/RNBQK2R b KQkq - 0 5",
+                                        "position": {
+                                          "games": 3,
+                                          "value": 0.5511828512272087,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "b8c6",
-                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/6b1/5N2/PPPPBPPP/RNBQK2R w KQkq - 4 5"
+                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/6b1/5N2/PPPPBPPP/RNBQK2R w KQkq - 4 5",
+                                    "position": {
+                                      "games": 5,
+                                      "value": 0.597918433847806,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Nf6",
@@ -3075,19 +3925,38 @@
                                     "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                     "children": [],
                                     "uci": "g8f6",
-                                    "fen": "rn2kb1r/ppp1pppp/5n2/3q4/6b1/5N2/PPPPBPPP/RNBQK2R w KQkq - 4 5"
+                                    "fen": "rn2kb1r/ppp1pppp/5n2/3q4/6b1/5N2/PPPPBPPP/RNBQK2R w KQkq - 4 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "f1e2",
-                                "fen": "rn2kbnr/ppp1pppp/8/3q4/6b1/5N2/PPPPBPPP/RNBQK2R b KQkq - 3 4"
+                                "fen": "rn2kbnr/ppp1pppp/8/3q4/6b1/5N2/PPPPBPPP/RNBQK2R b KQkq - 3 4",
+                                "position": {
+                                  "games": 5,
+                                  "value": 0.597918433847806,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "c8g4",
-                            "fen": "rn2kbnr/ppp1pppp/8/3q4/6b1/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 4"
+                            "fen": "rn2kbnr/ppp1pppp/8/3q4/6b1/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 4",
+                            "position": {
+                              "games": 6,
+                              "value": 0.5805248143232514,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "g1f3",
-                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3"
+                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 6,
+                          "value": 0.5805248143232514,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "d4",
@@ -3154,11 +4023,23 @@
                                     "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                     "children": [],
                                     "uci": "c8g4",
-                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 3 5"
+                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 3 5",
+                                    "position": {
+                                      "games": 3,
+                                      "value": 0.7222338749171593,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "g1f3",
-                                "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/5N2/PPP2PPP/RNBQKB1R b KQkq - 2 4"
+                                "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/5N2/PPP2PPP/RNBQKB1R b KQkq - 2 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.7222338749171593,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "Be3",
@@ -3193,7 +4074,13 @@
                                     "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                     "children": [],
                                     "uci": "e7e5",
-                                    "fen": "r1b1kbnr/ppp2ppp/2n5/3qp3/3P4/4B3/PPP2PPP/RN1QKBNR w KQkq - 0 5"
+                                    "fen": "r1b1kbnr/ppp2ppp/2n5/3qp3/3P4/4B3/PPP2PPP/RN1QKBNR w KQkq - 0 5",
+                                    "position": {
+                                      "games": 3,
+                                      "value": 0.6913802622190537,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Nf6",
@@ -3205,7 +4092,8 @@
                                     "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                     "children": [],
                                     "uci": "g8f6",
-                                    "fen": "r1b1kb1r/ppp1pppp/2n2n2/3q4/3P4/4B3/PPP2PPP/RN1QKBNR w KQkq - 3 5"
+                                    "fen": "r1b1kb1r/ppp1pppp/2n2n2/3q4/3P4/4B3/PPP2PPP/RN1QKBNR w KQkq - 3 5",
+                                    "position": null
                                   },
                                   {
                                     "move": "Bg4",
@@ -3217,15 +4105,28 @@
                                     "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                                     "children": [],
                                     "uci": "c8g4",
-                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/4B3/PPP2PPP/RN1QKBNR w KQkq - 3 5"
+                                    "fen": "r3kbnr/ppp1pppp/2n5/3q4/3P2b1/4B3/PPP2PPP/RN1QKBNR w KQkq - 3 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "c1e3",
-                                "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/4B3/PPP2PPP/RN1QKBNR b KQkq - 2 4"
+                                "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/4B3/PPP2PPP/RN1QKBNR b KQkq - 2 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.6913802622190537,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "b8c6",
-                            "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4"
+                            "fen": "r1b1kbnr/ppp1pppp/2n5/3q4/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4",
+                            "position": {
+                              "games": 6,
+                              "value": 0.7068070685681066,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "Nf6",
@@ -3237,19 +4138,38 @@
                             "opening": "Scandinavian Defense: Mieses-Kotr\u010d Variation",
                             "children": [],
                             "uci": "g8f6",
-                            "fen": "rnb1kb1r/ppp1pppp/5n2/3q4/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4"
+                            "fen": "rnb1kb1r/ppp1pppp/5n2/3q4/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4",
+                            "position": null
                           }
                         ],
                         "uci": "d2d4",
-                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3"
+                        "fen": "rnb1kbnr/ppp1pppp/8/3q4/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+                        "position": {
+                          "games": 6,
+                          "value": 0.7068070685681066,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "d8d5",
-                    "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 68,
+                      "value": 0.6033577489312401,
+                      "low": 0.5643512494965719,
+                      "high": 0.6423642483659082
+                    }
                   }
                 ],
                 "uci": "e4d5",
-                "fen": "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 68,
+                  "value": 0.6033577489312401,
+                  "low": 0.5643512494965719,
+                  "high": 0.6423642483659082
+                }
               },
               {
                 "move": "Nc3",
@@ -3380,23 +4300,53 @@
                                             "opening": "Scandinavian Defense",
                                             "children": [],
                                             "uci": "g8f6",
-                                            "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 5 6"
+                                            "fen": "rnb1kb1r/ppp1pppp/5n2/q7/8/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 5 6",
+                                            "position": {
+                                              "games": 4,
+                                              "value": 0.48582351840955107,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           }
                                         ],
                                         "uci": "g1f3",
-                                        "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 4 5"
+                                        "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 4 5",
+                                        "position": {
+                                          "games": 4,
+                                          "value": 0.48582351840955107,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "d5a5",
-                                    "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 3 5"
+                                    "fen": "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 3 5",
+                                    "position": {
+                                      "games": 7,
+                                      "value": 0.48200354817613994,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "e4c3",
-                                "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 2 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 2 4",
+                                "position": {
+                                  "games": 7,
+                                  "value": 0.48200354817613994,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "d8d5",
-                            "fen": "rnb1kbnr/ppp1pppp/8/3q4/4N3/8/PPPP1PPP/R1BQKBNR w KQkq - 1 4"
+                            "fen": "rnb1kbnr/ppp1pppp/8/3q4/4N3/8/PPPP1PPP/R1BQKBNR w KQkq - 1 4",
+                            "position": {
+                              "games": 11,
+                              "value": 0.5972026997955443,
+                              "low": 0.48586564136951904,
+                              "high": 0.7085397582215696
+                            }
                           },
                           {
                             "move": "Nf6",
@@ -3408,19 +4358,38 @@
                             "opening": "Scandinavian Defense",
                             "children": [],
                             "uci": "g8f6",
-                            "fen": "rnbqkb1r/ppp1pppp/5n2/8/4N3/8/PPPP1PPP/R1BQKBNR w KQkq - 1 4"
+                            "fen": "rnbqkb1r/ppp1pppp/5n2/8/4N3/8/PPPP1PPP/R1BQKBNR w KQkq - 1 4",
+                            "position": null
                           }
                         ],
                         "uci": "c3e4",
-                        "fen": "rnbqkbnr/ppp1pppp/8/8/4N3/8/PPPP1PPP/R1BQKBNR b KQkq - 0 3"
+                        "fen": "rnbqkbnr/ppp1pppp/8/8/4N3/8/PPPP1PPP/R1BQKBNR b KQkq - 0 3",
+                        "position": {
+                          "games": 11,
+                          "value": 0.5972026997955443,
+                          "low": 0.48586564136951904,
+                          "high": 0.7085397582215696
+                        }
                       }
                     ],
                     "uci": "d5e4",
-                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 11,
+                      "value": 0.5972026997955443,
+                      "low": 0.48586564136951904,
+                      "high": 0.7085397582215696
+                    }
                   }
                 ],
                 "uci": "b1c3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 2",
+                "position": {
+                  "games": 11,
+                  "value": 0.5972026997955443,
+                  "low": 0.48586564136951904,
+                  "high": 0.7085397582215696
+                }
               },
               {
                 "move": "Nf3",
@@ -3487,7 +4456,13 @@
                             "opening": "Zukertort Opening: Tennison Gambit",
                             "children": [],
                             "uci": "c8f5",
-                            "fen": "rn1qkbnr/ppp1pppp/8/5bN1/4p3/8/PPPP1PPP/RNBQKB1R w KQkq - 2 4"
+                            "fen": "rn1qkbnr/ppp1pppp/8/5bN1/4p3/8/PPPP1PPP/RNBQKB1R w KQkq - 2 4",
+                            "position": {
+                              "games": 7,
+                              "value": 0.8373799996807898,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "Nf6",
@@ -3499,19 +4474,38 @@
                             "opening": "Zukertort Opening: Tennison Gambit",
                             "children": [],
                             "uci": "g8f6",
-                            "fen": "rnbqkb1r/ppp1pppp/5n2/6N1/4p3/8/PPPP1PPP/RNBQKB1R w KQkq - 2 4"
+                            "fen": "rnbqkb1r/ppp1pppp/5n2/6N1/4p3/8/PPPP1PPP/RNBQKB1R w KQkq - 2 4",
+                            "position": null
                           }
                         ],
                         "uci": "f3g5",
-                        "fen": "rnbqkbnr/ppp1pppp/8/6N1/4p3/8/PPPP1PPP/RNBQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkbnr/ppp1pppp/8/6N1/4p3/8/PPPP1PPP/RNBQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 7,
+                          "value": 0.8373799996807898,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "d5e4",
-                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 10,
+                      "value": 0.8561309609696961,
+                      "low": 0.7858555238889439,
+                      "high": 0.9264063980504483
+                    }
                   }
                 ],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                "position": {
+                  "games": 10,
+                  "value": 0.8561309609696961,
+                  "low": 0.7858555238889439,
+                  "high": 0.9264063980504483
+                }
               },
               {
                 "move": "d3",
@@ -3642,7 +4636,13 @@
                                             "opening": "Scandinavian Defense",
                                             "children": [],
                                             "uci": "c8g4",
-                                            "fen": "r3kbnr/ppp1pppp/2n5/8/4P1b1/5N2/PPP2PPP/RNBK1B1R w kq - 3 6"
+                                            "fen": "r3kbnr/ppp1pppp/2n5/8/4P1b1/5N2/PPP2PPP/RNBK1B1R w kq - 3 6",
+                                            "position": {
+                                              "games": 2,
+                                              "value": 0.4550061583285616,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "b6",
@@ -3661,7 +4661,13 @@
                                             "opening": "Scandinavian Defense",
                                             "children": [],
                                             "uci": "b7b6",
-                                            "fen": "r1b1kbnr/p1p1pppp/1pn5/8/4P3/5N2/PPP2PPP/RNBK1B1R w kq - 0 6"
+                                            "fen": "r1b1kbnr/p1p1pppp/1pn5/8/4P3/5N2/PPP2PPP/RNBK1B1R w kq - 0 6",
+                                            "position": {
+                                              "games": 1,
+                                              "value": 0.7022268698712444,
+                                              "low": null,
+                                              "high": null
+                                            }
                                           },
                                           {
                                             "move": "Nf6",
@@ -3673,15 +4679,28 @@
                                             "opening": "Scandinavian Defense",
                                             "children": [],
                                             "uci": "g8f6",
-                                            "fen": "r1b1kb1r/ppp1pppp/2n2n2/8/4P3/5N2/PPP2PPP/RNBK1B1R w kq - 3 6"
+                                            "fen": "r1b1kb1r/ppp1pppp/2n2n2/8/4P3/5N2/PPP2PPP/RNBK1B1R w kq - 3 6",
+                                            "position": null
                                           }
                                         ],
                                         "uci": "g1f3",
-                                        "fen": "r1b1kbnr/ppp1pppp/2n5/8/4P3/5N2/PPP2PPP/RNBK1B1R b kq - 2 5"
+                                        "fen": "r1b1kbnr/ppp1pppp/2n5/8/4P3/5N2/PPP2PPP/RNBK1B1R b kq - 2 5",
+                                        "position": {
+                                          "games": 3,
+                                          "value": 0.5374130621761225,
+                                          "low": null,
+                                          "high": null
+                                        }
                                       }
                                     ],
                                     "uci": "b8c6",
-                                    "fen": "r1b1kbnr/ppp1pppp/2n5/8/4P3/8/PPP2PPP/RNBK1BNR w kq - 1 5"
+                                    "fen": "r1b1kbnr/ppp1pppp/2n5/8/4P3/8/PPP2PPP/RNBK1BNR w kq - 1 5",
+                                    "position": {
+                                      "games": 4,
+                                      "value": 0.530360836664294,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Nf6",
@@ -3693,31 +4712,68 @@
                                     "opening": "Scandinavian Defense",
                                     "children": [],
                                     "uci": "g8f6",
-                                    "fen": "rnb1kb1r/ppp1pppp/5n2/8/4P3/8/PPP2PPP/RNBK1BNR w kq - 1 5"
+                                    "fen": "rnb1kb1r/ppp1pppp/5n2/8/4P3/8/PPP2PPP/RNBK1BNR w kq - 1 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "e1d1",
-                                "fen": "rnb1kbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBK1BNR b kq - 0 4"
+                                "fen": "rnb1kbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBK1BNR b kq - 0 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.530360836664294,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "d8d1",
-                            "fen": "rnb1kbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBqKBNR w KQkq - 0 4"
+                            "fen": "rnb1kbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBqKBNR w KQkq - 0 4",
+                            "position": {
+                              "games": 4,
+                              "value": 0.530360836664294,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "d3e4",
-                        "fen": "rnbqkbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBQKBNR b KQkq - 0 3"
+                        "fen": "rnbqkbnr/ppp1pppp/8/8/4P3/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.530360836664294,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "d5e4",
-                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/3P4/PPP2PPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/ppp1pppp/8/8/4p3/3P4/PPP2PPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 5,
+                      "value": 0.5264975579733857,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "d2d3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/3P4/PPP2PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/3P4/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 5,
+                  "value": 0.5264975579733857,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 104,
+              "value": 0.6331017544174485,
+              "low": 0.5988528672964019,
+              "high": 0.6673506415384952
+            }
           },
           {
             "move": "c5",
@@ -3736,11 +4792,23 @@
             "opening": "Sicilian Defense",
             "children": [],
             "uci": "c7c5",
-            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 6,
+              "value": 0.690755040487821,
+              "low": null,
+              "high": null
+            }
           }
         ],
         "uci": "e2e4",
-        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "position": {
+          "games": 112,
+          "value": 0.633936736319051,
+          "low": 0.6014848165460495,
+          "high": 0.6663886560920526
+        }
       },
       {
         "move": "d4",
@@ -3871,7 +4939,13 @@
                                     "opening": "Slav Defense: Two Knights Attack",
                                     "children": [],
                                     "uci": "d5c4",
-                                    "fen": "rnbqkb1r/pp2pppp/2p2n2/8/2pP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqkb1r/pp2pppp/2p2n2/8/2pP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 5",
+                                    "position": {
+                                      "games": 4,
+                                      "value": 0.46514242150270557,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Bf5",
@@ -3883,11 +4957,18 @@
                                     "opening": "Slav Defense: Three Knights Variation",
                                     "children": [],
                                     "uci": "c8f5",
-                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p1b2/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5"
+                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p1b2/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "b1c3",
-                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 3 4"
+                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq - 3 4",
+                                "position": {
+                                  "games": 4,
+                                  "value": 0.46514242150270557,
+                                  "low": null,
+                                  "high": null
+                                }
                               },
                               {
                                 "move": "e3",
@@ -3922,7 +5003,13 @@
                                     "opening": "Slav Defense: Quiet Variation, Schallopp Defense",
                                     "children": [],
                                     "uci": "c8f5",
-                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p1b2/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5"
+                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p1b2/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5",
+                                    "position": {
+                                      "games": 3,
+                                      "value": 0.49479156639296296,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "Bg4",
@@ -3934,19 +5021,38 @@
                                     "opening": "Slav Defense: Quiet Variation, Pin Defense",
                                     "children": [],
                                     "uci": "c8g4",
-                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p4/2PP2b1/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5"
+                                    "fen": "rn1qkb1r/pp2pppp/2p2n2/3p4/2PP2b1/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "e2e3",
-                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/4PN2/PP3PPP/RNBQKB1R b KQkq - 0 4"
+                                "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/4PN2/PP3PPP/RNBQKB1R b KQkq - 0 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.49479156639296296,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "g8f6",
-                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4"
+                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4",
+                            "position": {
+                              "games": 8,
+                              "value": 0.4325499525716644,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "g1f3",
-                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3"
+                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b KQkq - 1 3",
+                        "position": {
+                          "games": 8,
+                          "value": 0.4325499525716644,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "Nc3",
@@ -3981,7 +5087,13 @@
                             "opening": "Slav Defense",
                             "children": [],
                             "uci": "g8f6",
-                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4"
+                            "fen": "rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4",
+                            "position": {
+                              "games": 5,
+                              "value": 0.5739234371209694,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "dxc4",
@@ -4000,11 +5112,23 @@
                             "opening": "Slav Defense",
                             "children": [],
                             "uci": "d5c4",
-                            "fen": "rnbqkbnr/pp2pppp/2p5/8/2pP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4"
+                            "fen": "rnbqkbnr/pp2pppp/2p5/8/2pP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4",
+                            "position": {
+                              "games": 1,
+                              "value": 0.7907133848624497,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3"
+                        "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3",
+                        "position": {
+                          "games": 6,
+                          "value": 0.6100550950778828,
+                          "low": null,
+                          "high": null
+                        }
                       },
                       {
                         "move": "cxd5",
@@ -4039,19 +5163,43 @@
                             "opening": "Slav Defense: Exchange Variation",
                             "children": [],
                             "uci": "c6d5",
-                            "fen": "rnbqkbnr/pp2pppp/8/3p4/3P4/8/PP2PPPP/RNBQKBNR w KQkq - 0 4"
+                            "fen": "rnbqkbnr/pp2pppp/8/3p4/3P4/8/PP2PPPP/RNBQKBNR w KQkq - 0 4",
+                            "position": {
+                              "games": 3,
+                              "value": 0.47213978793913663,
+                              "low": null,
+                              "high": null
+                            }
                           }
                         ],
                         "uci": "c4d5",
-                        "fen": "rnbqkbnr/pp2pppp/2p5/3P4/3P4/8/PP2PPPP/RNBQKBNR b KQkq - 0 3"
+                        "fen": "rnbqkbnr/pp2pppp/2p5/3P4/3P4/8/PP2PPPP/RNBQKBNR b KQkq - 0 3",
+                        "position": {
+                          "games": 3,
+                          "value": 0.47213978793913663,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 19,
+                      "value": 0.4891370225163881,
+                      "low": 0.40796250958290387,
+                      "high": 0.5703115354498723
+                    }
                   }
                 ],
                 "uci": "c2c4",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 19,
+                  "value": 0.4891370225163881,
+                  "low": 0.40796250958290387,
+                  "high": 0.5703115354498723
+                }
               },
               {
                 "move": "Nf3",
@@ -4086,7 +5234,13 @@
                     "opening": "Queen's Pawn Game: Symmetrical Variation",
                     "children": [],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3",
+                    "position": {
+                      "games": 6,
+                      "value": 0.5019060027099574,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c6",
@@ -4098,7 +5252,8 @@
                     "opening": "Queen's Pawn Game: Zukertort Variation",
                     "children": [],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": null
                   },
                   {
                     "move": "Bg4",
@@ -4117,11 +5272,23 @@
                     "opening": "Queen's Pawn Game: Zukertort Variation",
                     "children": [],
                     "uci": "c8g4",
-                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/3P2b1/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3"
+                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/3P2b1/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.4751664103476071,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "g1f3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 2",
+                "position": {
+                  "games": 7,
+                  "value": 0.49808606094390745,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Bf4",
@@ -4220,15 +5387,33 @@
                                     "opening": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit",
                                     "children": [],
                                     "uci": "b8c6",
-                                    "fen": "r1bqkbnr/pp2pppp/2n5/3p4/3P1B2/8/PPP2PPP/RN1QKBNR w KQkq - 1 5"
+                                    "fen": "r1bqkbnr/pp2pppp/2n5/3p4/3P1B2/8/PPP2PPP/RN1QKBNR w KQkq - 1 5",
+                                    "position": {
+                                      "games": 5,
+                                      "value": 0.6307012466139664,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   }
                                 ],
                                 "uci": "e3d4",
-                                "fen": "rnbqkbnr/pp2pppp/8/3p4/3P1B2/8/PPP2PPP/RN1QKBNR b KQkq - 0 4"
+                                "fen": "rnbqkbnr/pp2pppp/8/3p4/3P1B2/8/PPP2PPP/RN1QKBNR b KQkq - 0 4",
+                                "position": {
+                                  "games": 5,
+                                  "value": 0.6307012466139664,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "c5d4",
-                            "fen": "rnbqkbnr/pp2pppp/8/3p4/3p1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 4"
+                            "fen": "rnbqkbnr/pp2pppp/8/3p4/3p1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 0 4",
+                            "position": {
+                              "games": 5,
+                              "value": 0.6307012466139664,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "Nc6",
@@ -4240,15 +5425,28 @@
                             "opening": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit",
                             "children": [],
                             "uci": "b8c6",
-                            "fen": "r1bqkbnr/pp2pppp/2n5/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 1 4"
+                            "fen": "r1bqkbnr/pp2pppp/2n5/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq - 1 4",
+                            "position": null
                           }
                         ],
                         "uci": "e2e3",
-                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3"
+                        "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+                        "position": {
+                          "games": 5,
+                          "value": 0.6307012466139664,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "c7c5",
-                    "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 5,
+                      "value": 0.6307012466139664,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Nf6",
@@ -4267,11 +5465,23 @@
                     "opening": "Queen's Pawn Game: Accelerated London System",
                     "children": [],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq - 2 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.48251724995388334,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "c1f4",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2",
+                "position": {
+                  "games": 6,
+                  "value": 0.6060039138372859,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nc3",
@@ -4306,7 +5516,13 @@
                     "opening": "Queen's Pawn Game: Chigorin Variation",
                     "children": [],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 2 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 2 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.5219639888466153,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c6",
@@ -4325,15 +5541,33 @@
                     "opening": "Queen's Pawn Game: Chigorin Variation",
                     "children": [],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 2,
+                      "value": 0.5964933579061671,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "b1c3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 1 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 1 2",
+                "position": {
+                  "games": 5,
+                  "value": 0.5517757364704361,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 43,
+              "value": 0.5328715747952191,
+              "low": 0.48387602950694814,
+              "high": 0.58186712008349
+            }
           },
           {
             "move": "Nf6",
@@ -4384,7 +5618,13 @@
                     "opening": "Indian Defense: West Indian Defense",
                     "children": [],
                     "uci": "g7g6",
-                    "fen": "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 2,
+                      "value": 0.4833098328921142,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "e6",
@@ -4403,7 +5643,13 @@
                     "opening": "Indian Defense: Normal Variation",
                     "children": [],
                     "uci": "e7e6",
-                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 2,
+                      "value": 0.548461947309377,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c5",
@@ -4422,11 +5668,23 @@
                     "opening": "Benoni Defense",
                     "children": [],
                     "uci": "c7c5",
-                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.6770173032617418,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "c2c4",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 5,
+                  "value": 0.5481121727329448,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nf3",
@@ -4461,7 +5719,13 @@
                     "opening": "Indian Defense: Spielmann-Indian",
                     "children": [],
                     "uci": "c7c5",
-                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.7337193293156239,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "g6",
@@ -4480,7 +5744,13 @@
                     "opening": "East Indian Defense",
                     "children": [],
                     "uci": "g7g6",
-                    "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pppppp1p/5np1/8/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.889343946637704,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "d5",
@@ -4492,11 +5762,18 @@
                     "opening": "Indian Defense: Knights Variation",
                     "children": [],
                     "uci": "d7d5",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": null
                   }
                 ],
                 "uci": "g1f3",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 2 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 2 2",
+                "position": {
+                  "games": 4,
+                  "value": 0.7726254836461439,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "Nc3",
@@ -4531,7 +5808,13 @@
                     "opening": "Indian Defense: Reversed Chigorin Defense",
                     "children": [],
                     "uci": "c7c5",
-                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/pp1ppppp/5n2/2p5/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 3,
+                      "value": 0.6075984527760426,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "d5",
@@ -4543,7 +5826,8 @@
                     "opening": "Queen's Pawn Game: Chigorin Variation",
                     "children": [],
                     "uci": "d7d5",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3",
+                    "position": null
                   },
                   {
                     "move": "d6",
@@ -4562,15 +5846,33 @@
                     "opening": "Indian Defense",
                     "children": [],
                     "uci": "d7d6",
-                    "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3"
+                    "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.869468916691897,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "b1c3",
-                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 2 2"
+                "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/2N5/PPP1PPPP/R1BQKBNR b KQkq - 2 2",
+                "position": {
+                  "games": 4,
+                  "value": 0.6730660687550062,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "g8f6",
-            "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2"
+            "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+            "position": {
+              "games": 15,
+              "value": 0.6634886665527415,
+              "low": 0.5790870830519259,
+              "high": 0.7478902500535571
+            }
           },
           {
             "move": "d6",
@@ -4685,7 +5987,13 @@
                                     "opening": "Queen's Pawn Game",
                                     "children": [],
                                     "uci": "b8d7",
-                                    "fen": "r1bqkb1r/pppn1ppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 2 5"
+                                    "fen": "r1bqkb1r/pppn1ppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 2 5",
+                                    "position": {
+                                      "games": 3,
+                                      "value": 0.3932257109296773,
+                                      "low": null,
+                                      "high": null
+                                    }
                                   },
                                   {
                                     "move": "exd4",
@@ -4697,7 +6005,8 @@
                                     "opening": "Queen's Pawn Game",
                                     "children": [],
                                     "uci": "e5d4",
-                                    "fen": "rnbqkb1r/ppp2ppp/3p1n2/8/3pP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 0 5"
+                                    "fen": "rnbqkb1r/ppp2ppp/3p1n2/8/3pP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 0 5",
+                                    "position": null
                                   },
                                   {
                                     "move": "Be7",
@@ -4709,15 +6018,28 @@
                                     "opening": "Queen's Pawn Game",
                                     "children": [],
                                     "uci": "f8e7",
-                                    "fen": "rnbqk2r/ppp1bppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 2 5"
+                                    "fen": "rnbqk2r/ppp1bppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R w KQkq - 2 5",
+                                    "position": null
                                   }
                                 ],
                                 "uci": "g1f3",
-                                "fen": "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 1 4"
+                                "fen": "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 1 4",
+                                "position": {
+                                  "games": 3,
+                                  "value": 0.3932257109296773,
+                                  "low": null,
+                                  "high": null
+                                }
                               }
                             ],
                             "uci": "e7e5",
-                            "fen": "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 0 4",
+                            "position": {
+                              "games": 4,
+                              "value": 0.4114176187331743,
+                              "low": null,
+                              "high": null
+                            }
                           },
                           {
                             "move": "g6",
@@ -4729,27 +6051,58 @@
                             "opening": "Queen's Pawn Game",
                             "children": [],
                             "uci": "g7g6",
-                            "fen": "rnbqkb1r/ppp1pp1p/3p1np1/8/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 0 4"
+                            "fen": "rnbqkb1r/ppp1pp1p/3p1np1/8/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 0 4",
+                            "position": null
                           }
                         ],
                         "uci": "b1c3",
-                        "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3PP3/2N5/PPP2PPP/R1BQKBNR b KQkq - 2 3"
+                        "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3PP3/2N5/PPP2PPP/R1BQKBNR b KQkq - 2 3",
+                        "position": {
+                          "games": 4,
+                          "value": 0.4114176187331743,
+                          "low": null,
+                          "high": null
+                        }
                       }
                     ],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 1 3"
+                    "fen": "rnbqkb1r/ppp1pppp/3p1n2/8/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 1 3",
+                    "position": {
+                      "games": 5,
+                      "value": 0.4296864013705422,
+                      "low": null,
+                      "high": null
+                    }
                   }
                 ],
                 "uci": "e2e4",
-                "fen": "rnbqkbnr/ppp1pppp/3p4/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/3p4/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+                "position": {
+                  "games": 5,
+                  "value": 0.4296864013705422,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "d7d6",
-            "fen": "rnbqkbnr/ppp1pppp/3p4/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/3p4/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 11,
+              "value": 0.4507520134661265,
+              "low": 0.3871345232649396,
+              "high": 0.5143695036673134
+            }
           }
         ],
         "uci": "d2d4",
-        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+        "position": {
+          "games": 77,
+          "value": 0.5462725624922256,
+          "low": 0.5075453390698872,
+          "high": 0.5849997859145639
+        }
       },
       {
         "move": "Nf3",
@@ -4816,7 +6169,13 @@
                     "opening": "Zukertort Opening",
                     "children": [],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 4,
+                      "value": 0.5433148454976745,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "c6",
@@ -4835,7 +6194,13 @@
                     "opening": "Zukertort Opening",
                     "children": [],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 2,
+                      "value": 0.487598751136237,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Bg4",
@@ -4847,11 +6212,18 @@
                     "opening": "Queen's Pawn Game: Anti-Torre",
                     "children": [],
                     "uci": "c8g4",
-                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/3P2b1/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/3P2b1/5N2/PPP1PPPP/RNBQKB1R w KQkq - 1 3",
+                    "position": null
                   }
                 ],
                 "uci": "d2d4",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 6,
+                  "value": 0.524742814043862,
+                  "low": null,
+                  "high": null
+                }
               },
               {
                 "move": "g3",
@@ -4886,7 +6258,13 @@
                     "opening": "King's Indian Attack",
                     "children": [],
                     "uci": "c7c6",
-                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/8/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 0 3"
+                    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/8/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 0 3",
+                    "position": {
+                      "games": 2,
+                      "value": 0.4959038262704398,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Bg4",
@@ -4905,7 +6283,13 @@
                     "opening": "King's Indian Attack: Keres Variation",
                     "children": [],
                     "uci": "c8g4",
-                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/6b1/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rn1qkbnr/ppp1pppp/8/3p4/6b1/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 1 3",
+                    "position": {
+                      "games": 1,
+                      "value": 0.47884068475933794,
+                      "low": null,
+                      "high": null
+                    }
                   },
                   {
                     "move": "Nf6",
@@ -4917,15 +6301,28 @@
                     "opening": "King's Indian Attack",
                     "children": [],
                     "uci": "g8f6",
-                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/8/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 1 3"
+                    "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/8/5NP1/PPPPPP1P/RNBQKB1R w KQkq - 1 3",
+                    "position": null
                   }
                 ],
                 "uci": "g2g3",
-                "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5NP1/PPPPPP1P/RNBQKB1R b KQkq - 0 2"
+                "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5NP1/PPPPPP1P/RNBQKB1R b KQkq - 0 2",
+                "position": {
+                  "games": 3,
+                  "value": 0.49021611243340585,
+                  "low": null,
+                  "high": null
+                }
               }
             ],
             "uci": "d7d5",
-            "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/ppp1pppp/8/3p4/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 14,
+              "value": 0.5335637505526508,
+              "low": 0.4678651501122348,
+              "high": 0.5992623509930668
+            }
           },
           {
             "move": "b6",
@@ -4944,7 +6341,13 @@
             "opening": "Zukertort Opening: Queenside Fianchetto Variation",
             "children": [],
             "uci": "b7b6",
-            "fen": "rnbqkbnr/p1pppppp/1p6/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/p1pppppp/1p6/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 2,
+              "value": 0.5114962789862225,
+              "low": null,
+              "high": null
+            }
           },
           {
             "move": "c5",
@@ -4963,11 +6366,23 @@
             "opening": "Zukertort Opening: Sicilian Invitation",
             "children": [],
             "uci": "c7c5",
-            "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 2",
+            "position": {
+              "games": 1,
+              "value": 0.5128844269647328,
+              "low": null,
+              "high": null
+            }
           }
         ],
         "uci": "g1f3",
-        "fen": "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1",
+        "position": {
+          "games": 17,
+          "value": 0.5297511466278993,
+          "low": 0.47581186162321676,
+          "high": 0.5836904316325819
+        }
       },
       {
         "move": "c4",
@@ -5002,7 +6417,13 @@
             "opening": "English Opening: Caro-Kann Defensive System",
             "children": [],
             "uci": "c7c6",
-            "fen": "rnbqkbnr/pp1ppppp/2p5/8/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pp1ppppp/2p5/8/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 6,
+              "value": 0.5348799432842942,
+              "low": null,
+              "high": null
+            }
           },
           {
             "move": "Nf6",
@@ -5014,7 +6435,8 @@
             "opening": "English Opening: Anglo-Indian Defense",
             "children": [],
             "uci": "g8f6",
-            "fen": "rnbqkb1r/pppppppp/5n2/8/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 1 2"
+            "fen": "rnbqkb1r/pppppppp/5n2/8/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 1 2",
+            "position": null
           },
           {
             "move": "e5",
@@ -5033,11 +6455,23 @@
             "opening": "English Opening: King's English Variation",
             "children": [],
             "uci": "e7e5",
-            "fen": "rnbqkbnr/pppp1ppp/8/4p3/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 0 2"
+            "fen": "rnbqkbnr/pppp1ppp/8/4p3/2P5/8/PP1PPPPP/RNBQKBNR w KQkq - 0 2",
+            "position": {
+              "games": 1,
+              "value": 0.5431567852197504,
+              "low": null,
+              "high": null
+            }
           }
         ],
         "uci": "c2c4",
-        "fen": "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq - 0 1"
+        "fen": "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq - 0 1",
+        "position": {
+          "games": 8,
+          "value": 0.5484951983654932,
+          "low": null,
+          "high": null
+        }
       }
     ],
     "weak_spots": [],
@@ -5062,7 +6496,14 @@
           "difference": 0.11416961927222119,
           "low": 0.04235080076792448,
           "high": 0.1859884377765179
-        }
+        },
+        "position": {
+          "games": 13,
+          "value": 0.5322936103534425,
+          "low": 0.4519283995113558,
+          "high": 0.6126588211955292
+        },
+        "cause": "unclear"
       },
       {
         "line": [
@@ -5078,13 +6519,29 @@
           "difference": 0.030062750038527875,
           "low": 0.014006783976106506,
           "high": 0.04611871610094924
-        }
+        },
+        "position": {
+          "games": 10,
+          "value": 0.8561309609696961,
+          "low": 0.7858555238889439,
+          "high": 0.9264063980504483
+        },
+        "cause": "opening"
       }
-    ]
+    ],
+    "position": {
+      "games": 239,
+      "value": 0.5937247220934608,
+      "low": 0.5716275259234185,
+      "high": 0.6158219182635032
+    }
   },
   "seconds": {
-    "download": 22.497472499962896,
-    "fine-tune": 16.50532289990224,
-    "report": 0.5595950999995694
-  }
+    "download": 2.41435249999995,
+    "fine-tune": 15.26041669999995,
+    "evaluate": 45.629638200000045,
+    "report": 0.5355917000001682
+  },
+  "engine": "Stockfish 19, 50,000 nodes",
+  "opening_plies": 24
 }

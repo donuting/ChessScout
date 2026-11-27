@@ -10,7 +10,8 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
-from chessscout.services.scouting import ColourReport, Performance, ReportNode, ScoutingReport, Spot
+from chessscout.services.scouting import (LATER, OPENING, ColourReport, Performance, PositionValue, ReportNode,
+                                          ScoutingReport, Spot)
 
 # Column widths
 PADDING_STATS = 12
@@ -242,23 +243,55 @@ def format_performance(p: Optional[Performance]) -> str:
     """
     if p is None or p.low is None or p.high is None:
         return ""
-
-    def points(value: float) -> str:
-        rounded = round(value * 100)  # an int, so -0.4 shows as 0, not -0
-        return f"{rounded:+d}" if rounded else "0"
-
-    return f"{points(p.difference)} ({points(p.low)} to {points(p.high)})"
+    return f"{_points(p.difference)} ({_points(p.low)} to {_points(p.high)})"
 
 
-def format_spot(spot: Spot) -> str:
+def _points(value: float) -> str:
+    rounded = round(value * 100)  # an int, so -0.4 shows as 0, not -0
+    return f"{rounded:+d}" if rounded else "0"
+
+
+def format_position(p: Optional[PositionValue]) -> str:
+    """
+    How good the player's position was after the opening, against a level one, in points per
+    100 games, with its 95% range. Blank with too few games for a range.
+
+    >>> format_position(PositionValue(20, 0.42, 0.35, 0.49))
+    '-8 (-15 to -1)'
+    >>> format_position(PositionValue(3, 0.9, None, None))
+    ''
+    """
+    if p is None or p.low is None or p.high is None:
+        return ""
+    return f"{_points(p.value - 0.5)} ({_points(p.low - 0.5)} to {_points(p.high - 0.5)})"
+
+
+def format_cause(spot: Spot, weak: bool) -> str:
+    """
+    Why a spot happens, in words, from the position after the opening.
+
+    >>> spot = Spot(("e4",), None, Performance(20, 0.4, 0.55, -0.15, -0.3, -0.01), PositionValue(20, 0.42, 0.35, 0.49), "opening")
+    >>> format_cause(spot, weak=True)
+    'worse after the opening, -8 (-15 to -1)'
+    """
+    position = format_position(spot.position)
+    if spot.cause == OPENING:
+        return f"{'worse' if weak else 'better'} after the opening, {position}"
+    if spot.cause == LATER:
+        return f"{'level or better' if weak else 'level or worse'} after the opening, {position}, so it goes later"
+    return f"unclear: after the opening, {position}" if position else ""
+
+
+def format_spot(spot: Spot, weak: bool = True) -> str:
     """
     >>> print(format_spot(Spot(("e4", "c5"), "Sicilian Defense", Performance(20, 0.4, 0.55, -0.15, -0.3, -0.01))))
     1. e4 c5 (Sicilian Defense): 20 games, scored 40% against 55% expected, -15 (-30 to -1)
     """
     p = spot.performance
     name = f" ({spot.opening})" if spot.opening else ""
+    why = format_cause(spot, weak)
     return (f"{format_line(spot.line)}{name}: {p.games} games, scored {p.score:.0%} against {p.expected:.0%} expected, "
-            f"{format_performance(p)}")
+            f"{format_performance(p)}" + (f"; {why}" if why else ""))
 
 
 def format_colour_report(report: ColourReport, username: str) -> str:
@@ -270,6 +303,9 @@ def format_colour_report(report: ColourReport, username: str) -> str:
         against = format_performance(p)
         lines.append(f"Scored {p.score:.1%} against {p.expected:.1%} expected from the ratings"
                      + (f": {against} per 100 games" if against else ""))
+    position = format_position(report.position)
+    if position:
+        lines.append(f"Position after the opening, against a level one: {position} per 100 games")
     if not report.moves:
         return "\n".join(lines)
 
@@ -284,14 +320,17 @@ def format_colour_report(report: ColourReport, username: str) -> str:
 
     table = rows(report.moves, None)
     width = max(len(label) for label, _, _ in table) + 2
-    lines += ["", f"{'MOVE':<{width}}{'CHANCE':>7}{'GAMES':>7}  {'VS EXPECTED':<17}OPENING"]
+    evaluated = report.position is not None
+    after = f"{'AFTER OPENING':<17}" if evaluated else ""
+    lines += ["", f"{'MOVE':<{width}}{'CHANCE':>7}{'GAMES':>7}  {'VS EXPECTED':<17}{after}OPENING"]
     for label, node, named in table:
         chance = f"{node.probability:.0%}" if node.by_player else f"({node.probability:.0%})"
+        position = f"{format_position(node.position):<17}" if evaluated else ""
         lines.append(f"{label:<{width}}{chance:>7}{node.games:>7}  {format_performance(node.performance):<17}"
-                     f"{named}".rstrip())
-    for title, spots in (("Weak spots", report.weak_spots), ("Strong spots", report.strong_spots)):
+                     f"{position}{named}".rstrip())
+    for title, spots, weak in (("Weak spots", report.weak_spots, True), ("Strong spots", report.strong_spots, False)):
         lines += ["", f"{title}:"]
-        lines += [f"  {format_spot(spot)}" for spot in spots] or ["  None clear."]
+        lines += [f"  {format_spot(spot, weak)}" for spot in spots] or ["  None clear."]
     return "\n".join(lines)
 
 
@@ -303,6 +342,9 @@ def format_scouting_report(report: ScoutingReport) -> str:
              "CHANCE is how likely they are to play a move; in brackets, how often their opponents played it.",
              "VS EXPECTED is their score against what the ratings predicted, in points per 100 games, "
              "with a 95% range; blank with under 10 games."]
+    if report.engine and report.opening_plies:
+        lines.append(f"AFTER OPENING is how good their position was after move {report.opening_plies // 2}, "
+                     f"against a level one, in points per 100 games, by {report.engine}.")
     for colour in (report.white, report.black):
         lines += ["", format_colour_report(colour, report.username)]
     return "\n".join(lines)

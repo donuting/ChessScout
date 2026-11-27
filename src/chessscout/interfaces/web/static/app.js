@@ -11,7 +11,7 @@ const DEMO = window.CHESSSCOUT_DEMO || null;
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const POLL_MS = 1500;
-const STAGES = ["queued", "download", "fine-tune", "report"];
+const STAGES = ["queued", "download", "fine-tune", "evaluate", "report"];
 const GLYPHS = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 
 const page = {
@@ -57,7 +57,49 @@ function points(value) {
 function vsExpected(p) {
   if (!p || p.low === null || p.high === null) return { text: "", tone: "" };
   const tone = p.high < 0 ? "weak" : p.low > 0 ? "strong" : "";
-  return { text: `${points(p.difference)} (${points(p.low)} to ${points(p.high)})`, tone };
+  const range = `${points(p.low)} to ${points(p.high)}`;
+  return { text: `${points(p.difference)} (${range})`, main: points(p.difference), range, tone };
+}
+
+// How good their position was after the opening, against a level one, in points per 100 games,
+// with its 95% range. Blank with too few games for a range.
+function afterOpening(position) {
+  if (!position || position.low === null || position.high === null) return { text: "", tone: "" };
+  const tone = position.high < 0.5 ? "weak" : position.low > 0.5 ? "strong" : "";
+  const range = `${points(position.low - 0.5)} to ${points(position.high - 0.5)}`;
+  return { text: `${points(position.value - 0.5)} (${range})`, main: points(position.value - 0.5), range, tone };
+}
+
+// A table cell with a number, and its 95% range on a smaller line under it.
+function rangeCell(value, extra = "") {
+  const cell = el("td", { class: `vs ${extra} ${value.tone}`.trim() });
+  if (value.text) cell.append(el("span", { text: value.main }), el("span", { class: "range", text: value.range }));
+  return cell;
+}
+
+// Why a weak (or strong) spot happens, as services/scouting.py's cause() decides it.
+function causeOf(position, weak) {
+  if (!position) return null;
+  if (weak) {
+    if (position.high !== null && position.high < 0.5) return "opening";
+    return position.value >= 0.5 ? "later" : "unclear";
+  }
+  if (position.low !== null && position.low > 0.5) return "opening";
+  return position.value <= 0.5 ? "later" : "unclear";
+}
+
+function openingMove() {
+  return page.report.opening_plies ? Math.floor(page.report.opening_plies / 2) : 12;
+}
+
+function causeText(spot, weak) {
+  const cause = spot.cause || causeOf(spot.position, weak);
+  const after = afterOpening(spot.position).text;
+  if (!cause || !after) return null;
+  const move = openingMove();
+  if (cause === "opening") return ["The opening: ", `they're ${weak ? "worse" : "better"} after move ${move}, ${after}.`];
+  if (cause === "later") return ["Later: ", `they're ${weak ? "level or better" : "level or worse"} after move ${move}, ${after}, so the points go after the opening.`];
+  return ["Unclear: ", `after move ${move}, ${after}.`];
 }
 
 function percent(x) {
@@ -194,7 +236,12 @@ function showReport(report, scouted = null) {
   const seconds = Object.values(report.seconds || {}).reduce((a, b) => a + b, 0);
   const speeds = report.speeds ? report.speeds.replaceAll(",", ", ") : "every speed";
   $("report-meta").textContent = `${report.games} recent games (${speeds})` +
-    (scouted ? `, scouted on ${scouted}` : seconds ? `, scouted in ${Math.round(seconds)} s` : "") + ".";
+    (scouted ? `, scouted on ${scouted}` : seconds ? `, scouted in ${Math.round(seconds)} s` : "") + "." +
+    (report.engine ? ` Positions evaluated by ${report.engine}.` : "");
+  const evaluated = Boolean(report.engine);
+  document.querySelector("table.options").classList.toggle("no-positions", !evaluated);
+  $("after-help").hidden = !evaluated;
+  $("after-head").textContent = `After move ${evaluated ? openingMove() : 12}`;
   // Show the colour they've played more as, first.
   setColour(report.black.games > report.white.games ? "black" : "white");
   showOnly("report");
@@ -218,6 +265,11 @@ function setColour(colour) {
     summary.append(`. Scored ${percent(p.score)} against ${percent(p.expected)} expected from the ratings`);
     if (vs.text) summary.append(": ", el("span", { class: `vs ${vs.tone}`, text: vs.text }), " per 100 games");
     summary.append(".");
+  }
+  const after = afterOpening(side.position);
+  if (after.text) {
+    summary.append(` After move ${openingMove()}, their position is worth `,
+      el("span", { class: `vs ${after.tone}`, text: after.text }), " per 100 games against a level one.");
   }
   showSpots(side);
   showPosition();
@@ -253,7 +305,8 @@ function showPosition() {
           el("span", { style: `width: ${Math.max(2, Math.round(option.probability * 100))}%` }),
           el("b", { text: percent(option.probability) }))),
       el("td", { text: String(option.games) }),
-      el("td", { class: `vs ${vs.tone}`, text: vs.text }));
+      rangeCell(vs),
+      rangeCell(afterOpening(option.position), "after"));
     row.addEventListener("click", () => go(option));
     row.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -313,7 +366,7 @@ function leaningSpots(side, weak) {
       const longer = [...line, node.move];
       const p = node.performance;
       if (p && p.low !== null && p.games >= SPOT_GAMES && (weak ? p.difference < 0 : p.difference > 0)) {
-        found.push({ line: longer, opening: node.opening, performance: p });
+        found.push({ line: longer, opening: node.opening, performance: p, position: node.position || null });
       }
       visit(node.children, longer);
     }
@@ -353,6 +406,8 @@ function showSpots(side) {
         el("span", { class: "spot-name", text: spot.opening || "" }),
         el("span", { class: "spot-stats",
           text: `${p.games} games, scored ${percent(p.score)} vs ${percent(p.expected)} expected: ${vs.text}` }));
+      const why = causeText(spot, kind === "weak");
+      if (why) button.append(el("span", { class: "spot-cause" }, el("b", { text: why[0] }), why[1]));
       list.append(el("li", { class: spots.length ? "" : "leaning" }, button));
     }
   }

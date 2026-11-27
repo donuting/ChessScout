@@ -117,6 +117,9 @@ For each colour, it shows:
 - **What they'll play:** a tree of their likely moves, each with its chance, and the replies they faced in at least 3 games.
 - **How they score:** their points against what the ratings predicted, per 100 games, with a 95% range, for every line with at least 10 games.
 - **Weak and strong spots:** the lines where that whole range is below (or above) zero.
+- **Why:** with a chess engine, how good their position was after move 12 in each line. So a weak spot says whether the opening leaves them worse off, or they come out of it level and lose their points later.
+
+**The engine.** The position after the opening is evaluated by [Stockfish](https://stockfishchess.org), a separate program. Install it (on Windows, `winget install Stockfish.Stockfish`; on Debian or Ubuntu, `apt install stockfish`), and `scout` finds it on the `PATH`, or through the `STOCKFISH` environment variable, or `--engine <path>`. Without one, the report leaves this out and says so; `--no-engine` leaves it out on purpose. It adds about a minute for 500 games the first time. Evaluations are saved in `data/evals/`, so a later report on the same player only evaluates their new games.
 
 An excerpt from a real report, on a player rated about 1870 (name left out):
 
@@ -132,6 +135,8 @@ MOVE                          CHANCE  GAMES  VS EXPECTED      OPENING
 Weak spots:
   1. e4 e5 2. Nf3 Nc6 3. c3 (Ponziani Opening): 19 games, scored 29% against 52% expected, -23 (-43 to -3)
 ```
+
+With an engine, each line also gets an AFTER OPENING column, and each spot a reason, such as `; worse after the opening, -12 (-20 to -4)` or `; level or better after the opening, +3 (-4 to +10), so it goes later`.
 
 `--speeds` picks the speeds (by default every one but correspondence), `--max-games` how many games, `--max-plies` how deep the tree goes, and `--out` saves the report as JSON. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
 

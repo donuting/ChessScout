@@ -62,6 +62,7 @@
         <li>It downloads the player's last 500 games from Lichess.</li>
         <li>It fine-tunes a small neural network on their moves, so it learns their habits as well as how people play in general.</li>
         <li>It builds a tree of the moves they're likely to play, and checks how they score in each line against what the ratings predicted.</li>
+        <li>Stockfish evaluates each game's position after move 12. So a line where they do badly shows whether the opening leaves them worse off, or they come out of it fine and lose later.</li>
       </ol>
       <p class="muted">A report takes about a minute the first time. On 45 test players, this model named the move they played 64.6% of the time in the first 10 moves.</p>
       <p>To use it, pick a player, then click the moves beside the board to step through their openings.</p>
@@ -73,6 +74,7 @@
         <li data-stage="queued">Waiting for its turn<span class="detail" id="place"></span></li>
         <li data-stage="download">Downloading their games from Lichess</li>
         <li data-stage="fine-tune">Fine-tuning the network on their moves</li>
+        <li data-stage="evaluate">Evaluating their positions after the opening</li>
         <li data-stage="report">Building the report</li>
       </ol>
       <p class="muted"><span id="elapsed">0</span> s so far. Usually under a minute.</p>
@@ -112,7 +114,7 @@
           <p id="opening" class="opening"></p>
           <table class="options">
             <thead>
-              <tr><th>Move</th><th id="chance-head">Chance</th><th>Games</th><th title="Their score against what the ratings predicted, in points per 100 games, with a 95% range">Vs expected</th></tr>
+              <tr><th>Move</th><th id="chance-head">Chance</th><th>Games</th><th title="Their score against what the ratings predicted, in points per 100 games, with a 95% range">Vs expected</th><th id="after-head" class="after" title="How good their position was after the opening, against a level one, in points per 100 games, with a 95% range">After the opening</th></tr>
             </thead>
             <tbody id="options"></tbody>
           </table>
@@ -137,7 +139,9 @@
           <li><b>Chance</b>, at their turn: how likely they are to play the move, from their own games and a neural network fine-tuned on them. These chances are well calibrated: of the moves it gives about 60%, about 60% are played.</li>
           <li><b>Faced</b>, at their opponent's turn: how often their opponents played each reply. Only replies they faced in at least 3 games are shown.</li>
           <li><b>Vs expected</b>: their score in the games that went that way, against what both players' ratings predicted, in points per 100 games, with a 95% range. It's shown only with at least 10 games.</li>
+          <li id="after-help"><b>After move 12</b>: how good their position was after the opening, by Stockfish's evaluation, turned into the points a position like it is worth on Lichess. It's against a level position, in points per 100 games, with a 95% range: −10 means they come out of the opening with a position worth 10 points per 100 games less than a level one.</li>
           <li><b>Weak and strong spots</b> are lines where that whole range is below, or above, zero. A report checks dozens of lines, so about one in twenty can be luck: treat a spot as a lead to check, not a verdict.</li>
+          <li>Each spot says <b>why</b>, from the position after the opening: if its whole range is below level (above, for a strong spot), the opening is the reason; if it's level or better on average (worse, for a strong spot), the points go later in the game. Otherwise it's unclear.</li>
           <li>When no line is clear, the three that lean that way the most are shown instead, marked with a dashed edge. Their range still crosses zero, so they may well be luck.</li>
         </ul>
       </details>

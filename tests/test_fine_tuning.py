@@ -247,20 +247,42 @@ def test_scout_command(monkeypatch, tmp_path, capsys):
         return games
 
     monkeypatch.setattr(game_service, "download_user_games", download)
+    # A fake engine that finds every position level, and a cache of its evaluations kept in tmp_path.
+    import chess.engine
+    from tests.test_engine import FakeEngine
+    monkeypatch.setattr(chess.engine.SimpleEngine, "popen_uci", lambda path: FakeEngine())
+    monkeypatch.chdir(tmp_path)
     save_net(str(tmp_path / "net.pt"), untrained())
     out = tmp_path / "report.json"
     with pytest.raises(SystemExit) as exit_info:
         cli.main(["scout", "alice", "--network", str(tmp_path / "net.pt"), "--max-games", "50", "--max-plies", "4",
-                  "--out", str(out)])
+                  "--out", str(out), "--engine", "fake"])
     assert exit_info.value.code == 0
     assert asked == [("alice", 50, "ultraBullet,bullet,blitz,rapid,classical")]
     printed = capsys.readouterr().out
     assert "Downloading alice's games..." in printed and "Fine-tuning the network on them..." in printed
     assert "Scouting report on alice: 20 games" in printed and "alice as White: 20 games" in printed
-    assert "s to download" in printed and "s to fine-tune" in printed
+    assert "s to download" in printed and "s to fine-tune" in printed and "s to evaluate" in printed
+    assert "AFTER OPENING is how good their position was after move 12, against a level one" in printed
     saved = json.loads(out.read_text(encoding="utf-8"))
     assert saved["username"] == "alice" and saved["games"] == 20
     assert saved["white"]["moves"][0]["move"] == "a4"  # her history: she always opens 1. a4
+    assert set(saved["seconds"]) == {"download", "fine-tune", "evaluate", "report"}
+    assert saved["engine"] == "Fake 1, 50,000 nodes" and saved["opening_plies"] == 24
+    assert saved["white"]["position"]["games"] == 20 and (tmp_path / "data" / "evals").is_dir()
+
+
+def test_scout_command_without_an_engine(monkeypatch, tmp_path, capsys):
+    from chessscout.services import games as game_service
+    _, games = alice()
+    monkeypatch.setattr(game_service, "download_user_games", lambda username, max_games, speeds: games)
+    save_net(str(tmp_path / "net.pt"), untrained())
+    out = tmp_path / "report.json"
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["scout", "alice", "--network", str(tmp_path / "net.pt"), "--out", str(out), "--no-engine"])
+    assert exit_info.value.code == 0
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved["engine"] is None and saved["white"]["position"] is None
     assert set(saved["seconds"]) == {"download", "fine-tune", "report"}
 
 

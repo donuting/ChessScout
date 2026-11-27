@@ -8,8 +8,8 @@ import pytest
 from chessscout.domain.game import Game, Result
 from chessscout.interfaces.cli.views import format_scouting_report
 from chessscout.models.base import Prediction, Predictor, Situation, legal_moves
-from chessscout.services.scouting import (RANGE_GAMES, Performance, ReportSettings, build_report, colour_of,
-                                          expected_score, performance)
+from chessscout.services.scouting import (LATER, OPENING, RANGE_GAMES, Performance, ReportSettings, build_report,
+                                          colour_of, expected_score, opening_positions, performance, win_chance)
 
 START = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -155,3 +155,59 @@ def test_the_report_as_text():
     # Every line was lost alike, so the broadest, 1. e4, is the weak spot, and the lines inside it aren't listed.
     assert "Weak spots:\n  1. e4: 12 games, scored 0% against 50% expected, -50 (-50 to -50)\n\n" in text
     assert "Strong spots:\n  None clear." in text
+
+
+def test_win_chance_is_even_at_zero_and_symmetric():
+    assert win_chance(0) == 0.5
+    assert win_chance(250) + win_chance(-250) == pytest.approx(1.0)
+    assert win_chance(-100_000) < 0.001
+
+
+def test_opening_positions_stop_at_the_end_of_the_opening_or_the_game():
+    long = game(0, ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6"])
+    short = game(1, ["f3", "e5", "g4", "Qh4#"])
+    broken = game(2, ["e4", "e4"])
+    no_id = Game(moves=("e4",))
+    boards = opening_positions([long, short, broken, no_id], plies=4)
+    assert set(boards) == {"g0000000", "g0000001"}
+    assert boards["g0000000"].fen().startswith("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2")
+    assert boards["g0000001"].is_checkmate()
+
+
+def test_positions_after_the_opening_tell_why_a_line_goes_wrong():
+    # In the Sicilian she comes out of the opening worse; in the French she comes out level and still loses.
+    sicilian = [game(i, ["e4", "c5", "Nf3"], result=Result.BLACK) for i in range(12)]
+    french = [game(20 + i, ["e4", "e6", "d4"], result=Result.BLACK) for i in range(12)]
+    won = [game(60 + i, ["e4", "e5", "Nf3"], result=Result.WHITE) for i in range(24)]  # so 1. e4 itself is level
+    as_black = [game(40 + i, ["d4", "d5"], white="carol", black="alice", result=Result.BLACK) for i in range(3)]
+    values = {str(g.game_id): 0.3 + 0.01 * (i % 3) for i, g in enumerate(sicilian)}
+    values.update({str(g.game_id): 0.5 + 0.02 * (i % 2) for i, g in enumerate(french)})
+    values.update({str(g.game_id): 0.25 for g in as_black})  # White's chance, so Black's is 0.75
+    chances = {(): {"e4": 1.0}, ("e4", "c5"): {"Nf3": 1.0}, ("e4", "e6"): {"d4": 1.0}, ("e4", "e5"): {"Nf3": 1.0},
+               ("d4",): {"d5": 1.0}}
+    report = build_report("alice", sicilian + french + won + as_black, Favourite(chances),
+                          ReportSettings(spot_games=10), values=values)
+    white = report.white
+    assert white.position is not None and white.position.games == 24  # the won games have no evaluations
+    e5, c5, e6 = white.moves[0].children
+    assert e5.position is None
+    assert c5.position is not None and c5.position.value == pytest.approx(0.31)
+    assert c5.position.high is not None and c5.position.high < 0.5
+    assert {s.line: s.cause for s in white.weak_spots} == {("e4", "c5"): OPENING, ("e4", "e6"): LATER}
+    black = report.black.position
+    assert black is not None and black.value == pytest.approx(0.75) and black.low is None
+    text = format_scouting_report(report)
+    assert "AFTER OPENING" in text.splitlines()[next(i for i, line in enumerate(text.splitlines())
+                                                    if line.startswith("MOVE"))]
+    assert "Sicilian" not in text  # no names given
+    assert "1. e4 c5: 12 games, scored 0% against 50% expected, -50 (-50 to -50); worse after the opening, -19 (" in text
+    assert "1. e4 e6: 12 games, scored 0% against 50% expected, -50 (-50 to -50); level or better after the opening, +1 (" in text
+    assert "so it goes later" in text
+
+
+def test_without_evaluations_the_report_says_nothing_of_positions():
+    games = [game(i, ["e4", "c5"], result=Result.BLACK) for i in range(12)]
+    report = build_report("alice", games, Favourite({(): {"e4": 1.0}}))
+    assert report.white.position is None and report.white.moves[0].position is None
+    assert all(s.cause is None and s.position is None for s in report.white.weak_spots)
+    assert "AFTER OPENING" not in format_scouting_report(report)

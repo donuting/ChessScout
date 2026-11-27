@@ -199,12 +199,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .line .empty { color: var(--muted); font-size: 0.85rem; padding: 2px 4px; }
 .options tr.pick:hover, .options tr.pick:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: none; }
 .options .move { font-weight: 700; white-space: nowrap; }
-.options .chance { width: 40%; }
+.options .chance { width: 32%; }
+.options .range { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .bar { display: flex; align-items: center; gap: 8px; }
 .bar span { display: block; height: 8px; border-radius: 4px; background: var(--bar); min-width: 2px; }
 .bar.faced span { background: var(--bar-faced); }
 .bar b { font-weight: 500; min-width: 2.8em; }
 .vs.weak { color: var(--weak); font-weight: 600; }
+.options.no-positions .after { display: none; }
 .vs.strong { color: var(--strong); font-weight: 600; }
 
 .spots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
@@ -223,7 +225,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .spot-list.weak-list button { border-left-color: var(--weak); }
 .spot-list.strong-list button { border-left-color: var(--strong); }
 .spot-list .spot-line { font-weight: 600; }
-.spot-list .spot-name, .spot-list .spot-stats { font-size: 0.85rem; color: var(--muted); }
+.spot-list .spot-name, .spot-list .spot-stats, .spot-list .spot-cause { font-size: 0.85rem; color: var(--muted); }
+.spot-list .spot-cause b { color: var(--text, inherit); font-weight: 600; }
 .spot-list .none { color: var(--muted); font-size: 0.9rem; }
 
 .reading summary { cursor: pointer; font-weight: 600; }

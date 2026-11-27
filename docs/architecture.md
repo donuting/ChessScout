@@ -741,6 +741,44 @@ A first report takes about 70 seconds, most of it waiting on Lichess and fine-tu
 
 Downloads default to every speed but correspondence (`DEFAULT_SPEEDS`), as in the evaluation; the PGN reader already leaves out variants such as Chess960.
 
+### The position after the opening
+
+A weak spot says a player scores badly after some line, but not why. The result mixes the opening with everything played after it: a line can leave them worse off, or they can come out of it fine and lose later. Those call for different preparation, so the report asks an engine.
+
+**What's evaluated.** One position per game: the position after Black's 12th move (`OPENING_PLIES` = 24), or the last one if the game was over sooner. The tree goes 10 plies deep, and stopping there would often catch a piece mid-exchange; by move 12 both players have mostly developed. Games that ended sooner are included at their last position, so a line that gets them mated or resigning by move 10 counts as clearly worse, as it should.
+
+**The engine.** Stockfish, a separate program found on the `PATH`, through `STOCKFISH`, or with `--engine`, and driven over UCI by python-chess (`ingest/engine.py`). Each position is searched with one thread to 50,000 nodes, after `ucinewgame` clears the engine's memory. So a position gets the same evaluation whatever came before it, with any number of engines side by side: two run at once (`ENGINE_WORKERS`, fewer on a 1-core server). Evaluations are kept in `data/evals/engine_50000.json`, by position, so a later report on the same player only evaluates their new games.
+
+**How many nodes.** On 100 positions after move 12 from one player's games, on the development machine (Stockfish 19, universal build, one thread):
+
+| Nodes | Time per position |
+| ----- | ----------------- |
+| 50,000 | 0.23 s |
+| 200,000 | 0.81 s |
+| 500,000 | 1.22 s |
+
+50,000 nodes usually landed within about 20 centipawns of 500,000; the largest gap in the first dozen was 68, in a position already worth −8.4 pawns. That's small next to the spread between games, and the report averages over at least 10.
+
+**From an evaluation to a value.** Centipawns aren't averaged directly: one game where the opponent dropped a queen would outweigh ten level ones. Each evaluation becomes a win chance with the curve Lichess fits to its players' games, `1 / (1 + e^(-0.00368208 × centipawns))`, from the player's side, with draws as half. A line's value is the mean over its games, with a 95% range from their spread, as for the score (`RANGE_GAMES`). It's shown against a level position, in points per 100 games, the same units as the score against the ratings: −10 means they come out of the opening with a position worth 10 points per 100 games less than a level one.
+
+**Why a spot happens** (`cause`):
+
+- **opening**: the whole range of the position's value is below level (above, for a strong spot). The line leaves them worse (better) off.
+- **later**: the value is level or better (worse) on average. Their position after the opening was fine, so the points went in the middlegame or endgame.
+- **unclear**: in between: somewhat worse on average, but the range reaches level.
+
+The baseline is a level position, not their own average after the opening. A strong player usually comes out of the opening ahead, because weaker opponents go wrong early; judging against that would call a line where they come out level a problem with the opening, when it's the opponents in that line who hold up better. The colour's summary gives their usual value after the opening, for that comparison.
+
+**Measured on the development machine** (26 November 2026), remaking the 7 static demo reports with Stockfish 19 and two engines: evaluating took 46 to 54 s per player of about 500 games, none cached, against 15 to 19 s for fine-tuning. All 7 took 8.5 minutes, downloads included. Each report file grew by about 30% (Halaow11's from 254 KB to 329 KB), partly from new games since the last refresh.
+
+**What it found.** The page shows each spot's reason, including the three leaning spots it falls back to when no line is clear. On those reports:
+
+- Players come out of the opening ahead on average as White, by +4 to +16 per 100 games, and about level as Black (−3 to +9). These are strong players, mostly against weaker opponents.
+- With about 250 games a colour, a single line has 10 to 70 games, and its value's range is often ±7 or wider. So most spots come out **unclear**: in the only clear weak spot, DrNykterstein's 1. e4 e5 2. Nc3 (11 games, −34 against the ratings), the position after move 12 was −2 (−8 to +4). That's far too small to explain −34, but not clearly level either.
+- More games per player would narrow the ranges. That's the cheapest way to make the reasons sharper; the rule itself shouldn't loosen to give more verdicts.
+
+**What it doesn't say.** The win chance curve is fitted on games between players of similar strength, so it says how good the position is, not how likely this player is to win it. And "later" covers everything after move 12; it doesn't yet say whether the points go in time trouble, the middlegame or the endgame.
+
 ### The API
 
 `chessscout serve` runs the scouting API with FastAPI and uvicorn (the `web` extra, with `ml`). A report takes up to a minute, too long to hold a request open, so asking for one and getting it are separate calls:
