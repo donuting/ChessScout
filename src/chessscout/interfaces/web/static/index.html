@@ -5,13 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ChessScout</title>
   <meta name="description" content="Scout a Lichess player's openings: what they'll likely play, and where they do badly.">
+  <link rel="icon" href="static/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="static/style.css">
   <script src="static/app.js" defer></script>
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <h1>ChessScout</h1>
+      <h1><svg class="logo" viewBox="1 -1 56 58" aria-hidden="true">
+          <g class="pawn">
+            <circle cx="24" cy="17" r="8"/>
+            <ellipse cx="24" cy="28.5" rx="8.5" ry="2.8"/>
+            <path d="M19.5 30 C19.5 37 17 43 14 49 L34 49 C31 43 28.5 37 28.5 30 Z"/>
+            <rect x="9" y="49" width="30" height="7" rx="2.5"/>
+          </g>
+          <g class="glass">
+            <circle cx="24" cy="17" r="14"/>
+            <line x1="34.5" y1="27.5" x2="46" y2="39"/>
+          </g>
+        </svg>ChessScout</h1>
       <p>What a Lichess player is likely to play in the opening, and where they do badly.</p>
     </div>
     <form id="scout" class="ask" autocomplete="off">
@@ -39,8 +51,8 @@
     <section id="demo" class="panel demo" hidden>
       <p><b>This is a static demo.</b> Its reports were built ahead of time, on these players:</p>
       <ul id="demo-players" class="demo-players"></ul>
-      <p class="muted">To scout anyone, run ChessScout yourself: it takes one command, and the
-        <a id="demo-source" href="https://github.com/donuting/ChessScout">source on GitHub</a> says how.</p>
+      <p id="demo-mine" data-username="Halaow11">If you want to see my chess games being analyzed, click on the username below.</p>
+      <ul id="demo-featured" class="demo-players"></ul>
     </section>
 
     <section id="intro" class="panel intro">
@@ -93,6 +105,8 @@
 
         <div class="explore-column">
           <h3 id="turn"></h3>
+          <p class="hint muted">Click a move below, or the square an arrow points to, to play it on the board.
+            Click an earlier move under the board, or press ←, to go back.</p>
           <p id="opening" class="opening"></p>
           <table class="options">
             <thead>
@@ -129,7 +143,6 @@
 
   <footer class="muted">
     ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.
-    <a href="https://github.com/donuting/ChessScout">Source, method and measured results.</a>
   </footer>
 </body>
 </html>

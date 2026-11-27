@@ -64,7 +64,11 @@ a { color: var(--accent); }
   padding-bottom: 16px;
 }
 
-.brand h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.01em; }
+.brand h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+.logo { width: 2.5rem; height: 2.5rem; flex: none; }
+.logo .pawn { fill: var(--text); }
+.logo .glass circle { fill: color-mix(in srgb, var(--muted) 22%, transparent); stroke: var(--muted); stroke-width: 4.5; }
+.logo .glass line { stroke: var(--muted); stroke-width: 7; stroke-linecap: round; }
 .brand p { margin: 4px 0 0; color: var(--muted); }
 
 .ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -152,6 +156,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .square { position: relative; display: flex; align-items: center; justify-content: center; user-select: none; }
 .square.light { background: var(--light-square); }
 .square.dark { background: var(--dark-square); }
+.square.target { cursor: pointer; }
+.square.target:hover { box-shadow: inset 0 0 0 3px var(--accent); }
 .square.last::after { content: ""; position: absolute; inset: 0; background: var(--last-move); }
 .square .coord { position: absolute; font-size: 0.62rem; font-weight: 600; line-height: 1; opacity: 0.75; }
 .square .coord.file { right: 3px; bottom: 2px; }
@@ -182,6 +188,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .options th { text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .options td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .options tr.pick { cursor: pointer; }
+.options tr.pick .move { color: var(--accent); }
+.options tr.pick:hover .move { text-decoration: underline; }
+.hint { font-size: 0.85rem; margin: 0 0 8px; }
+.line-bar button:disabled { opacity: 0.4; cursor: default; }
+.line .empty { color: var(--muted); font-size: 0.85rem; padding: 2px 4px; }
 .options tr.pick:hover, .options tr.pick:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: none; }
 .options .move { font-weight: 700; white-space: nowrap; }
 .options .chance { width: 40%; }

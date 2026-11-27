@@ -129,8 +129,7 @@ async function showDemoReport(username) {
   const player = demoPlayer(username);
   if (!player) {
     const names = DEMO.players.map((p) => p.username).join(", ");
-    fail(`This static demo only has reports on ${names}. To scout ${username}, run ChessScout yourself: ` +
-      "the source on GitHub says how.");
+    fail(`This demo only has reports on ${names}, so there's none on ${username}.`);
     return;
   }
   history.replaceState(null, "", `?${new URLSearchParams({ u: player.username })}`);
@@ -148,10 +147,12 @@ function setUpDemo() {
   $("demo").hidden = false;
   $("speeds-field").hidden = true;
   $("username").placeholder = "a player below";
-  const list = $("demo-players");
+  // The page's owner, if the demo has a report on them, gets a line of their own.
+  const mine = demoPlayer($("demo-mine").dataset.username || "");
+  $("demo-mine").hidden = !mine;
   for (const player of DEMO.players) {
-    list.append(el("li", {}, el("button", { type: "button", text: player.username,
-      onclick: () => showDemoReport(player.username) })));
+    const button = el("button", { type: "button", text: player.username, onclick: () => showDemoReport(player.username) });
+    $(player === mine ? "demo-featured" : "demo-players").append(el("li", {}, button));
   }
 }
 
@@ -289,6 +290,7 @@ function back(steps = 1) {
 function showLine() {
   const line = $("line");
   line.replaceChildren();
+  if (!page.path.length) line.append(el("li", { class: "empty", text: "Starting position: pick a move to begin." }));
   page.path.forEach((node, i) => {
     const label = i % 2 === 0 ? `${i / 2 + 1}. ${node.move}` : node.move;
     const button = el("button", { type: "button", text: label, onclick: () => back(page.path.length - i - 1) });
@@ -363,6 +365,14 @@ function drawBoard(fen, lastUci, options, theirTurn) {
       const square = `${"abcdefgh"[file]}${rank + 1}`;
       const cell = el("div", { class: `square ${(file + rank) % 2 ? "light" : "dark"}` });
       if (last.includes(square)) cell.classList.add("last");
+      // Clicking where a move lands plays it: the likeliest, if several land there.
+      const landing = options.filter((option) => option.uci && option.uci.slice(2, 4) === square);
+      if (landing.length) {
+        const best = landing.reduce((a, b) => (b.probability > a.probability ? b : a));
+        cell.classList.add("target");
+        cell.title = `Play ${best.move}`;
+        cell.addEventListener("click", () => go(best));
+      }
       const piece = pieces[square];
       if (piece) {
         const white = piece === piece.toUpperCase();
@@ -425,7 +435,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
   document.addEventListener("keydown", (event) => {
-    if (!page.report || $("report").hidden || event.target.closest("input, select, textarea")) return;
+    if (!page.report || $("report").hidden || (event.target instanceof Element && event.target.closest("input, select, textarea"))) return;
     if (event.key === "ArrowLeft") back();
   });
 
