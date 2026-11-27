@@ -64,13 +64,14 @@ a { color: var(--accent); }
   padding-bottom: 16px;
 }
 
+.top { position: relative; }
+.how-link { position: absolute; top: 8px; right: 16px; font-size: 0.9rem; text-decoration: underline; }
 .brand h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
 .logo { width: 2.5rem; height: 2.5rem; flex: none; }
 .logo .pawn { fill: var(--text); }
 .logo .glass circle { fill: color-mix(in srgb, var(--muted) 22%, transparent); stroke: var(--muted); stroke-width: 4.5; }
 .logo .glass line { stroke: var(--muted); stroke-width: 7; stroke-linecap: round; }
 .brand p { margin: 4px 0 0; color: var(--muted); }
-.brand p.how { color: var(--text); font-size: 0.95rem; }
 .spot-note { font-size: 0.85rem; margin: 0 0 6px; }
 .spot-list .leaning button { border-left-style: dashed; opacity: 0.85; }
 
