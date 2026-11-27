@@ -467,6 +467,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tabs button").forEach((tab) => {
     tab.addEventListener("click", () => setColour(tab.dataset.colour));
   });
+  // "How it works" brings back the explanation, which a report hides, or hides it again.
+  $("how-link").addEventListener("click", (event) => {
+    event.preventDefault();
+    const intro = $("intro");
+    if (!intro.hidden && !$("report").hidden) {
+      intro.hidden = true;
+      return;
+    }
+    intro.hidden = false;
+    intro.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
   document.addEventListener("keydown", (event) => {

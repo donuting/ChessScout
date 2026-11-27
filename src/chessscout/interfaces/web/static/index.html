@@ -11,6 +11,7 @@
 </head>
 <body>
   <header class="top">
+    <a href="#intro" id="how-link" class="how-link">How it works</a>
     <div class="brand">
       <h1><svg class="logo" viewBox="1 -1 56 58" aria-hidden="true">
           <g class="pawn">
@@ -25,7 +26,6 @@
           </g>
         </svg>ChessScout</h1>
       <p>What a Lichess player is likely to play in the opening, and where they do badly.</p>
-      <p class="how">How to use it: pick a player, then click the moves beside the board to step through their openings.</p>
     </div>
     <form id="scout" class="ask" autocomplete="off">
       <label class="field">
@@ -64,6 +64,7 @@
         <li>It builds a tree of the moves they're likely to play, and checks how they score in each line against what the ratings predicted.</li>
       </ol>
       <p class="muted">A report takes about a minute the first time. On 45 test players, this model named the move they played 64.6% of the time in the first 10 moves.</p>
+      <p>To use it, pick a player, then click the moves beside the board to step through their openings.</p>
     </section>
 
     <section id="progress" class="panel" hidden>
