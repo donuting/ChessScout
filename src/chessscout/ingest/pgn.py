@@ -23,15 +23,22 @@ from chessscout.domain.game import Game, Result
 
 _RESULTS = {"1-0": Result.WHITE, "0-1": Result.BLACK, "1/2-1/2": Result.DRAW}
 
+# Lichess's game and tournament ids: 8 letters and digits. Where one is searched for inside other
+# text, it must not run on into more letters or digits.
+LICHESS_ID = r"[A-Za-z0-9]{8}"
+_ID_ENDS = r"(?![A-Za-z0-9])"
+
 # "300+17" or "600". Anything else ("-", or correspondence's "1/86400") has no usable clock.
 _TIME_CONTROL = re.compile(r"(\d+)(?:\+(\d+))?")
-# Lichess tournament ids are 8 alphanumeric characters
-_TOURNAMENT_URL = re.compile(r"lichess\.org/tournament/([A-Za-z0-9]{8})")
+TOURNAMENT_URL = re.compile(rf"lichess\.org/tournament/({LICHESS_ID}){_ID_ENDS}")
 # A game's own page: https://lichess.org/AbCd1234
-_GAME_URL = re.compile(r"lichess\.org/(?:game/)?([A-Za-z0-9]{8})(?![A-Za-z0-9/])")
-_GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
+_GAME_URL = re.compile(rf"lichess\.org/(?:game/)?({LICHESS_ID})(?![A-Za-z0-9/])")
+_GAME_ID = re.compile(LICHESS_ID)
 # lichess_tournament_2025.03.25_45UeSiXu_daily-blitz.pgn  (the date part is optional)
-_TOURNAMENT_FILENAME = re.compile(r"lichess_tournament_(?:\d{4}\.\d{2}\.\d{2}_)?([A-Za-z0-9]{8})(?![A-Za-z0-9])")
+_TOURNAMENT_FILENAME = re.compile(rf"lichess_tournament_(?:\d{{4}}\.\d{{2}}\.\d{{2}}_)?({LICHESS_ID}){_ID_ENDS}")
+
+# How much of a compressed file is read at a time, and how much decompressed text is buffered.
+_READ_SIZE = 1 << 20
 
 
 class TruncatedFileError(GameSourceError):
@@ -91,7 +98,7 @@ def open_pgn(filename: str, allow_truncated: bool = False) -> TextIO:
     """
     if filename.endswith(".zst"):
         reader = _ZstdReader(open(filename, "rb"), filename, allow_truncated)
-        return io.TextIOWrapper(io.BufferedReader(reader, 1 << 20), encoding="utf-8", errors="replace")
+        return io.TextIOWrapper(io.BufferedReader(reader, _READ_SIZE), encoding="utf-8", errors="replace")
     return open(filename, "r", encoding="utf-8")
 
 
@@ -108,18 +115,19 @@ class _ZstdReader(io.RawIOBase):
         self._decompressor = zstandard.ZstdDecompressor().decompressobj()
         self._complete = False  # whether the data so far ends exactly at the end of a frame
         self._buffer = b""
+        self._offset = 0  # how much of the buffer has been handed out already
 
     def readable(self) -> bool:
         return True
 
     def readinto(self, buffer) -> int:  # type: ignore[override]
-        while not self._buffer:
+        while self._offset >= len(self._buffer):
             if self._decompressor.eof:  # a frame has ended: whatever follows starts the next one
                 pending = self._decompressor.unused_data
                 self._decompressor = zstandard.ZstdDecompressor().decompressobj()
             else:
                 pending = b""
-            data = pending or self._raw.read(1 << 20)
+            data = pending or self._raw.read(_READ_SIZE)
             if not data:
                 if not self._complete and not self._allow_truncated:
                     raise TruncatedFileError(f"{self._filename} ends in the middle")
@@ -128,10 +136,13 @@ class _ZstdReader(io.RawIOBase):
                 self._buffer = self._decompressor.decompress(data)
             except zstandard.ZstdError as error:
                 raise TruncatedFileError(f"{self._filename} is damaged: {error}") from error
+            self._offset = 0
             self._complete = self._decompressor.eof and not self._decompressor.unused_data
-        size = min(len(buffer), len(self._buffer))
-        buffer[:size] = self._buffer[:size]
-        self._buffer = self._buffer[size:]
+        # Handing out a slice at a time, rather than cutting the rest off the buffer each read,
+        # copies each byte once instead of once for every read before it.
+        size = min(len(buffer), len(self._buffer) - self._offset)
+        buffer[:size] = memoryview(self._buffer)[self._offset:self._offset + size]
+        self._offset += size
         return size
 
     def close(self) -> None:
@@ -365,5 +376,5 @@ def _get_tournament(event: str, default: Optional[str]) -> Optional[str]:
     >>> _get_tournament("Casual game", None) is None
     True
     """
-    match = _TOURNAMENT_URL.search(event)
+    match = TOURNAMENT_URL.search(event)
     return match.group(1) if match else default

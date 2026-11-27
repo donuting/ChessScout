@@ -25,9 +25,7 @@ import torch
 
 from chessscout.models.encoding import BoardFields, board_from_fields
 from chessscout.models.neural import (POSITION_COLUMNS, MoveNet, NetConfig, NeuralPredictor, encode_positions,
-                                      load_net, move_index, parameter_count, save_net)
-
-__all__ = ["Check", "NetConfig", "TrainReport", "TrainSettings", "load_predictor", "train"]
+                                      load_net, move_index, parameter_count, save_net, square_indices, uci_squares)
 from chessscout.services.evaluation import STAGES
 from chessscout.services.training_data import TRAIN_FILE, VALIDATION_FILE
 from chessscout.storage.training_examples import read_examples
@@ -117,12 +115,9 @@ def _numpy(column: pa.ChunkedArray) -> np.ndarray:
 def _targets(moves: pa.ChunkedArray, white_to_move: np.ndarray) -> np.ndarray:
     """Return move_index for each move. There are only about 1,800 different moves, so each is parsed once."""
     encoded = moves.dictionary_encode().combine_chunks()
-    words = encoded.dictionary.to_pylist()
-    from_squares = np.array([chess.parse_square(w[:2]) for w in words], dtype=np.int64)
-    to_squares = np.array([chess.parse_square(w[2:4]) for w in words], dtype=np.int64)
+    from_squares, to_squares = uci_squares(encoded.dictionary.to_pylist())
     codes = encoded.indices.to_numpy()
-    flip = np.where(white_to_move, 0, 56)
-    return (from_squares[codes] ^ flip) * 64 + (to_squares[codes] ^ flip)
+    return square_indices(from_squares[codes], to_squares[codes], white_to_move)
 
 
 def fields_at(examples: _Examples, i: int) -> BoardFields:
@@ -178,7 +173,10 @@ def check(net: MoveNet, examples: _Examples, legal: np.ndarray, step: int, seen:
     move_number = examples.ply // 2 + 1
     by_stage = {}
     for label, first, last in STAGES:
-        mask = (move_number >= first) & (move_number <= (last if last is not None else 10**9))
+        # As evaluation.in_stage, for every example at once.
+        mask = move_number >= first
+        if last is not None:
+            mask &= move_number <= last
         if mask.any():
             by_stage[label] = (float(losses[mask].mean()), float(hits[mask].mean()))
     return Check(step, seen, minutes, train_loss, float(losses.mean()), float(hits.mean()), by_stage)
@@ -251,3 +249,6 @@ def load_predictor(path: str, name: str = "network") -> NeuralPredictor:
     """Return a predictor for the network saved at path, for scoring it like the baselines."""
     net, _ = load_net(path)
     return NeuralPredictor(net, name=name)
+
+
+__all__ = ["Check", "NetConfig", "TrainReport", "TrainSettings", "load_predictor", "train"]

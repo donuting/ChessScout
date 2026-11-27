@@ -28,7 +28,8 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "src" / "chessscout" / "interfaces" / "web" / "static"
 REPORTS = ROOT / "demo" / "reports"
-INDEX = REPORTS / "index.json"
+INDEX_NAME = "index.json"  # in the reports folder: each player's report file, and when it was made
+INDEX = REPORTS / INDEX_NAME
 # The page loads app.js after this, so the demo's settings are in place when it runs.
 SCRIPT_TAG = '<script src="static/app.js" defer></script>'
 
@@ -39,7 +40,7 @@ def report_file(username: str) -> str:
 
 def read_index(reports: Path = REPORTS) -> dict[str, dict[str, str]]:
     """Return what the index says about each player's report, by username."""
-    index = reports / "index.json"
+    index = reports / INDEX_NAME
     return json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
 
 
@@ -60,7 +61,7 @@ def scout(usernames: list[str], reports: Path = REPORTS, max_games: Optional[int
         name = json.loads(out.read_text(encoding="utf-8"))["username"]
         index = {key: value for key, value in index.items() if key.lower() != name.lower()}
         index[name] = {"file": report_file(name), "scouted": datetime.date.today().isoformat()}
-        (reports / "index.json").write_text(json.dumps(dict(sorted(index.items(), key=lambda kv: kv[0].lower())),
+        (reports / INDEX_NAME).write_text(json.dumps(dict(sorted(index.items(), key=lambda kv: kv[0].lower())),
                                                        indent=2) + "\n", encoding="utf-8")
     return 0
 

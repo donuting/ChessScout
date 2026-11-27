@@ -17,11 +17,12 @@ were played after a game the network will be scored on.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Iterable, Optional
+from typing import Optional
 
 import chess
 
@@ -97,7 +98,7 @@ def export_training_data(population: str, out: str, validation_share: float = DE
     train_path, validation_path = os.path.join(out, TRAIN_FILE), os.path.join(out, VALIDATION_FILE)
     with MovesTable(population) as table, ExampleWriter(train_path) as train, \
             ExampleWriter(validation_path) as validation:
-        for game in _limited(table.games(MoveFilter(played_before=played_before), buckets), max_games):
+        for game in itertools.islice(table.games(MoveFilter(played_before=played_before), buckets), max_games):
             games += 1
             held_back = is_validation_game(game.game_id, validation_share)
             validation_games += held_back
@@ -110,9 +111,3 @@ def export_training_data(population: str, out: str, validation_share: float = DE
     return ExportReport(games, train.rows, validation.rows, validation_games, skipped,
                         time.perf_counter() - start, size)
 
-
-def _limited(games: Iterable[GameMoves], max_games: Optional[int]) -> Iterable[GameMoves]:
-    for count, game in enumerate(games):
-        if max_games is not None and count >= max_games:
-            return
-        yield game

@@ -11,12 +11,13 @@ from typing import Iterable, Iterator, Optional
 import pyarrow as pa
 
 from chessscout.ingest.pgn import read_pgn, read_pgn_text, split_pgn, split_pgn_text
-from chessscout.storage.moves_table import (HashCache, compact, rows_for_game, rows_to_table, write_games,
-                                            write_rows)
+from chessscout.storage.moves_table import (BATCH_ROWS, DEFAULT_MAX_PLIES, HashCache, Row, compact, rows_for_game,
+                                            rows_to_table, write_games, write_rows)
 
-DEFAULT_MAX_PLIES = 20
 GAMES_PER_CHUNK = 2_000
-BATCH_ROWS = 1_000_000
+
+__all__ = ["BATCH_ROWS", "DEFAULT_MAX_PLIES", "GAMES_PER_CHUNK", "BuildReport", "TableExistsError",
+           "build_moves_table"]
 
 
 class TableExistsError(Exception):
@@ -90,7 +91,7 @@ def _parse_chunk(args: tuple[str, int]) -> tuple[int, pa.Table]:
     if _worker_cache is None:
         _worker_cache = HashCache()
     text, max_plies = args
-    rows: list[tuple] = []
+    rows: list[Row] = []
     games = 0
     for game in read_pgn_text(text, max_plies=max_plies):
         games += 1

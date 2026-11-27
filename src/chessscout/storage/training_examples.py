@@ -14,6 +14,8 @@ from typing import Optional, Sequence
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from chessscout.storage.rows import Row, table_from_rows
+
 SCHEMA = pa.schema([
     ("pawns", pa.uint64()),
     ("knights", pa.uint64()),
@@ -31,8 +33,6 @@ SCHEMA = pa.schema([
     ("ply", pa.int8()),  # 0 for White's first move
     ("move", pa.string()),  # the move played, in UCI ("e2e4", "e7e8q")
 ])
-
-Row = tuple
 
 ROWS_PER_GROUP = 500_000
 
@@ -71,9 +71,7 @@ class ExampleWriter:
 
 def rows_to_table(rows: Sequence[Row]) -> pa.Table:
     """Return the rows as an Arrow table with the examples' schema."""
-    columns = list(zip(*rows)) if rows else [[] for _ in SCHEMA]
-    return pa.Table.from_arrays([pa.array(column, type=field.type) for column, field in zip(columns, SCHEMA)],
-                                schema=SCHEMA)
+    return table_from_rows(rows, SCHEMA)
 
 
 def read_examples(path: str, columns: Optional[Sequence[str]] = None) -> pa.Table:

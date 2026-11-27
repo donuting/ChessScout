@@ -32,16 +32,29 @@ from typing import Collection, Iterable, Mapping, Optional, Sequence
 
 import chess
 
-from chessscout.domain.game import Game
+from chessscout.domain.game import Game, colour_of
 from chessscout.domain.position import position_hash
 from chessscout.models.base import Context, CountQuery, Prediction, Predictor, Situation
-from chessscout.storage.moves_table import MoveFilter, MovesTable
+from chessscout.storage.moves_table import DEFAULT_MAX_PLIES, MoveFilter, MovesTable
 
 # The smallest probability counted in log loss, so one impossible-looking move can't make it infinite.
 MIN_PROBABILITY = 1e-15
 
-# Which part of the opening a move is in, by the player's move number.
+# How far into each game moves are predicted, and counted: as far as the moves table follows games.
+MAX_PLIES = DEFAULT_MAX_PLIES
+
+# Which part of the opening a move is in, by the player's move number (None: no end).
 STAGES = (("moves 1-5", 1, 5), ("moves 6-10", 6, 10), ("moves 11+", 11, None))
+
+
+def in_stage(move_number: int, first: int, last: Optional[int]) -> bool:
+    """
+    Return whether a move number is in the stage from first to last (see STAGES).
+
+    >>> in_stage(5, 1, 5), in_stage(6, 1, 5), in_stage(40, 11, None)
+    (True, False, True)
+    """
+    return move_number >= first and (last is None or move_number <= last)
 
 
 class TableCounts:
@@ -72,7 +85,7 @@ class TableCounts:
         self.close()
 
 
-def open_population(root: str, max_plies: Optional[int] = 20) -> TableCounts:
+def open_population(root: str, max_plies: Optional[int] = MAX_PLIES) -> TableCounts:
     """Return move counts from the moves table at root, for popularity predictors."""
     return TableCounts(MovesTable(root), max_plies)
 
@@ -120,7 +133,7 @@ class Example:
         return self.ply // 2 + 1
 
 
-def player_examples(games: Iterable[Game], player: str, max_plies: int = 20) -> list[Example]:
+def player_examples(games: Iterable[Game], player: str, max_plies: int = MAX_PLIES) -> list[Example]:
     """
     Return the moves player chose in the first max_plies plies of each game they played. Names
     are compared ignoring case.
@@ -128,10 +141,9 @@ def player_examples(games: Iterable[Game], player: str, max_plies: int = 20) -> 
     A game stops giving examples where it returns to a position it already reached, as the moves
     table stops counting there too.
     """
-    wanted = player.lower()
     examples = []
     for game in games:
-        color = _color_of(game, wanted)
+        color = colour_of(game, player)
         if color is None:
             continue
         rating = game.white_rating if color == chess.WHITE else game.black_rating
@@ -152,14 +164,6 @@ def player_examples(games: Iterable[Game], player: str, max_plies: int = 20) -> 
     return examples
 
 
-def _color_of(game: Game, player: str) -> Optional[chess.Color]:
-    if (game.white or "").lower() == player:
-        return chess.WHITE
-    if (game.black or "").lower() == player:
-        return chess.BLACK
-    return None
-
-
 @dataclass(frozen=True)
 class Scores:
     examples: int
@@ -167,6 +171,9 @@ class Scores:
     top3: float
     log_loss: float
     known: float  # the share of examples the predictor had data for
+
+
+NO_SCORES = Scores(0, 0.0, 0.0, 0.0, 0.0)  # the scores of no examples at all
 
 
 CALIBRATION_BINS = 10  # of equal width: 0-10%, 10-20%, ... 90-100%
@@ -239,9 +246,9 @@ def evaluate(predictor: Predictor, examples: Sequence[Example]) -> Evaluation:
     scored = list(zip(examples, predictions))
     by_stage = {}
     for label, first, last in STAGES:
-        in_stage = [(e, p) for e, p in scored if e.move_number >= first and (last is None or e.move_number <= last)]
-        if in_stage:
-            by_stage[label] = _scores(in_stage)
+        here = [(e, p) for e, p in scored if in_stage(e.move_number, first, last)]
+        if here:
+            by_stage[label] = _scores(here)
     first_choice = Calibration.of((max(p.probabilities.values(), default=0.0), top_k_credit(p.probabilities, e.move, 1))
                                   for e, p in scored)
     every_move = Calibration.of((probability, 1.0 if move == e.move else 0.0)
@@ -251,7 +258,7 @@ def evaluate(predictor: Predictor, examples: Sequence[Example]) -> Evaluation:
 
 def _scores(scored: Sequence[tuple[Example, Prediction]]) -> Scores:
     if not scored:
-        return Scores(0, 0.0, 0.0, 0.0, 0.0)
+        return NO_SCORES
     count = len(scored)
     top1 = sum(top_k_credit(p.probabilities, e.move, 1) for e, p in scored) / count
     top3 = sum(top_k_credit(p.probabilities, e.move, 3) for e, p in scored) / count

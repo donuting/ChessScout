@@ -140,9 +140,7 @@ class Explorer:
             expanded.add(current)
             children = []
             for next_move in moves:
-                child = board.copy(stack=False)
-                child.push_san(next_move)
-                children.append(build(child, next_move, depth + 1))
+                children.append(build(_after(board, next_move), next_move, depth + 1))
             return TreeNode(move, name, tuple(children))
 
         return build(line_board(line), line[-1] if line else None, 0)
@@ -165,8 +163,7 @@ class Explorer:
             next_level: dict[int, chess.Board] = {}
             for position, parent in level.items():
                 for move in moves_at[position]:
-                    child = parent.copy(stack=False)
-                    child.push_san(move)
+                    child = _after(parent, move)
                     key = position_hash(child)
                     if key not in moves_at and key not in next_level:
                         next_level[key] = child
@@ -240,10 +237,15 @@ def line_hash(line: Sequence[str]) -> int:
     return position_hash(line_board(line))
 
 
-def _hash_after(board: chess.Board, move: str) -> int:
+def _after(board: chess.Board, move: str) -> chess.Board:
+    """Return a new board with move (in SAN) played after board, which is left as it was."""
     child = board.copy(stack=False)
     child.push_san(move)
-    return position_hash(child)
+    return child
+
+
+def _hash_after(board: chess.Board, move: str) -> int:
+    return position_hash(_after(board, move))
 
 
 def _share(part: int, whole: int) -> float:

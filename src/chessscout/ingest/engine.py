@@ -13,13 +13,14 @@ plies to it, and a position that is already over counts as MATE (checkmate) or 0
 import json
 import os
 import shutil
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 import chess
 import chess.engine
 
-from chessscout.ingest.cache import read_text, write_text
+from chessscout.ingest.cache import read_text
 
 # 50,000 nodes takes about 0.2 s a position on one core of the development machine, and lands
 # within about 20 centipawns of a search ten times as long in most middlegame positions.
@@ -96,17 +97,62 @@ def evaluate_cached(boards: Mapping[str, chess.Board], path: str, nodes: int = D
     """
     Return the evaluation of each board, by the same keys. Positions already evaluated with as
     many nodes are read from cache_dir (None turns the cache off), and new ones are added to it.
+
+    The cache is a SQLite database, so a report reads and adds only its own positions, however
+    many other players' positions it holds.
     """
-    cache = os.path.join(cache_dir, f"engine_{nodes}.json") if cache_dir else None
-    known: dict[str, int] = json.loads(read_text(cache) or "{}") if cache else {}
     by_fen = {key: board.fen() for key, board in boards.items()}
-    missing = list(dict.fromkeys(fen for fen in by_fen.values() if fen not in known))
-    if missing:
-        known.update(zip(missing, evaluate([chess.Board(fen) for fen in missing], path, nodes, workers, open_engine)))
-        if cache:
-            write_text(cache, json.dumps(known, separators=(",", ":")))
+    fens = list(dict.fromkeys(by_fen.values()))
+    cache = open_cache(cache_dir, nodes) if cache_dir else None
+    try:
+        known = _cached(cache, fens) if cache is not None else {}
+        missing = [fen for fen in fens if fen not in known]
+        if missing:
+            found = dict(zip(missing, evaluate([chess.Board(fen) for fen in missing], path, nodes, workers,
+                                               open_engine)))
+            known.update(found)
+            if cache is not None:
+                with cache:  # one transaction
+                    cache.executemany("INSERT OR REPLACE INTO evaluations VALUES (?, ?)", found.items())
+    finally:
+        if cache is not None:
+            cache.close()
     return {key: known[fen] for key, fen in by_fen.items()}
 
 
+# How many positions are looked up in one query, well under SQLite's limit on parameters.
+_LOOKUP_SIZE = 500
+
+
+def open_cache(cache_dir: str, nodes: int) -> sqlite3.Connection:
+    """
+    Open the cache of evaluations with this many nodes in cache_dir, creating it if needed. A
+    new cache starts with the evaluations an earlier version saved as JSON, if there are any.
+    """
+    os.makedirs(cache_dir, exist_ok=True)
+    database = os.path.join(cache_dir, f"engine_{nodes}.sqlite")
+    new = not os.path.exists(database)
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE IF NOT EXISTS evaluations "
+                       "(fen TEXT PRIMARY KEY, centipawns INTEGER NOT NULL) WITHOUT ROWID")
+    if new:
+        saved = read_text(os.path.join(cache_dir, f"engine_{nodes}.json"))
+        if saved:
+            with connection:
+                connection.executemany("INSERT OR IGNORE INTO evaluations VALUES (?, ?)", json.loads(saved).items())
+    return connection
+
+
+def _cached(cache: sqlite3.Connection, fens: Sequence[str]) -> dict[str, int]:
+    """Return the evaluations the cache has of these positions, by FEN."""
+    found: dict[str, int] = {}
+    for start in range(0, len(fens), _LOOKUP_SIZE):
+        part = fens[start:start + _LOOKUP_SIZE]
+        rows = cache.execute(f"SELECT fen, centipawns FROM evaluations WHERE fen IN ({','.join('?' * len(part))})",
+                             part)
+        found.update(rows)
+    return found
+
+
 __all__ = ["DEFAULT_CACHE_DIR", "DEFAULT_NODES", "MATE", "centipawns", "engine_name", "evaluate", "evaluate_cached",
-           "find_engine", "open_uci"]
+           "find_engine", "open_cache", "open_uci"]

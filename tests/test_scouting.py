@@ -258,3 +258,18 @@ def test_evaluate_games_evaluates_both_positions(tmp_path):
     values = evaluate_games([capture], "fake", plies=(3, 24), cache_dir=str(tmp_path),
                             open_engine=lambda path: FakeEngine())
     assert values[3]["g0000000"] == pytest.approx(win_chance(10)) and values[24]["g0000000"] == pytest.approx(win_chance(10))
+
+
+def test_the_report_says_what_it_was_built_with():
+    settings = ReportSettings(min_games=2, spot_games=4)
+    report = build_report("alice", [game(0, ["e4"])], Favourite({}), settings)
+    assert report.settings == settings and report.range_games == RANGE_GAMES
+
+
+def test_positions_after_several_plies_follow_each_game_once():
+    from chessscout.services.scouting import positions_after
+    games = [game(0, ["e4", "e5", "Nf3"]), game(1, ["d4", "d5", "Kxd5"])]  # the second's third move is illegal
+    found = positions_after(games, (2, 3))
+    assert found[2] == opening_positions(games, 2) and set(found[2]) == {"g0000000", "g0000001"}
+    assert set(found[3]) == {"g0000000"}
+    assert found[3]["g0000000"].fen() == opening_positions(games, 3)["g0000000"].fen()

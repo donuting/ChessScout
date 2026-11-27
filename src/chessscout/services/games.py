@@ -3,12 +3,18 @@ from collections import Counter
 from typing import Iterable, Optional
 
 from chessscout.domain.game import Game
-from chessscout.ingest.lichess import fetch_tournament_games, fetch_user_games, is_username
+from chessscout.ingest.lichess import (DEFAULT_CACHE_DIR, DEFAULT_MAX_GAMES, OVER_THE_BOARD, SPEED_NAMES,
+                                      fetch_tournament_games, fetch_user_games, is_username)
 from chessscout.ingest.pgn import read_pgn
 from chessscout.storage.moves_table import WriteResult, write_games
 
 # How a game with no tournament appears when listing and choosing tournaments
 NO_TOURNAMENT = "N/A"
+
+# The Lichess defaults are re-exported, so interfaces can show and use them without reaching into ingest.
+__all__ = ["DEFAULT_CACHE_DIR", "DEFAULT_MAX_GAMES", "NO_TOURNAMENT", "OVER_THE_BOARD", "SPEED_NAMES",
+           "count_by_tournament", "download_tournament", "download_user_games", "filter_games", "load_pgn_files",
+           "store_games", "valid_username"]
 
 
 def load_pgn_files(paths: Iterable[str]) -> list[Game]:

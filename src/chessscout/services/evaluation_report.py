@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from typing import Callable, Iterable, Mapping, Optional, Sequence
 
 from chessscout.models.base import MoveCounts, Predictor
-from chessscout.services.evaluation import Calibration, Evaluation, Scores, evaluate
+from chessscout.services.evaluation import NO_SCORES, Calibration, Evaluation, Scores, evaluate
 from chessscout.services.evaluation_players import NETWORK_STRENGTH, PlayerData, baseline_predictors
 
 METRICS = ("top1", "top3", "log_loss", "known")
@@ -49,14 +49,14 @@ def pooled(scores: Iterable[Scores]) -> Scores:
     scores = [s for s in scores if s.examples]
     count = sum(s.examples for s in scores)
     if not count:
-        return Scores(0, 0.0, 0.0, 0.0, 0.0)
+        return NO_SCORES
     return Scores(count, *(sum(getattr(s, m) * s.examples for s in scores) / count for m in METRICS))
 
 
 def pooled_for(results: Sequence[PlayerResult], predictor: str, stage: Optional[str] = None) -> Scores:
     """Return a predictor's pooled scores over the players, overall or for one stage of the opening."""
     return pooled(r.evaluations[predictor].overall if stage is None
-                  else r.evaluations[predictor].by_stage.get(stage, Scores(0, 0.0, 0.0, 0.0, 0.0))
+                  else r.evaluations[predictor].by_stage.get(stage, NO_SCORES)
                   for r in results)
 
 

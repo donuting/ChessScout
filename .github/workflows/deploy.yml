@@ -23,9 +23,10 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Update the server
+        # The branch is quoted for the server's shell with printf %q, as a branch name may hold a quote.
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
-            "$DEPLOY_USER@$DEPLOY_HOST" "~/chessscout/deploy/update.sh '$BRANCH'"
+            "$DEPLOY_USER@$DEPLOY_HOST" "~/chessscout/deploy/update.sh $(printf '%q' "$BRANCH")"
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
