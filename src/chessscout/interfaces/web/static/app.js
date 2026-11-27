@@ -129,8 +129,7 @@ async function showDemoReport(username) {
   const player = demoPlayer(username);
   if (!player) {
     const names = DEMO.players.map((p) => p.username).join(", ");
-    fail(`This static demo only has reports on ${names}. To scout ${username}, run ChessScout yourself: ` +
-      "the source on GitHub says how.");
+    fail(`This demo only has reports on ${names}, so there's none on ${username}.`);
     return;
   }
   history.replaceState(null, "", `?${new URLSearchParams({ u: player.username })}`);
@@ -148,10 +147,12 @@ function setUpDemo() {
   $("demo").hidden = false;
   $("speeds-field").hidden = true;
   $("username").placeholder = "a player below";
-  const list = $("demo-players");
+  // The page's owner, if the demo has a report on them, gets a line of their own.
+  const mine = demoPlayer($("demo-mine").dataset.username || "");
+  $("demo-mine").hidden = !mine;
   for (const player of DEMO.players) {
-    list.append(el("li", {}, el("button", { type: "button", text: player.username,
-      onclick: () => showDemoReport(player.username) })));
+    const button = el("button", { type: "button", text: player.username, onclick: () => showDemoReport(player.username) });
+    $(player === mine ? "demo-featured" : "demo-players").append(el("li", {}, button));
   }
 }
 
