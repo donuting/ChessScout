@@ -65,7 +65,8 @@ a { color: var(--accent); }
 }
 
 .top { position: relative; }
-.how-link { position: absolute; top: 8px; right: 16px; font-size: 0.9rem; text-decoration: underline; }
+.top-links { position: absolute; top: 8px; right: 16px; display: flex; gap: 16px; font-size: 0.9rem; }
+.top-links a { text-decoration: underline; }
 .brand h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
 .logo { width: 2.5rem; height: 2.5rem; flex: none; }
 .logo .pawn { fill: var(--text); }
@@ -111,6 +112,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 .panel h2 { margin-top: 0; font-size: 1.15rem; }
 .intro ol { padding-left: 1.25rem; }
+.about { line-height: 1.55; }
+.about h2 { margin-bottom: 4px; }
+.about h3 { font-size: 1.1rem; margin: 12px 0 6px; }
+.about h4 { font-size: 1rem; margin: 22px 0 6px; }
+.about ul, .about ol { padding-left: 1.25rem; }
+.about li { margin: 4px 0; }
+.about code { font-size: 0.9em; }
+.about-note { font-size: 0.85rem; margin-top: 0; }
+.about-table { overflow-x: auto; margin: 10px 0; }
+.about-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.about-table th, .about-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.about-table th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.about-table td + td, .about-table th + th { text-align: right; white-space: nowrap; }
 .problem { border-color: var(--weak); color: var(--weak); }
 .demo p { margin: 0.25rem 0; }
 .demo-players { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0.5rem 0; }

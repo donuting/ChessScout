@@ -15,8 +15,8 @@ ChessScout is becoming an **opponent scout**: enter a Lichess username, and see 
 | 2 | Baselines, scored on a split by date | Done |
 | 3 | A neural model that predicts human moves | Done |
 | 4 | Personalisation: adapt the model to one player from few games | Done |
-| 5 | Product: FastAPI and a web UI, with a public demo. Maybe an LLM layer that explains a report in words | **Next** |
-| 6 | Write-up | |
+| 5 | Product: FastAPI and a web UI, with a public demo, and Stockfish evaluations that say why a spot happens and where the points go | Done |
+| 6 | Write-up: [writeup.md](writeup.md) | Drafted |
 
 **Phase 4's result.** Fine-tuning the network on each player's own earlier games, with their history in front, names their move **64.6%** of the time on the same test moves: **+4.9 points** over player history + network (95% range +3.7 to +6.3). In moves 6-10, top-1 goes from 46.4% to 53.1%. On validation, 50 games were enough to match what the untuned network got with all of a player's games. See [Scoring fine-tuning on the test moves](architecture.md#scoring-fine-tuning-on-the-test-moves). The Phase 4 plan below is kept as a record; every step of it is done.
 

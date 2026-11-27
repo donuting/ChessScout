@@ -584,6 +584,20 @@ document.addEventListener("DOMContentLoaded", () => {
     intro.hidden = false;
     intro.scrollIntoView({ behavior: "smooth", block: "start" });
   });
+  // "About" shows the project's write-up, or hides it again. #about in the address opens it.
+  const showAbout = (open) => {
+    $("about").hidden = !open;
+    if (open) $("about").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("about-link").addEventListener("click", (event) => {
+    event.preventDefault();
+    showAbout($("about").hidden);
+  });
+  $("about-close").addEventListener("click", () => {
+    showAbout(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  if (location.hash === "#about") showAbout(true);
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
   document.addEventListener("keydown", (event) => {
