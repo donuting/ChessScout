@@ -158,14 +158,18 @@ docker build -t chessscout .
 docker run -p 7860:7860 chessscout        # then open http://localhost:7860
 ```
 
-To put it online as a [Hugging Face Space](https://huggingface.co/spaces):
+To put it online, any Linux server with Docker will do. An [Oracle Cloud](https://www.oracle.com/cloud/free/) "Always Free" VM costs nothing and has plenty of memory (the app uses about 300 MB):
 
-1. On Hugging Face, create a Space with the **Docker** SDK (blank template) and free CPU hardware.
-2. Create an access token with write access to that Space.
-3. On GitHub, under the repository's **Settings → Secrets and variables → Actions**, add the secret `HF_TOKEN` (the token) and the variable `HF_SPACE` (`<user>/<space>`).
-4. Under **Actions**, run **Deploy to Hugging Face**. The Space then builds itself, which took under 6 minutes locally.
+1. **Create the VM.** Sign up for Oracle Cloud, then under **Compute → Instances → Create instance** pick the **Ubuntu** image and the **VM.Standard.A1.Flex** shape (Ampere, ARM) with 1-4 OCPUs. If Oracle says it's out of capacity, try another availability domain, or the **VM.Standard.E2.1.Micro** shape (1 GB). Save the SSH private key it offers, and note the public IP address.
+2. **Open the web ports in Oracle's firewall.** On the instance's page, open its subnet, then its **Default Security List**, and add two ingress rules: source `0.0.0.0/0`, TCP, destination port `80`, and the same for `443`.
+3. **Set it up.** Log in with `ssh -i <the key> ubuntu@<the IP>` and run:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/donuting/ChessScout/main/deploy/oracle-setup.sh | bash
+   ```
+   It installs Docker, opens the same ports in the VM's own firewall, clones this repository to `~/chessscout`, and builds and starts the demo. The first build takes several minutes. Then open `http://<the IP>`.
+4. **Deploy from GitHub later.** Under the repository's **Settings → Secrets and variables → Actions**, add the secret `DEPLOY_SSH_KEY` (the whole private key file) and the variable `DEPLOY_HOST` (the IP). Then **Actions → Deploy → Run workflow** pulls the latest code on the server and rebuilds it. On the server itself, `~/chessscout/deploy/update.sh` does the same.
 
-Or upload from your own machine: `pip install huggingface_hub`, set `HF_TOKEN` in your environment, and run `python deploy/huggingface_space.py <user>/<space>`. `--dry-run` lists what would be uploaded. See [The public demo](docs/architecture.md#the-public-demo).
+The demo runs with [Caddy](https://caddyserver.com) in front of it (see `deploy/compose.yaml`). For HTTPS, point a domain at the IP (a free one from [DuckDNS](https://www.duckdns.org) works), put `SITE_ADDRESS=<the domain>` in `~/chessscout/deploy/.env`, and run `update.sh` again: Caddy gets and renews the certificate itself. `LICHESS_TOKEN=...` in the same file gives a higher Lichess rate limit. Oracle may reclaim an Always Free VM that stays almost idle for a week; upgrading the account to pay-as-you-go stops that, and the free resources stay free. See [The public demo](docs/architecture.md#the-public-demo).
 
 ## Building the moves table
 

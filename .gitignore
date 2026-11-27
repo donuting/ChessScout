@@ -8,3 +8,5 @@
 /build/
 # Downloaded games. The explorer caches Lichess downloads here.
 /data/
+# The demo server's settings (domain, Lichess token).
+/deploy/.env

@@ -1,0 +1,44 @@
+# The public demo on a server of your own, such as an Oracle Cloud free VM (Phase 5).
+#
+#   docker compose -f deploy/compose.yaml up -d --build
+#
+# Two containers: the app, and Caddy in front of it on ports 80 and 443. With SITE_ADDRESS unset
+# Caddy serves plain HTTP on any address; set it to a domain that points at the server (in
+# deploy/.env, which git ignores) and Caddy fetches and renews an HTTPS certificate by itself.
+name: chessscout
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Optional: a Lichess token gives a higher rate limit.
+      LICHESS_TOKEN: ${LICHESS_TOKEN:-}
+    volumes:
+      # Downloaded games, kept across restarts and rebuilds.
+      - games:/home/scout/data
+    expose:
+      - "7860"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Caddy's certificates, so a restart doesn't ask for new ones.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  games:
+  caddy_data:
+  caddy_config:
