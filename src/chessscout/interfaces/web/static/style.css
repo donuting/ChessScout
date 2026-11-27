@@ -229,6 +229,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .spot-list .spot-cause b { color: var(--text, inherit); font-weight: 600; }
 .spot-list .none { color: var(--muted); font-size: 0.9rem; }
 
+.phases { margin: 4px 0 18px; }
+.phases h3 { font-size: 0.95rem; margin: 0 0 2px; }
+.phases-note { font-size: 0.85rem; margin: 0 0 8px; }
+.phase-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .phase-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.phase { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.phase .label { display: block; font-size: 0.8rem; color: var(--muted); }
+.phase .num { display: block; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phase .range { display: block; font-size: 0.75rem; color: var(--muted); }
+.phase.total { border-style: dashed; }
+.phase .vs.weak, .phase .num.weak { color: var(--weak); }
+.phase .num.strong { color: var(--strong); }
+.phase-facts { margin: 10px 0 0; padding-left: 18px; font-size: 0.9rem; }
+
 .reading summary { cursor: pointer; font-weight: 600; }
 .reading ul { margin-bottom: 0; }
 

@@ -118,6 +118,7 @@ For each colour, it shows:
 - **How they score:** their points against what the ratings predicted, per 100 games, with a 95% range, for every line with at least 10 games.
 - **Weak and strong spots:** the lines where that whole range is below (or above) zero.
 - **Why:** with a chess engine, how good their position was after move 12 in each line. So a weak spot says whether the opening leaves them worse off, or they come out of it level and lose their points later.
+- **Where their points go:** their score split into what the opening, the middlegame (to move 30) and the rest of the game added, how they score from winning and losing positions after move 30, and how many games they lose and win on time.
 
 **The engine.** The position after the opening is evaluated by [Stockfish](https://stockfishchess.org), a separate program. Install it (on Windows, `winget install Stockfish.Stockfish`; on Debian or Ubuntu, `apt install stockfish`), and `scout` finds it on the `PATH`, or through the `STOCKFISH` environment variable, or `--engine <path>`. Without one, the report leaves this out and says so; `--no-engine` leaves it out on purpose. It adds about a minute for 500 games the first time. Evaluations are saved in `data/evals/`, so a later report on the same player only evaluates their new games.
 

@@ -59,10 +59,10 @@
     <section id="intro" class="panel intro">
       <h2>How it works</h2>
       <ol>
-        <li>It downloads the player's last 500 games from Lichess.</li>
+        <li>It downloads the player's recent games from Lichess (the report says how many).</li>
         <li>It fine-tunes a small neural network on their moves, so it learns their habits as well as how people play in general.</li>
         <li>It builds a tree of the moves they're likely to play, and checks how they score in each line against what the ratings predicted.</li>
-        <li>Stockfish evaluates each game's position after move 12. So a line where they do badly shows whether the opening leaves them worse off, or they come out of it fine and lose later.</li>
+        <li>Stockfish evaluates each game's position after move 12 and after move 30. So a line where they do badly shows whether the opening leaves them worse off, or they come out of it fine and lose later, and their score splits into what the opening, the middlegame and the rest of the game added.</li>
       </ol>
       <p class="muted">A report takes about a minute the first time. On 45 test players, this model named the move they played 64.6% of the time in the first 10 moves.</p>
       <p>To use it, pick a player, then click the moves beside the board to step through their openings.</p>
@@ -93,6 +93,12 @@
         <button type="button" role="tab" data-colour="black" aria-selected="false">As Black</button>
       </div>
       <p id="summary" class="summary"></p>
+      <div id="phases" class="phases" hidden>
+        <h3>Where their points go</h3>
+        <p class="muted phases-note">Starting from a level position, how much each part of the game added to their score, in points per 100 games, with a 95% range.</p>
+        <div id="phase-cells" class="phase-cells"></div>
+        <ul id="phase-facts" class="phase-facts"></ul>
+      </div>
 
       <div class="layout">
         <div class="board-column">
@@ -141,6 +147,7 @@
           <li><b>Vs expected</b>: their score in the games that went that way, against what both players' ratings predicted, in points per 100 games, with a 95% range. It's shown only with at least 10 games.</li>
           <li id="after-help"><b>After move 12</b>: how good their position was after the opening, by Stockfish's evaluation, turned into the points a position like it is worth on Lichess. It's against a level position, in points per 100 games, with a 95% range: −10 means they come out of the opening with a position worth 10 points per 100 games less than a level one.</li>
           <li><b>Weak and strong spots</b> are lines where that whole range is below, or above, zero. A report checks dozens of lines, so about one in twenty can be luck: treat a spot as a lead to check, not a verdict.</li>
+          <li><b>Where their points go</b> splits their score, from a level start, into three parts that add up to it: the opening (the position after move 12 against a level one), the middlegame (how much that position improved by move 30), and the rest (how much the result gained on the position after move 30). <b>Winning</b> or <b>losing</b> after move 30 means about 3 pawns up or down, in games still going then.</li>
           <li>Each spot says <b>why</b>, from the position after the opening: if its whole range is below level (above, for a strong spot), the opening is the reason; if it's level or better on average (worse, for a strong spot), the points go later in the game. Otherwise it's unclear.</li>
           <li>When no line is clear, the three that lean that way the most are shown instead, marked with a dashed edge. Their range still crosses zero, so they may well be luck.</li>
         </ul>

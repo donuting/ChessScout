@@ -10,8 +10,8 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from chessscout.domain.game import Result
 from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
-from chessscout.services.scouting import (LATER, OPENING, ColourReport, Performance, PositionValue, ReportNode,
-                                          ScoutingReport, Spot)
+from chessscout.services.scouting import (LATER, MIDDLEGAME_PLIES, OPENING, ColourReport, Performance, PositionValue,
+                                          ReportNode, ScoutingReport, Share, Spot)
 
 # Column widths
 PADDING_STATS = 12
@@ -275,11 +275,38 @@ def format_cause(spot: Spot, weak: bool) -> str:
     'worse after the opening, -8 (-15 to -1)'
     """
     position = format_position(spot.position)
+    middlegame = format_position(spot.middlegame)
+    by_then = f", and {middlegame} after move {MIDDLEGAME_PLIES // 2}" if middlegame else ""
     if spot.cause == OPENING:
-        return f"{'worse' if weak else 'better'} after the opening, {position}"
+        return f"{'worse' if weak else 'better'} after the opening, {position}{by_then}"
     if spot.cause == LATER:
-        return f"{'level or better' if weak else 'level or worse'} after the opening, {position}, so it goes later"
-    return f"unclear: after the opening, {position}" if position else ""
+        return (f"{'level or better' if weak else 'level or worse'} after the opening, {position}{by_then}, "
+                "so it goes later")
+    return f"unclear: after the opening, {position}{by_then}" if position else ""
+
+
+def format_share(share: Share) -> str:
+    """
+    An amount per game in points per 100 games, with its 95% range if there is one.
+
+    >>> format_share(Share(0.071, 0.05, 0.09)), format_share(Share(-0.2, None, None))
+    ('+7 (+5 to +9)', '-20')
+    """
+    if share.low is None or share.high is None:
+        return _points(share.value)
+    return f"{_points(share.value)} ({_points(share.low)} to {_points(share.high)})"
+
+
+def format_time_results(report: ColourReport) -> str:
+    """
+    >>> print(format_time_results(ColourReport("white", 10, None, None, (), (), (), losses=4, time_losses=1, wins=5, time_wins=2)))
+    Lost 4 games, 1 on time (25%); won 5, 2 on time (40%)
+    """
+    def part(count: int, on_time: int) -> str:
+        return f"{on_time} on time ({on_time / count:.0%})" if on_time else "none on time"
+
+    return (f"Lost {report.losses} games, {part(report.losses, report.time_losses)}; "
+            f"won {report.wins}, {part(report.wins, report.time_wins)}")
 
 
 def format_spot(spot: Spot, weak: bool = True) -> str:
@@ -306,6 +333,22 @@ def format_colour_report(report: ColourReport, username: str) -> str:
     position = format_position(report.position)
     if position:
         lines.append(f"Position after the opening, against a level one: {position} per 100 games")
+    middle = MIDDLEGAME_PLIES // 2
+    if report.phases is not None:
+        ph = report.phases
+        lines.append(f"Where the points went, from a level start, per 100 games: opening {format_share(ph.opening)}, "
+                     f"middlegame to move {middle} {format_share(ph.middlegame)}, after move {middle} "
+                     f"{format_share(ph.late)} ({ph.games} games)")
+    if report.conversion is not None:
+        c = report.conversion
+        parts = []
+        if c.winning_score is not None:
+            parts.append(f"winning in {c.winning} games, scored {c.winning_score:.0%}")
+        if c.losing_score is not None:
+            parts.append(f"losing in {c.losing}, scored {c.losing_score:.0%}")
+        lines.append(f"After move {middle}: " + "; ".join(parts))
+    if report.losses or report.wins:
+        lines.append(format_time_results(report))
     if not report.moves:
         return "\n".join(lines)
 
@@ -345,6 +388,7 @@ def format_scouting_report(report: ScoutingReport) -> str:
     if report.engine and report.opening_plies:
         lines.append(f"AFTER OPENING is how good their position was after move {report.opening_plies // 2}, "
                      f"against a level one, in points per 100 games, by {report.engine}.")
+        lines.append("Winning or losing after the middlegame means about 3 pawns up or down.")
     for colour in (report.white, report.black):
         lines += ["", format_colour_report(colour, report.username)]
     return "\n".join(lines)

@@ -92,14 +92,63 @@ function openingMove() {
   return page.report.opening_plies ? Math.floor(page.report.opening_plies / 2) : 12;
 }
 
+function middlegameMove() {
+  return page.report.middlegame_plies ? Math.floor(page.report.middlegame_plies / 2) : 30;
+}
+
+// An amount per game, in points per 100 games, with its 95% range if there is one.
+function share(s) {
+  const hasRange = s.low !== null && s.high !== null;
+  const tone = hasRange && s.high < 0 ? "weak" : hasRange && s.low > 0 ? "strong" : "";
+  return { main: points(s.value), range: hasRange ? `${points(s.low)} to ${points(s.high)}` : "", tone };
+}
+
+// Where their points go: the opening, the middlegame and the rest, from a level start.
+function showPhases(side) {
+  const box = $("phases");
+  const ph = side.phases;
+  box.hidden = !ph;
+  if (!ph) return;
+  const cells = $("phase-cells");
+  cells.replaceChildren();
+  const total = { value: ph.opening.value + ph.middlegame.value + ph.late.value, low: null, high: null };
+  for (const [label, s, extra] of [
+    [`Opening, to move ${openingMove()}`, ph.opening, ""],
+    [`Middlegame, to move ${middlegameMove()}`, ph.middlegame, ""],
+    [`After move ${middlegameMove()}`, ph.late, ""],
+    [`In all, ${ph.games} games`, total, " total"]]) {
+    const v = share(s);
+    cells.append(el("div", { class: `phase${extra}` },
+      el("span", { class: "label", text: label }),
+      el("span", { class: `num ${v.tone}`.trim(), text: v.main }),
+      el("span", { class: "range", text: v.range || " " })));
+  }
+  const facts = $("phase-facts");
+  facts.replaceChildren();
+  const c = side.conversion;
+  if (c && c.winning_score !== null) {
+    facts.append(el("li", { text: `Winning after move ${middlegameMove()} in ${c.winning} games: scored ${percent(c.winning_score)}.` }));
+  }
+  if (c && c.losing_score !== null) {
+    facts.append(el("li", { text: `Losing after move ${middlegameMove()} in ${c.losing} games: scored ${percent(c.losing_score)}.` }));
+  }
+  if (side.losses || side.wins) {
+    const part = (count, onTime) => (onTime ? `${onTime} on time (${percent(onTime / count)})` : "none on time");
+    facts.append(el("li", { text: `Lost ${side.losses} games, ${part(side.losses, side.time_losses)}; ` +
+      `won ${side.wins}, ${part(side.wins, side.time_wins)}.` }));
+  }
+}
+
 function causeText(spot, weak) {
   const cause = spot.cause || causeOf(spot.position, weak);
   const after = afterOpening(spot.position).text;
   if (!cause || !after) return null;
   const move = openingMove();
-  if (cause === "opening") return ["The opening: ", `they're ${weak ? "worse" : "better"} after move ${move}, ${after}.`];
-  if (cause === "later") return ["Later: ", `they're ${weak ? "level or better" : "level or worse"} after move ${move}, ${after}, so the points go after the opening.`];
-  return ["Unclear: ", `after move ${move}, ${after}.`];
+  const middle = afterOpening(spot.middlegame).text;
+  const then = middle ? ` By move ${middlegameMove()}: ${middle}.` : "";
+  if (cause === "opening") return ["The opening: ", `they're ${weak ? "worse" : "better"} after move ${move}, ${after}.${then}`];
+  if (cause === "later") return ["Later: ", `they're ${weak ? "level or better" : "level or worse"} after move ${move}, ${after}, so the points go after the opening.${then}`];
+  return ["Unclear: ", `after move ${move}, ${after}.${then}`];
 }
 
 function percent(x) {
@@ -271,6 +320,7 @@ function setColour(colour) {
     summary.append(` After move ${openingMove()}, their position is worth `,
       el("span", { class: `vs ${after.tone}`, text: after.text }), " per 100 games against a level one.");
   }
+  showPhases(side);
   showSpots(side);
   showPosition();
 }
@@ -366,7 +416,8 @@ function leaningSpots(side, weak) {
       const longer = [...line, node.move];
       const p = node.performance;
       if (p && p.low !== null && p.games >= SPOT_GAMES && (weak ? p.difference < 0 : p.difference > 0)) {
-        found.push({ line: longer, opening: node.opening, performance: p, position: node.position || null });
+        found.push({ line: longer, opening: node.opening, performance: p, position: node.position || null,
+          middlegame: node.middlegame || null });
       }
       visit(node.children, longer);
     }

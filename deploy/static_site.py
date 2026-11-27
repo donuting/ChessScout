@@ -4,10 +4,11 @@ Python, such as GitHub Pages. It never goes to sleep or runs out of capacity, bu
 show the players it was built with.
 
     python deploy/static_site.py scout DrNykterstein penguingim1   # make or refresh their reports
+    python deploy/static_site.py scout --max-games 1000 Fins         # on more of their games
     python deploy/static_site.py build --out _site                 # put the site together
 
-`scout` runs `chessscout scout` on each player, so it needs the `ml` extra and takes about a
-minute each. It saves the reports in demo/reports/, with the date each was made in
+`scout` runs `chessscout scout` on each player, so it needs the `ml` extra, and Stockfish to
+evaluate positions, and takes a few minutes each. It saves the reports in demo/reports/, with the date each was made in
 demo/reports/index.json; they're committed, so the site can be built anywhere. `build` needs
 only Python: it copies the page from src/chessscout/interfaces/web/static/, the reports next to
 it, and tells the page which players it has. The "Static demo" workflow runs it on every push
@@ -22,6 +23,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "src" / "chessscout" / "interfaces" / "web" / "static"
@@ -41,14 +43,15 @@ def read_index(reports: Path = REPORTS) -> dict[str, dict[str, str]]:
     return json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
 
 
-def scout(usernames: list[str], reports: Path = REPORTS) -> int:
+def scout(usernames: list[str], reports: Path = REPORTS, max_games: Optional[int] = None) -> int:
     """Make a report on each player with `chessscout scout`, and record it. Return the exit status."""
     reports.mkdir(parents=True, exist_ok=True)
     index = read_index(reports)
     for username in usernames:
         out = reports / report_file(username)
         print(f"Scouting {username}...", flush=True)
-        done = subprocess.run([sys.executable, "-m", "chessscout", "scout", username, "--out", str(out)],
+        more = ["--max-games", str(max_games)] if max_games else []
+        done = subprocess.run([sys.executable, "-m", "chessscout", "scout", username, "--out", str(out), *more],
                               stdout=subprocess.DEVNULL)
         if done.returncode != 0:
             print(f"Scouting {username} failed; its report was left as it was.", file=sys.stderr)
@@ -92,11 +95,12 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     scouting = commands.add_parser("scout", help="Make or refresh the reports on some players")
     scouting.add_argument("usernames", nargs="+", help="Lichess usernames")
+    scouting.add_argument("--max-games", type=int, help="How many of their recent games to use (default: as scout)")
     building = commands.add_parser("build", help="Put the site together")
     building.add_argument("--out", default="_site", help="Where to put it (default: %(default)s); replaced")
     args = parser.parse_args(argv)
     if args.command == "scout":
-        return scout(args.usernames)
+        return scout(args.usernames, max_games=args.max_games)
     players = build(Path(args.out))
     print(f"Built the static demo in {args.out}, with {len(players)} players: {', '.join(players)}.")
     return 0
