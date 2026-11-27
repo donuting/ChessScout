@@ -2,9 +2,11 @@
 
 Explore how chess openings are really played. Load a set of games, then walk through the moves that were played, position by position, and see how popular each one is and how those games turned out.
 
-Today this is a command-line explorer. It's the foundation for an opponent-scouting tool (see [Roadmap](#roadmap)).
+It's also an opponent scout: enter a Lichess username, and see what that player is likely to play, where they do badly and why (see [Scouting a player](#scouting-a-player)). It started as the command-line explorer described first below; see the [Roadmap](#roadmap) for how it grew.
 
 **Live demo:** [donuting.github.io/ChessScout](https://donuting.github.io/ChessScout/): scouting reports on a few well-known players, built ahead of time (see [The static demo](#the-static-demo)).
+
+**The write-up:** [docs/writeup.md](docs/writeup.md) tells the whole story in one place: how the evaluation is kept honest, the baselines, the network, fine-tuning per player, and the product, with every result measured.
 
 ## Features
 
@@ -117,6 +119,10 @@ For each colour, it shows:
 - **What they'll play:** a tree of their likely moves, each with its chance, and the replies they faced in at least 3 games.
 - **How they score:** their points against what the ratings predicted, per 100 games, with a 95% range, for every line with at least 10 games.
 - **Weak and strong spots:** the lines where that whole range is below (or above) zero.
+- **Why:** with a chess engine, how good their position was after move 12 in each line. So a weak spot says whether the opening leaves them worse off, or they come out of it level and lose their points later.
+- **Where their points go:** their score split into what the opening, the middlegame (to move 30) and the rest of the game added, how they score from winning and losing positions after move 30, and how many games they lose and win on time.
+
+**The engine.** The position after the opening is evaluated by [Stockfish](https://stockfishchess.org), a separate program. Install it (on Windows, `winget install Stockfish.Stockfish`; on Debian or Ubuntu, `apt install stockfish`), and `scout` finds it on the `PATH`, or through the `STOCKFISH` environment variable, or `--engine <path>`. Without one, the report leaves this out and says so; `--no-engine` leaves it out on purpose. It adds about a minute for 500 games the first time. Evaluations are saved in `data/evals/`, so a later report on the same player only evaluates their new games.
 
 An excerpt from a real report, on a player rated about 1870 (name left out):
 
@@ -132,6 +138,8 @@ MOVE                          CHANCE  GAMES  VS EXPECTED      OPENING
 Weak spots:
   1. e4 e5 2. Nf3 Nc6 3. c3 (Ponziani Opening): 19 games, scored 29% against 52% expected, -23 (-43 to -3)
 ```
+
+With an engine, each line also gets an AFTER OPENING column, and each spot a reason, such as `; worse after the opening, -12 (-20 to -4)` or `; level or better after the opening, +3 (-4 to +10), so it goes later`.
 
 `--speeds` picks the speeds (by default every one but correspondence), `--max-games` how many games, `--max-plies` how deep the tree goes, and `--out` saves the report as JSON. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
 
@@ -280,4 +288,5 @@ The goal is an opponent scout: enter a Lichess username, and see what that playe
 - [x] **Baselines:** on 31,554 test moves of 45 players, a player's own history blended with popularity predicts their move 45.7% of the time, against 30.5% for popularity alone (+15.2 points, 95% range +12.4 to +17.8). See [Phase 2 results](docs/architecture.md#phase-2-results).
 - [x] **Neural model:** a small network trained on 12.1M positions, as the prior a player's own history leans on, predicts their move 59.7% of the time on the same test moves, against 45.7% with popularity (+14.0 points, 95% range +13.2 to +14.9). In moves 6-10 it more than doubles top-1, from 20.9% to 46.4%. See [Scoring the network](docs/architecture.md#scoring-the-network-against-the-baselines).
 - [x] **Personalisation:** the network fine-tuned on each player's own earlier games, behind their history, predicts their move 64.6% of the time on the same test moves, against 59.7% with the untuned network (+4.9 points, 95% range +3.7 to +6.3). In moves 6-10, top-1 goes from 46.4% to 53.1%. On validation, 50 games were enough to match what the untuned network got with all of a player's games. See [Fine-tuning on the test moves](docs/architecture.md#scoring-fine-tuning-on-the-test-moves).
-- [ ] **Product:** an API and web interface with a public demo.
+- [x] **Product:** a scouting report, an API and a web page, with a static demo on GitHub Pages. Stockfish evaluates each game's position after moves 12 and 30, so each weak or strong spot says whether the opening or the later game is the reason, and each colour's score splits by phase. See [The scouting report](docs/architecture.md#the-scouting-report-phase-5).
+- [x] **Write-up:** [docs/writeup.md](docs/writeup.md).

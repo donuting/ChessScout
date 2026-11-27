@@ -11,7 +11,10 @@
 </head>
 <body>
   <header class="top">
-    <a href="#intro" id="how-link" class="how-link">How it works</a>
+    <nav class="top-links">
+      <a href="#about" id="about-link">About</a>
+      <a href="#intro" id="how-link">How it works</a>
+    </nav>
     <div class="brand">
       <h1><svg class="logo" viewBox="1 -1 56 58" aria-hidden="true">
           <g class="pawn">
@@ -49,6 +52,103 @@
   </header>
 
   <main>
+    <section id="about" class="panel about" hidden>
+      <h2>About</h2>
+      <p class="muted about-note">The write-up of this project. It's also on GitHub, as <a href="https://github.com/donuting/ChessScout/blob/main/docs/writeup.md" target="_blank" rel="noopener">docs/writeup.md</a>.</p>
+      <h3>ChessScout: scouting a chess opponent from their games</h3>
+      <p><b>Enter a Lichess username, and see what that player is likely to play in the opening, where they do badly, and why, with an honest measure of confidence.</b></p>
+      <p><a href="https://donuting.github.io/ChessScout/" target="_blank" rel="noopener">Live demo</a> · <a href="https://github.com/donuting/ChessScout/tree/main/src/chessscout" target="_blank" rel="noopener">Code</a> · <a href="https://github.com/donuting/ChessScout/blob/main/docs/architecture.md" target="_blank" rel="noopener">Design and every measurement</a></p>
+      <h4>In short</h4>
+      <ul>
+      <li><b>A model that predicts one player's moves.</b> A small neural network learns how people play from 12 million positions. It is then fine-tuned on one player's own games in about 20 seconds on a CPU. On held-out later games of 45 players, it names the move they actually played <b>64.6%</b> of the time in the first 20 plies (half-moves). Counting which moves are popular gets <b>30.5%</b>.</li>
+      <li><b>Every gain is measured against a baseline, on data the model never saw.</b> Each player's games are split by date, so nothing learns from the future. Each comparison gets a 95% range from resampling players.</li>
+      <li><b>A product around it.</b> A command-line report, an API that builds reports in the background, a web page to walk through them on a board, and a static demo on GitHub Pages.</li>
+      <li><b>Reports that explain themselves.</b> Stockfish evaluates each game's position after moves 12 and 30. So a report says not just that a player does badly in a line, but whether the opening leaves them worse off or they lose the points later. It also shows where in the game their points come from.</li>
+      </ul>
+      <div class="about-table"><table>
+      <thead><tr><th>Predictor, on 31,554 test moves of 45 players</th><th>Top-1</th><th>Log loss</th></tr></thead>
+      <tbody>
+      <tr><td>Uniform guess among the legal moves</td><td>3.8%</td><td>3.39</td></tr>
+      <tr><td>Popularity: what everyone plays here</td><td>30.5%</td><td>2.54</td></tr>
+      <tr><td>The player's own history, backed off to popularity</td><td>45.7%</td><td>2.05</td></tr>
+      <tr><td>The player's history, backed off to the network</td><td>59.7%</td><td>1.36</td></tr>
+      <tr><td><b>The player's history, backed off to the network fine-tuned on them</b></td><td><b>64.6%</b></td><td><b>1.18</b></td></tr>
+      </tbody></table></div>
+      <p>Top-1 is how often the predictor's first choice was the move played. Log loss is the average of −ln(probability given to the move played). Lower is better, and it punishes being confidently wrong, which matters when the probabilities are shown to a reader.</p>
+      <h4>The problem</h4>
+      <p>Before a game, a chess player often looks up their opponent: what do they open with, and where do they go wrong? Lichess lets anyone download a player's games, but hundreds of games are too many to read. A scout has to answer two questions from them:</p>
+      <ol>
+      <li><b>What will they play?</b> That's a prediction problem: given a position and a player, a probability for each legal move.</li>
+      <li><b>Where do they do badly?</b> That's a measurement problem: which lines score below what the ratings predicted, by more than luck explains?</li>
+      </ol>
+      <p>The project started as a small opening explorer (<code>ChessOpeningAnalyzer</code>), and I rebuilt it in phases. Each phase had to be measured before the next began.</p>
+      <h4>Keeping the evaluation honest</h4>
+      <p>Most of the work that makes the numbers believable is here, so it comes first.</p>
+      <ul>
+      <li><b>Test players.</b> 50 players were picked at random from one Lichess monthly dump, 10 from each of five rating bands, leaving out bots. Their 500 most recent games were downloaded and pinned by game id, so the results can be reproduced. 45 players remain after the date rule below.</li>
+      <li><b>Split by date, not at random.</b> Each player's earliest 70% of games are for learning, the next 15% for tuning, and the latest 15% for the final test. A random split would let a model learn from games played after the ones it is tested on.</li>
+      <li><b>No data from the future anywhere.</b> The population data (648,377 games from the morning of 1 September 2026) is older than every test game. Players whose validation games start before it ends are left out. The network is trained only on that sample.</li>
+      <li><b>Tuned on validation, tested once.</b> Every setting was chosen on the validation moves. The test moves were scored once per phase, at the end. Test figures came within about half a point of validation ones, so the tuning didn't overfit.</li>
+      <li><b>Ranges from resampling players, not moves.</b> One player's moves aren't independent of each other, so resampling moves would make the ranges look narrower than they are.</li>
+      </ul>
+      <h4>Baselines first</h4>
+      <p>Before any neural network, I built the simplest predictors that could work, and scored them the same way.</p>
+      <ul>
+      <li><b>Popularity</b> counts what everyone played in the same position. It knows the first few moves well, but by moves 6 to 10 most positions aren't in the sample at all. It had counts for only 31% of them.</li>
+      <li><b>The player's own history</b> counts what they played there before.</li>
+      <li><b>Backing off</b> blends the two. A narrow count is pulled towards a broader one, harder the fewer games it has: p(move) = (games here that played it + k × the broader probability) / (games here + k). Tuning k on validation showed players repeat themselves: one earlier game in a position counts for about twice the population's opinion.</li>
+      </ul>
+      <p>Knowing the player added <b>+15.2 points of top-1</b> over popularity (95% range +12.4 to +17.8). It reached 70% in the first five moves. But in moves 6 to 10 every baseline was stuck near <b>21%</b>, because they can only use positions seen before. That gap set the goal for the next phase.</p>
+      <h4>A small network that generalises</h4>
+      <p>Rather than looking up the same position, a network can learn from similar ones. The design follows <a href="https://maiachess.com" target="_blank" rel="noopener">Maia</a>, a network trained to play like humans, at a much smaller size:</p>
+      <ul>
+      <li><b>Input:</b> the board as 18 planes of 8×8, seen from the side to move. That's one plane per piece type and colour, plus castling, en passant and the player's rating.</li>
+      <li><b>Body:</b> 4 residual blocks of 32 channels, <b>81,600 weights</b>, small enough to train on a 2-core laptop CPU.</li>
+      <li><b>Output:</b> a score for each from-square × to-square, with a softmax over the legal moves only.</li>
+      <li><b>Training:</b> one pass over 12.1 million positions in about 2 hours. I compared two sizes on a 2-million-example subset first, and made training 1.65 times faster by storing the tensors "channels last".</li>
+      </ul>
+      <p>Alone, the network beats popularity by <b>+14.1 points</b>. Behind the player's history, it beats history + popularity by <b>+14.0 points</b> (+13.2 to +14.9). It does so in every rating band. In moves 6 to 10, top-1 went from <b>20.9% to 46.4%</b>.</p>
+      <h4>Personalising from few games</h4>
+      <p>The network knows how people play, but not how <i>this</i> player plays. Following McIlroy-Young et al., <i>Learning Models of Individual Behavior in Chess</i> (KDD 2022), I fine-tuned a copy of it on each player's own earlier moves: a few passes at a small learning rate, so it shifts towards their habits without forgetting the rest. Their work used Maia and players with thousands of games. This is a much smaller version, with about 350 games per player.</p>
+      <ul>
+      <li><b>The gain:</b> <b>+4.9 points of top-1</b> over the untuned network behind the same history (+3.7 to +6.3). Log loss fell by 0.18. It helps most where counting can't, in moves 6 to 10: <b>46.4% to 53.1%</b>.</li>
+      <li><b>The settings were chosen by a grid on validation.</b> I tried learning rates 0.00003 to 0.001, 1 to 8 passes, and all the weights against the output layer only. Too high a learning rate visibly memorised: its log loss rose with more passes.</li>
+      <li><b>A learning curve</b> cut each player's history to 0, 10, 25, 50, 100 and 200 games. Fine-tuning helps from 10 games on. With <b>50 games</b> it matches the untuned network with all of a player's games, about a seventh of the data. That matters for a scout, as the opponent you know least about is the one you most need to read.</li>
+      <li><b>Calibration.</b> A scout shows probabilities, so they have to mean what they say. Sorting predictions into bins, the first choice's stated probability is off from how often it was played by about <b>2 points</b> on average. The combined predictor is slightly overconfident: it says 65% for moves played about 61% of the time.</li>
+      </ul>
+      <h4>From a model to a product</h4>
+      <p>The report needs only the 350 KB network and the Lichess API, so it ships inside the package.</p>
+      <ul>
+      <li><b>The report.</b> For each colour, it builds a tree of the player's likely moves and the replies they've faced, 10 plies deep. Each line's score is compared with the Elo expectation from both players' ratings, with a 95% range. A <b>weak spot</b> is a line whose whole range is below zero. The report checks dozens of lines, so about one in twenty such spots can be luck, and the page says so.</li>
+      <li><b>Why a spot happens.</b> Stockfish evaluates each game's position after move 12. Each evaluation becomes a win chance with the curve Lichess fits to its own games, and is averaged per line. A weak spot is then marked "the opening" if the position after move 12 was already clearly worse, and "later" if it was level or better. It's marked "unclear" otherwise.</li>
+      <li><b>Where the points go.</b> With the position after move 30 evaluated too, each colour's score splits into three parts that add up exactly to it: the opening, the middlegame and the rest. The report adds how they score from winning and losing positions, and how many games they lose on time. On the demo players, this shows, for example, two strong players who build their whole edge as White before move 30 and add almost nothing after it.</li>
+      <li><b>The API.</b> FastAPI, with one background worker. A report takes about a minute, so asking for one and fetching it are separate calls, with progress stages. Reports are kept for 6 hours, so two people scouting the same player share one build.</li>
+      <li><b>The page.</b> Plain HTML, CSS and JavaScript, with no framework or build step. The server sends each position and move's squares, so the page needs no rules of chess. It draws the board with arrows sized by probability. It works on a phone and in dark mode.</li>
+      <li><b>Hosting.</b> A Dockerfile and a Caddy setup for any Linux server, and a static demo on GitHub Pages with reports built ahead of time. The static demo was built when the free Oracle Cloud servers ran out of capacity.</li>
+      </ul>
+      <p>A first report on 500 games takes about a minute on the development machine, plus about a minute of Stockfish. Rebuilding the demo reports on 1,000 games, with half of each player's games already downloaded and evaluated, took 25 to 44 s fine-tuning and about 2 minutes evaluating per player. Downloads and evaluations are cached, so a later report only fetches and evaluates new games.</p>
+      <h4>Engineering</h4>
+      <ul>
+      <li><b>Layers with one direction of dependency:</b> interfaces → services → ingest, storage and models → domain. CI enforces this with import-linter.</li>
+      <li><b>558 tests,</b> including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.</li>
+      <li><b>The data pipeline</b> reads Lichess's monthly dumps into Parquet, queried with DuckDB. Every speed-up was measured before being kept, such as a position-hash cache (1.35 times faster) and sorted files (5 times faster lookups). So was one that didn't help: parallel workers on a memory-starved 2-core machine.</li>
+      </ul>
+      <h4>What's borrowed</h4>
+      <ul>
+      <li>The idea of fine-tuning a move-prediction network per player comes from McIlroy-Young, Sen, Kleinberg and Anderson (KDD 2022). The network's design follows Maia's, at half its width (32 channels against 64) and two thirds of its depth (4 blocks against 6).</li>
+      <li>The win-chance curve is Lichess's. Opening names come from <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">lichess-org/chess-openings</a> (CC0).</li>
+      <li>python-chess handles the rules, PyTorch the training, and Stockfish the evaluations.</li>
+      </ul>
+      <h4>Limitations, and what I'd do next</h4>
+      <ul>
+      <li><b>One morning of population data.</b> The network learned from 8 hours of one day, which over-represents some time zones. More months of games would likely help: its gains hadn't levelled off.</li>
+      <li><b>Small samples per line.</b> With 500 games, most lines have too few games for a clear verdict. Doubling to 1,000 took the demo from 1 clear weak spot to 8 weak and 26 strong spots. 22 of those 34 now say why. The live server stays at 500 games to keep a first report near a minute.</li>
+      <li><b>The opening only, for prediction.</b> The network predicts the first 20 plies. The phase split looks at the whole game, but only at three points in it.</li>
+      <li><b>Next steps:</b> temperature scaling to fix the slight overconfidence; more population data; and a short written summary per player, generated from the report's numbers.</li>
+      </ul>
+      <p><button type="button" id="about-close">Close</button></p>
+    </section>
+
     <section id="demo" class="panel demo" hidden>
       <p><b>This is a static demo.</b> Its reports were built ahead of time, on these players:</p>
       <ul id="demo-players" class="demo-players"></ul>
@@ -59,9 +159,10 @@
     <section id="intro" class="panel intro">
       <h2>How it works</h2>
       <ol>
-        <li>It downloads the player's last 500 games from Lichess.</li>
+        <li>It downloads the player's recent games from Lichess (the report says how many).</li>
         <li>It fine-tunes a small neural network on their moves, so it learns their habits as well as how people play in general.</li>
         <li>It builds a tree of the moves they're likely to play, and checks how they score in each line against what the ratings predicted.</li>
+        <li>Stockfish evaluates each game's position after move 12 and after move 30. So a line where they do badly shows whether the opening leaves them worse off, or they come out of it fine and lose later, and their score splits into what the opening, the middlegame and the rest of the game added.</li>
       </ol>
       <p class="muted">A report takes about a minute the first time. On 45 test players, this model named the move they played 64.6% of the time in the first 10 moves.</p>
       <p>To use it, pick a player, then click the moves beside the board to step through their openings.</p>
@@ -73,6 +174,7 @@
         <li data-stage="queued">Waiting for its turn<span class="detail" id="place"></span></li>
         <li data-stage="download">Downloading their games from Lichess</li>
         <li data-stage="fine-tune">Fine-tuning the network on their moves</li>
+        <li data-stage="evaluate">Evaluating their positions after the opening</li>
         <li data-stage="report">Building the report</li>
       </ol>
       <p class="muted"><span id="elapsed">0</span> s so far. Usually under a minute.</p>
@@ -91,6 +193,12 @@
         <button type="button" role="tab" data-colour="black" aria-selected="false">As Black</button>
       </div>
       <p id="summary" class="summary"></p>
+      <div id="phases" class="phases" hidden>
+        <h3>Where their points go</h3>
+        <p class="muted phases-note">Starting from a level position, how much each part of the game added to their score, in points per 100 games, with a 95% range.</p>
+        <div id="phase-cells" class="phase-cells"></div>
+        <ul id="phase-facts" class="phase-facts"></ul>
+      </div>
 
       <div class="layout">
         <div class="board-column">
@@ -112,7 +220,7 @@
           <p id="opening" class="opening"></p>
           <table class="options">
             <thead>
-              <tr><th>Move</th><th id="chance-head">Chance</th><th>Games</th><th title="Their score against what the ratings predicted, in points per 100 games, with a 95% range">Vs expected</th></tr>
+              <tr><th>Move</th><th id="chance-head">Chance</th><th>Games</th><th title="Their score against what the ratings predicted, in points per 100 games, with a 95% range">Vs expected</th><th id="after-head" class="after" title="How good their position was after the opening, against a level one, in points per 100 games, with a 95% range">After the opening</th></tr>
             </thead>
             <tbody id="options"></tbody>
           </table>
@@ -137,7 +245,10 @@
           <li><b>Chance</b>, at their turn: how likely they are to play the move, from their own games and a neural network fine-tuned on them. These chances are well calibrated: of the moves it gives about 60%, about 60% are played.</li>
           <li><b>Faced</b>, at their opponent's turn: how often their opponents played each reply. Only replies they faced in at least 3 games are shown.</li>
           <li><b>Vs expected</b>: their score in the games that went that way, against what both players' ratings predicted, in points per 100 games, with a 95% range. It's shown only with at least 10 games.</li>
+          <li id="after-help"><b>After move 12</b>: how good their position was after the opening, by Stockfish's evaluation, turned into the points a position like it is worth on Lichess. It's against a level position, in points per 100 games, with a 95% range: −10 means they come out of the opening with a position worth 10 points per 100 games less than a level one.</li>
           <li><b>Weak and strong spots</b> are lines where that whole range is below, or above, zero. A report checks dozens of lines, so about one in twenty can be luck: treat a spot as a lead to check, not a verdict.</li>
+          <li><b>Where their points go</b> splits their score, from a level start, into three parts that add up to it: the opening (the position after move 12 against a level one), the middlegame (how much that position improved by move 30), and the rest (how much the result gained on the position after move 30). <b>Winning</b> or <b>losing</b> after move 30 means about 3 pawns up or down, in games still going then.</li>
+          <li>Each spot says <b>why</b>, from the position after the opening: if its whole range is below level (above, for a strong spot), the opening is the reason; if it's level or better on average (worse, for a strong spot), the points go later in the game. Otherwise it's unclear.</li>
           <li>When no line is clear, the three that lean that way the most are shown instead, marked with a dashed edge. Their range still crosses zero, so they may well be luck.</li>
         </ul>
       </details>

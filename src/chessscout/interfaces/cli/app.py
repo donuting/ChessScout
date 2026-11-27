@@ -279,6 +279,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     scout_parser.add_argument("--max-plies", type=int, default=scouting.ReportSettings.max_plies,
                               help="How deep the tree of moves goes, in half-moves (default: %(default)s)")
     scout_parser.add_argument("--out", help="Also save the report as JSON here")
+    scout_parser.add_argument("--engine", help="A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening (default: the STOCKFISH environment variable, or stockfish on the PATH)")
+    scout_parser.add_argument("--no-engine", action="store_true", help="Don't evaluate positions, even with an engine")
     serve = commands.add_parser("serve", help="Run the scouting API (needs the ml and web extras).")
     serve.add_argument("--network", default=scouting.BUNDLED_NETWORK,
                        help="The network to fine-tune on each player's games (default: the one shipped with ChessScout)")
@@ -286,6 +288,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     serve.add_argument("--port", type=int, default=8000, help="The port to listen on (default: %(default)s)")
     serve.add_argument("--max-games", type=int, default=500,
                        help="How many of each player's most recent games to use (default: 500)")
+    serve.add_argument("--engine", help="A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening (default: the STOCKFISH environment variable, or stockfish on the PATH)")
+    serve.add_argument("--no-engine", action="store_true", help="Don't evaluate positions, even with an engine")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
     export.add_argument("--population", default="data/moves_2026-09-01",
@@ -667,11 +671,15 @@ def scout(args: argparse.Namespace) -> int:
         print(f"--max-games must be at least 1, and --max-plies from {MIN_PLIES} to {MAX_PLIES}", file=sys.stderr)
         return 1
     stages = {"download": f"Downloading {args.username}'s games...", "fine-tune": "Fine-tuning the network on them...",
-              "report": "Building the report..."}
+              "evaluate": "Evaluating each game's position after the opening...", "report": "Building the report..."}
+    if not args.no_engine and scouting.find_engine(args.engine) is None:
+        print("No chess engine found, so positions won't be evaluated. Install Stockfish, or pass --engine.",
+              file=sys.stderr)
     try:
         report = scouting.scout(args.username, args.network, args.max_games, args.speeds,
                                 scouting.ReportSettings(max_plies=args.max_plies),
-                                on_stage=lambda stage: print(stages[stage]))
+                                on_stage=lambda stage: print(stages[stage]), engine_path=args.engine,
+                                use_engine=not args.no_engine)
     except ImportError:
         print('Scouting needs PyTorch: pip install -e ".[ml]"', file=sys.stderr)
         return 1
@@ -704,7 +712,8 @@ def serve(args: argparse.Namespace) -> int:
         print(f"No network at {args.network}. Pass --network, or see README.md to train one.", file=sys.stderr)
         return 1
     from chessscout.services.report_jobs import scouting_jobs
-    uvicorn.run(create_app(scouting_jobs(args.network, args.max_games)), host=args.host, port=args.port)
+    jobs = scouting_jobs(args.network, args.max_games, engine_path=args.engine, use_engine=not args.no_engine)
+    uvicorn.run(create_app(jobs), host=args.host, port=args.port)
     return 0
 
 

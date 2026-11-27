@@ -12,6 +12,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PORT=7860
 
+# Stockfish evaluates each game's position after the opening. Debian puts it in /usr/games.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends stockfish \
+    && rm -rf /var/lib/apt/lists/*
+ENV STOCKFISH=/usr/games/stockfish
+
 # Run as an ordinary user, not root.
 RUN useradd --create-home --uid 1000 scout
 

@@ -26,7 +26,7 @@ from chessscout.services.scouting import DEFAULT_SPEEDS, ScoutingReport, scout
 # The speeds Lichess knows, in the order they are kept in a job's key.
 SPEED_NAMES = ("ultraBullet", "bullet", "blitz", "rapid", "classical", "correspondence")
 
-QUEUED, DONE, FAILED = "queued", "done", "failed"  # with the scout's stages between: download, fine-tune, report
+QUEUED, DONE, FAILED = "queued", "done", "failed"  # with the scout's stages between: download, fine-tune, evaluate, report
 
 # Builds a report: (username, speeds, on_stage) -> report.
 Scout = Callable[[str, str, Callable[[str], None]], ScoutingReport]
@@ -217,13 +217,15 @@ class ReportJobs:
 
 
 def scouting_jobs(network_path: str, max_games: int = 500, keep_for: float = 6 * 3600,
-                  max_queued: int = 20) -> ReportJobs:
+                  max_queued: int = 20, engine_path: Optional[str] = None, use_engine: bool = True) -> ReportJobs:
     """
-    Return a queue that builds real reports: max_games of the player's games, and the network
-    saved at network_path fine-tuned on them (see scouting.scout).
+    Return a queue that builds real reports: max_games of the player's games, the network
+    saved at network_path fine-tuned on them, and their positions after the opening evaluated
+    by the engine at engine_path, or one found, unless use_engine is False (see scouting.scout).
     """
     def build(username: str, speeds: str, on_stage: Callable[[str], None]) -> ScoutingReport:
-        return scout(username, network_path, max_games, speeds, on_stage=on_stage)
+        return scout(username, network_path, max_games, speeds, on_stage=on_stage, engine_path=engine_path,
+                     use_engine=use_engine)
 
     return ReportJobs(build, keep_for, max_queued)
 

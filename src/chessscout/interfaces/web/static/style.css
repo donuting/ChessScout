@@ -65,7 +65,8 @@ a { color: var(--accent); }
 }
 
 .top { position: relative; }
-.how-link { position: absolute; top: 8px; right: 16px; font-size: 0.9rem; text-decoration: underline; }
+.top-links { position: absolute; top: 8px; right: 16px; display: flex; gap: 16px; font-size: 0.9rem; }
+.top-links a { text-decoration: underline; }
 .brand h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
 .logo { width: 2.5rem; height: 2.5rem; flex: none; }
 .logo .pawn { fill: var(--text); }
@@ -111,6 +112,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 .panel h2 { margin-top: 0; font-size: 1.15rem; }
 .intro ol { padding-left: 1.25rem; }
+.about { line-height: 1.55; }
+.about h2 { margin-bottom: 4px; }
+.about h3 { font-size: 1.1rem; margin: 12px 0 6px; }
+.about h4 { font-size: 1rem; margin: 22px 0 6px; }
+.about ul, .about ol { padding-left: 1.25rem; }
+.about li { margin: 4px 0; }
+.about code { font-size: 0.9em; }
+.about-note { font-size: 0.85rem; margin-top: 0; }
+.about-table { overflow-x: auto; margin: 10px 0; }
+.about-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.about-table th, .about-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.about-table th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.about-table td + td, .about-table th + th { text-align: right; white-space: nowrap; }
 .problem { border-color: var(--weak); color: var(--weak); }
 .demo p { margin: 0.25rem 0; }
 .demo-players { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0.5rem 0; }
@@ -199,12 +213,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .line .empty { color: var(--muted); font-size: 0.85rem; padding: 2px 4px; }
 .options tr.pick:hover, .options tr.pick:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: none; }
 .options .move { font-weight: 700; white-space: nowrap; }
-.options .chance { width: 40%; }
+.options .chance { width: 32%; }
+.options .range { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .bar { display: flex; align-items: center; gap: 8px; }
 .bar span { display: block; height: 8px; border-radius: 4px; background: var(--bar); min-width: 2px; }
 .bar.faced span { background: var(--bar-faced); }
 .bar b { font-weight: 500; min-width: 2.8em; }
 .vs.weak { color: var(--weak); font-weight: 600; }
+.options.no-positions .after { display: none; }
 .vs.strong { color: var(--strong); font-weight: 600; }
 
 .spots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
@@ -223,8 +239,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .spot-list.weak-list button { border-left-color: var(--weak); }
 .spot-list.strong-list button { border-left-color: var(--strong); }
 .spot-list .spot-line { font-weight: 600; }
-.spot-list .spot-name, .spot-list .spot-stats { font-size: 0.85rem; color: var(--muted); }
+.spot-list .spot-name, .spot-list .spot-stats, .spot-list .spot-cause { font-size: 0.85rem; color: var(--muted); }
+.spot-list .spot-cause b { color: var(--text, inherit); font-weight: 600; }
 .spot-list .none { color: var(--muted); font-size: 0.9rem; }
+
+.phases { margin: 4px 0 18px; }
+.phases h3 { font-size: 0.95rem; margin: 0 0 2px; }
+.phases-note { font-size: 0.85rem; margin: 0 0 8px; }
+.phase-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .phase-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.phase { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.phase .label { display: block; font-size: 0.8rem; color: var(--muted); }
+.phase .num { display: block; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phase .range { display: block; font-size: 0.75rem; color: var(--muted); }
+.phase.total { border-style: dashed; }
+.phase .vs.weak, .phase .num.weak { color: var(--weak); }
+.phase .num.strong { color: var(--strong); }
+.phase-facts { margin: 10px 0 0; padding-left: 18px; font-size: 0.9rem; }
 
 .reading summary { cursor: pointer; font-weight: 600; }
 .reading ul { margin-bottom: 0; }
