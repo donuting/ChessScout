@@ -296,3 +296,12 @@ def test_export_training_needs_a_population_table(tmp_path, capsys):
         cli.main(["export-training", "--population", str(tmp_path / "missing")])
     assert exit_info.value.code == 1
     assert "No moves table" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", [["scout", "someone"], ["serve"]])
+@pytest.mark.parametrize("count", ["0", "-5", "many"])
+def test_max_games_must_be_a_whole_number_from_one(command, count, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(command + ["--max-games", count])
+    assert stopped.value.code == 2
+    assert "must be a whole number from 1" in capsys.readouterr().err

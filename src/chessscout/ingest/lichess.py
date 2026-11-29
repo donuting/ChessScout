@@ -18,17 +18,24 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
 from chessscout.ingest.cache import read_text, read_through, write_text
-from chessscout.ingest.pgn import read_pgn_text
+from chessscout.ingest.pgn import LICHESS_ID, TOURNAMENT_URL, read_pgn_text
 
 API_ROOT = "https://lichess.org/api"
 USER_AGENT = "ChessOpeningAnalyzer/1.0"
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_CACHE_DIR = "data/games"
+DEFAULT_MAX_GAMES = 500
 
-_TOURNAMENT_ID = re.compile(r"[A-Za-z0-9]{8}")
-_TOURNAMENT_URL = re.compile(r"lichess\.org/tournament/([A-Za-z0-9]{8})(?![A-Za-z0-9])")
+# Every speed Lichess knows, fastest first: what perfType takes, separated by commas.
+SPEED_NAMES = ("ultraBullet", "bullet", "blitz", "rapid", "classical", "correspondence")
+# Every speed played over the board: all but correspondence.
+OVER_THE_BOARD = ",".join(speed for speed in SPEED_NAMES if speed != "correspondence")
+
+# What every export asks for: the moves, headers and opening names, but not clocks or evaluations.
+_EXPORT: Mapping[str, object] = {"moves": True, "tags": True, "opening": True, "clocks": False, "evals": False}
+
+_ID = re.compile(LICHESS_ID)
 _USERNAME = re.compile(r"[A-Za-z0-9_-]{2,30}")
-_GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
 
 # Anything with the same call shape as urllib.request.urlopen (replaced with a fake in tests)
 Opener = Callable[..., Any]
@@ -67,9 +74,9 @@ def parse_tournament_id(text: str) -> str:
     Raise ValueError if it doesn't look like a tournament.
     """
     text = text.strip()
-    if _TOURNAMENT_ID.fullmatch(text):
+    if _ID.fullmatch(text):
         return text
-    match = _TOURNAMENT_URL.search(text)
+    match = TOURNAMENT_URL.search(text)
     if match:
         return match.group(1)
     raise ValueError(f"Not a Lichess tournament id or URL: {text!r}")
@@ -135,14 +142,13 @@ def fetch_tournament_games(tournament: str, cache_dir: Optional[str] = DEFAULT_C
     on later calls instead of downloading again, unless refresh is True.
     """
     tournament_id = parse_tournament_id(tournament)
-    url = build_url(f"/tournament/{tournament_id}/games",
-                    {"moves": True, "tags": True, "opening": True, "clocks": False, "evals": False})
+    url = build_url(f"/tournament/{tournament_id}/games", _EXPORT)
     pgn = read_through(_cache_path(cache_dir, f"lichess_tournament_{tournament_id}.pgn"),
                        lambda: fetch_pgn(url, token, opener), refresh)
     return list(read_pgn_text(pgn, tournament=tournament_id))
 
 
-def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[str] = None,
+def fetch_user_games(username: str, max_games: int = DEFAULT_MAX_GAMES, perf_type: Optional[str] = None,
                      cache_dir: Optional[str] = DEFAULT_CACHE_DIR, refresh: bool = False,
                      token: Optional[str] = None, opener: Opener = urllib.request.urlopen,
                      update: bool = True) -> list[Game]:
@@ -159,13 +165,12 @@ def fetch_user_games(username: str, max_games: int = 500, perf_type: Optional[st
     throws the saved games away and downloads again. update=False returns the saved games, if
     there are any, without asking Lichess for new ones.
     """
-    if not _USERNAME.fullmatch(username):
+    if not is_username(username):
         raise ValueError(f"Not a valid Lichess username: {username!r}")
     if max_games < 1:
         raise ValueError("max_games must be at least 1")
 
-    params: dict[str, object] = {"finished": True, "moves": True, "tags": True,
-                                 "opening": True, "clocks": False, "evals": False}
+    params: dict[str, object] = {"finished": True, **_EXPORT}
     if perf_type:
         params["perfType"] = perf_type
 
@@ -222,10 +227,9 @@ def fetch_games_by_id(game_ids: Sequence[str], cache_dir: Optional[str] = DEFAUL
     """
     ids = list(dict.fromkeys(game_ids))
     for game_id in ids:
-        if not _GAME_ID.fullmatch(game_id):
+        if not _ID.fullmatch(game_id):
             raise ValueError(f"Not a Lichess game id: {game_id!r}")
-    url = build_url("/games/export/_ids", {"moves": True, "tags": True, "opening": True, "clocks": False,
-                                           "evals": False})
+    url = build_url("/games/export/_ids", _EXPORT)
 
     def download() -> str:
         return "".join(fetch_pgn(url, token, opener, body=",".join(ids[start:start + IDS_PER_REQUEST]))

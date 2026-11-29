@@ -286,3 +286,24 @@ def test_a_file_of_several_compressed_frames_is_read_whole(tmp_path):
     path = tmp_path / "frames.pgn.zst"
     path.write_bytes(compressor.compress(pgn("1. e4").encode()) + compressor.compress(pgn("1. d4").encode()))
     assert [game.moves for game in read_pgn([str(path)])] == [("e4",), ("d4",)]
+
+
+def test_a_tournament_url_must_end_with_the_id():
+    # Nine characters is no Lichess id: the first eight of them aren't taken for one.
+    event = "Rated Bullet tournament https://lichess.org/tournament/tqzGNmOvX"
+    assert single(pgn(Event=event)).tournament is None
+
+
+def test_the_compressed_reader_hands_out_every_byte_in_order_whatever_the_read_size(tmp_path):
+    from chessscout.ingest.pgn import _ZstdReader
+    text = "".join(pgn(f"1. e4 e5 2. Nf3 {i}") for i in range(200)).encode("utf-8")
+    path = compress(tmp_path / "games.pgn.zst", text.decode("utf-8"))
+    for size in (1, 7, 4096, len(text) + 10):
+        reader, got, buffer = _ZstdReader(open(path, "rb"), path, False), bytearray(), bytearray(size)
+        while True:
+            count = reader.readinto(buffer)
+            if not count:
+                break
+            got += buffer[:count]
+        reader.close()
+        assert bytes(got) == text

@@ -12,7 +12,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime
-from typing import Optional, Union
+from typing import Callable, Optional, Sequence, Union
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
@@ -28,7 +28,22 @@ from chessscout.services.explorer import has_table, open_explorer, opening_names
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
 
 MIN_PLIES = 1
-MAX_PLIES = 20
+MAX_PLIES = DEFAULT_MAX_PLIES  # tables are built this deep, so there is nothing to see further
+
+# Where the commands look for their data, unless told otherwise.
+MOVES_TABLE = "data/moves"
+POPULATION = "data/moves_2026-09-01"  # the September 2026 population sample, as a moves table
+TRAINING_DATA = "data/training_2026-09-01"  # its training examples
+PLAYERS = "evaluation/players.csv"
+
+# What loading a saved network can fail with: a missing file, a damaged one, or one of another shape.
+NETWORK_ERRORS = (OSError, RuntimeError, KeyError)
+
+# The two metrics a difference between predictors is shown with, and whether each is a share.
+COMPARED = (("top1", "top-1", True), ("log_loss", "log loss", False))
+
+ENGINE_HELP = ("A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening "
+               "(default: the STOCKFISH environment variable, or stockfish on the PATH)")
 
 
 def start() -> None:
@@ -91,7 +106,7 @@ def load_pgn_files() -> list[Game]:
 
 def choose_table() -> str:
     """Ask for the folder of a moves table, and check it has one."""
-    folder = input("Folder of the moves table (default data/moves): ").strip().strip('"') or "data/moves"
+    folder = input(f"Folder of the moves table (default {MOVES_TABLE}): ").strip().strip('"') or MOVES_TABLE
     if not has_table(folder):
         raise ValueError(f"no moves table in {folder}")
     return folder
@@ -113,10 +128,11 @@ def load_lichess_tournaments() -> list[Game]:
 def load_lichess_user() -> list[Game]:
     """Ask for a username (and how many games / which speeds), and download their games."""
     username = input("Lichess username: ").strip()
-    count = input("How many recent games (default 500): ").strip()
+    count = input(f"How many recent games (default {game_service.DEFAULT_MAX_GAMES}): ").strip()
     speeds = input("Only these speeds, e.g. blitz or bullet,blitz (blank = all): ").strip()
     print(f"Downloading games of {username}...")
-    return game_service.download_user_games(username, int(count) if count else 500, speeds or None)
+    return game_service.download_user_games(username, int(count) if count else game_service.DEFAULT_MAX_GAMES,
+                                            speeds or None)
 
 
 def choose_tournaments(games: list[Game]) -> list[Game]:
@@ -190,13 +206,14 @@ def explore(folder: str, plies: int, openings: dict[tuple[str, ...], str]) -> No
 
 def _add_scoring_arguments(parser: argparse.ArgumentParser) -> None:
     """Add the arguments evaluate and learning-curve share: whose games to score, and against what."""
-    parser.add_argument("--players", default="evaluation/players.csv", help="The players (default: evaluation/players.csv)")
+    parser.add_argument("--players", default=PLAYERS, help="The players (default: %(default)s)")
     parser.add_argument("--games", default="evaluation/games.csv",
                         help="Which of their games to use, by id (default: evaluation/games.csv). "
                              "If missing, their recent games are downloaded and saved here.")
-    parser.add_argument("--population", default="data/moves_2026-09-01",
-                        help="The moves table popularity counts from (default: data/moves_2026-09-01)")
-    parser.add_argument("--cache", default="data/games", help="Where downloads are saved (default: data/games)")
+    parser.add_argument("--population", default=POPULATION,
+                        help="The moves table popularity counts from (default: %(default)s)")
+    parser.add_argument("--cache", default=game_service.DEFAULT_CACHE_DIR,
+                        help="Where downloads are saved (default: %(default)s)")
     parser.add_argument("--validation", action="store_true",
                         help="Score the validation moves instead of the test moves, e.g. while tuning")
     parser.add_argument("--network", help="Also score a network saved by train, alone and behind player history "
@@ -206,13 +223,35 @@ def _add_scoring_arguments(parser: argparse.ArgumentParser) -> None:
                              f"(default: {evaluation_players.NETWORK_STRENGTH})")
 
 
+def _positive_int(text: str) -> int:
+    """An argparse type: a whole number from 1."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be a whole number from 1, not {text!r}")
+    return value
+
+
+def _add_scouting_arguments(parser: argparse.ArgumentParser, whose: str) -> None:
+    """Add the arguments scout and serve share: the network, how many games, and the engine."""
+    parser.add_argument("--network", default=scouting.BUNDLED_NETWORK,
+                        help=f"The network to fine-tune on {whose} games (default: the one shipped with ChessScout)")
+    parser.add_argument("--max-games", type=_positive_int, default=scouting.DEFAULT_MAX_GAMES,
+                        help=f"How many of {whose} most recent games to use (default: %(default)s)")
+    parser.add_argument("--engine", help=ENGINE_HELP)
+    parser.add_argument("--no-engine", action="store_true", help="Don't evaluate positions, even with an engine")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Return the command-line arguments. With no command, the explorer runs interactively."""
     parser = argparse.ArgumentParser(prog="chessscout", description="Explore how chess openings are played.")
     commands = parser.add_subparsers(dest="command")
     build = commands.add_parser("build-table", help="Build the moves table from .pgn or .pgn.zst files.")
+    build.set_defaults(run=build_table)
     build.add_argument("paths", nargs="+", help="The game files to read")
-    build.add_argument("--out", default="data/moves", help="The table's folder (default: data/moves)")
+    build.add_argument("--out", default=MOVES_TABLE, help="The table's folder (default: %(default)s)")
     build.add_argument("--max-plies", type=int, default=DEFAULT_MAX_PLIES,
                        help=f"How far to follow each game (default: {DEFAULT_MAX_PLIES})")
     build.add_argument("--max-games", type=int, help="Stop after this many games")
@@ -223,8 +262,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     build.add_argument("--no-compact", action="store_true",
                        help="Skip merging each month into one sorted file (faster to build, slower to query)")
     pick = commands.add_parser("pick-players", help="Pick the players predictors are tested on, from a sample of games.")
+    pick.set_defaults(run=pick_players)
     pick.add_argument("paths", nargs="+", help="The game files to pick from (.pgn or .pgn.zst)")
-    pick.add_argument("--out", default="evaluation/players.csv", help="Where to save them (default: evaluation/players.csv)")
+    pick.add_argument("--out", default=PLAYERS, help="Where to save them (default: %(default)s)")
     pick.add_argument("--per-band", type=int, default=10, help="Players per rating band (default: 10)")
     pick.add_argument("--min-games", type=int, default=5, help="Games a player needs in the sample (default: 5)")
     pick.add_argument("--seed", type=int, default=0, help="Seed for the random pick (default: 0)")
@@ -232,10 +272,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     pick.add_argument("--allow-truncated", action="store_true",
                       help="Accept a compressed file that ends in the middle, such as a partial download")
     run_eval = commands.add_parser("evaluate", help="Score the baseline predictors on the test players' games.")
+    run_eval.set_defaults(run=evaluate)
     _add_scoring_arguments(run_eval)
     run_eval.add_argument("--out", default="evaluation/results.json", help="Where to save the results")
     curve = commands.add_parser("learning-curve",
                                 help="Score the predictors that use a player's history, with it cut to each size.")
+    curve.set_defaults(run=learning_curve)
     _add_scoring_arguments(curve)
     curve.add_argument("--sizes", default=",".join(curve_service.size_label(s) for s in curve_service.HISTORY_SIZES),
                        help="How many of each player's most recent games to keep, separated by commas; "
@@ -254,7 +296,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     tune = commands.add_parser("fine-tune",
                                help="Fine-tune the network on each test player's earlier games, and score it.")
     _add_scoring_arguments(tune)
-    tune.set_defaults(network=scouting.BUNDLED_NETWORK)
+    tune.set_defaults(run=fine_tune, network=scouting.BUNDLED_NETWORK)
     tune.add_argument("--learning-rates", default="3e-5,1e-4,3e-4,1e-3",
                       help="Learning rates to try, separated by commas (default: %(default)s)")
     tune.add_argument("--passes", default="1,2,4",
@@ -269,39 +311,30 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                                     "(default: evaluation/fine_tune_validation.json, or _test.json)")
     scout_parser = commands.add_parser("scout", help="Scout a Lichess player: what they'll likely play, and where "
                                                      "they do badly (needs the ml extra).")
+    scout_parser.set_defaults(run=scout)
     scout_parser.add_argument("username", help="Their Lichess username")
-    scout_parser.add_argument("--network", default=scouting.BUNDLED_NETWORK,
-                              help="The network to fine-tune on their games (default: the one shipped with ChessScout)")
-    scout_parser.add_argument("--max-games", type=int, default=500,
-                              help="How many of their most recent games to use (default: 500)")
+    _add_scouting_arguments(scout_parser, "their")
     scout_parser.add_argument("--speeds", default=scouting.DEFAULT_SPEEDS,
                               help="Only games at these speeds, separated by commas (default: %(default)s)")
     scout_parser.add_argument("--max-plies", type=int, default=scouting.ReportSettings.max_plies,
                               help="How deep the tree of moves goes, in half-moves (default: %(default)s)")
     scout_parser.add_argument("--out", help="Also save the report as JSON here")
-    scout_parser.add_argument("--engine", help="A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening (default: the STOCKFISH environment variable, or stockfish on the PATH)")
-    scout_parser.add_argument("--no-engine", action="store_true", help="Don't evaluate positions, even with an engine")
     serve = commands.add_parser("serve", help="Run the scouting API (needs the ml and web extras).")
-    serve.add_argument("--network", default=scouting.BUNDLED_NETWORK,
-                       help="The network to fine-tune on each player's games (default: the one shipped with ChessScout)")
+    serve.set_defaults(run=serve_api)
+    _add_scouting_arguments(serve, "each player's")
     serve.add_argument("--host", default="127.0.0.1", help="The address to listen on (default: %(default)s)")
     serve.add_argument("--port", type=int, default=8000, help="The port to listen on (default: %(default)s)")
-    serve.add_argument("--max-games", type=int, default=500,
-                       help="How many of each player's most recent games to use (default: 500)")
-    serve.add_argument("--engine", help="A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening (default: the STOCKFISH environment variable, or stockfish on the PATH)")
-    serve.add_argument("--no-engine", action="store_true", help="Don't evaluate positions, even with an engine")
     export = commands.add_parser("export-training",
                                  help="Write training examples for a move-prediction network from a moves table.")
-    export.add_argument("--population", default="data/moves_2026-09-01",
-                        help="The moves table to export (default: data/moves_2026-09-01)")
-    export.add_argument("--out", default="data/training_2026-09-01",
-                        help="The folder to write to (default: data/training_2026-09-01)")
+    export.set_defaults(run=export_training)
+    export.add_argument("--population", default=POPULATION, help="The moves table to export (default: %(default)s)")
+    export.add_argument("--out", default=TRAINING_DATA, help="The folder to write to (default: %(default)s)")
     export.add_argument("--validation-share", type=float, default=training_data.DEFAULT_VALIDATION_SHARE,
                         help=f"Share of games held back for validation (default: {training_data.DEFAULT_VALIDATION_SHARE})")
     export.add_argument("--max-games", type=int, help="Stop after this many games")
     fit = commands.add_parser("train", help="Train the neural move predictor on exported examples (needs the ml extra).")
-    fit.add_argument("--data", default="data/training_2026-09-01",
-                     help="The exported examples (default: data/training_2026-09-01)")
+    fit.set_defaults(run=train_net)
+    fit.add_argument("--data", default=TRAINING_DATA, help="The exported examples (default: %(default)s)")
     fit.add_argument("--out", default="data/nets/net.pt", help="Where to save the network (default: data/nets/net.pt)")
     fit.add_argument("--channels", type=int, default=32, help="Channels per layer (default: 32)")
     fit.add_argument("--blocks", type=int, default=4, help="Residual blocks (default: 4)")
@@ -404,6 +437,25 @@ class _CommandError(Exception):
     """A command can't go on; the message says why."""
 
 
+def _require_table(path: str) -> None:
+    """Raise _CommandError if there is no moves table at path."""
+    if not has_table(path):
+        raise _CommandError(f"No moves table in {path}. See evaluation/README.md to build it.")
+
+
+def _compare(results: Sequence[evaluation_report.PlayerResult], better: str, base: str,
+             title: str) -> dict[str, dict[str, float]]:
+    """Print how much better did than base, on each metric of COMPARED, under title. Return it as plain data."""
+    print()
+    print(f"{title}:")
+    compared = {}
+    for metric, label, percent in COMPARED:
+        interval = evaluation_report.difference(results, better, base, metric)
+        print("  " + format_interval(label, interval.value, interval.low, interval.high, percent=percent))
+        compared[metric] = vars(interval)
+    return compared
+
+
 def _load_network(path: Optional[str]):
     """Return the network saved at path as a predictor, or None if no path is given."""
     if not path:
@@ -414,7 +466,7 @@ def _load_network(path: Optional[str]):
         raise _CommandError('Scoring a network needs PyTorch: pip install -e ".[ml]"') from None
     try:
         return load_predictor(path)
-    except (OSError, RuntimeError, KeyError) as error:
+    except NETWORK_ERRORS as error:
         raise _CommandError(f"Could not load the network: {error}") from None
 
 
@@ -457,10 +509,8 @@ def _save_json(path: str, data: dict) -> None:
 
 def evaluate(args: argparse.Namespace) -> int:
     """Score the baselines as asked, print the results and save them. Return the exit status."""
-    if not has_table(args.population):
-        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
-        return 1
     try:
+        _require_table(args.population)
         network = _load_network(args.network)
         data = _players_data(args)
     except _CommandError as error:
@@ -488,14 +538,8 @@ def evaluate(args: argparse.Namespace) -> int:
     pairs = [("player history + popularity", "popularity")]
     if network is not None:
         pairs += [("network", "popularity"), ("player history + network", "player history + popularity")]
-    comparisons = {}
-    for better, base in pairs:
-        intervals = {m: evaluation_report.difference(results, better, base, m) for m in ("top1", "log_loss")}
-        comparisons[f"{better} against {base}"] = {m: vars(i) for m, i in intervals.items()}
-        print()
-        print(f"{better}, against {base}:")
-        print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
-        print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    comparisons = {f"{better} against {base}": _compare(results, better, base, f"{better}, against {base}")
+                   for better, base in pairs}
 
     summary.update({"moves_scored": which, "population": args.population,
                     "population_ends": population_end.isoformat() if population_end else None,
@@ -510,15 +554,13 @@ def evaluate(args: argparse.Namespace) -> int:
 
 def learning_curve(args: argparse.Namespace) -> int:
     """Score the history predictors with each player's history cut to each size. Return the exit status."""
-    if not has_table(args.population):
-        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
-        return 1
     try:
         sizes = [None if size.strip() == "all" else int(size) for size in args.sizes.split(",")]
     except ValueError:
         print(f"--sizes must be whole numbers or 'all', separated by commas, not {args.sizes!r}", file=sys.stderr)
         return 1
     try:
+        _require_table(args.population)
         network = _load_network(args.network)
         personalised = _fine_tuner(args) if args.fine_tune else None
         data = _players_data(args)
@@ -552,12 +594,8 @@ def learning_curve(args: argparse.Namespace) -> int:
     for point, s in zip(points, summaries):
         s["against " + base] = {}
         for name in tuned:
-            intervals = {m: evaluation_report.difference(point.results, name, base, m) for m in ("top1", "log_loss")}
-            s["against " + base][name] = {m: vars(i) for m, i in intervals.items()}
-            print()
-            print(f"{name}, against {base}, with {curve_service.size_label(point.games)} games:")
-            print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
-            print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+            s["against " + base][name] = _compare(
+                point.results, name, base, f"{name}, against {base}, with {curve_service.size_label(point.games)} games")
     print()
     print(format_calibration_table(f"Calibration error, with {curve_service.size_label(points[-1].games)} games",
                                    summaries[-1]["calibration"]))
@@ -587,7 +625,7 @@ def _fine_tuner(args: argparse.Namespace):
                             f"positive, and --layers one of {', '.join(fine_tuning.LAYERS)}") from None
     try:
         net = fine_tuning.load_network(args.network)
-    except (OSError, RuntimeError, KeyError) as error:
+    except NETWORK_ERRORS as error:
         raise _CommandError(f"Could not load the network: {error}") from None
     for_test = not args.validation
     return lambda data, size: fine_tuning.fine_tuned_predictors(
@@ -596,8 +634,10 @@ def _fine_tuner(args: argparse.Namespace):
 
 def fine_tune(args: argparse.Namespace) -> int:
     """Fine-tune the network for each player at each setting, and score it. Return the exit status."""
-    if not has_table(args.population):
-        print(f"No moves table in {args.population}. See evaluation/README.md to build it.", file=sys.stderr)
+    try:
+        _require_table(args.population)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
         return 1
     try:
         from chessscout.services import fine_tuning
@@ -621,7 +661,7 @@ def fine_tune(args: argparse.Namespace) -> int:
         return 1
     try:
         net = fine_tuning.load_network(args.network)
-    except (OSError, RuntimeError, KeyError) as error:
+    except NETWORK_ERRORS as error:
         print(f"Could not load the network: {error}", file=sys.stderr)
         return 1
     try:
@@ -651,24 +691,20 @@ def fine_tune(args: argparse.Namespace) -> int:
     base = "player history + network"
     tuned = [name for name in summary["overall"] if name.startswith("player history + fine-tuned")]
     best = min(tuned, key=lambda name: summary["overall"][name]["log_loss"])
-    intervals = {m: evaluation_report.difference(results, best, base, m) for m in ("top1", "log_loss")}
-    print()
-    print(f"{best}, the lowest log loss, against {base}:")
-    print("  " + format_interval("top-1", *_values(intervals["top1"]), percent=True))
-    print("  " + format_interval("log loss", *_values(intervals["log_loss"]), percent=False))
+    against_base = _compare(results, best, base, f"{best}, the lowest log loss, against {base}")
     print()
     print(format_calibration_table("Calibration error", summary["calibration"]))
     summary.update({"moves_scored": which, "network": args.network, "network_strength": args.network_strength,
                     "tuned_strengths": strengths, "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
-                    "best": best, "best_against_" + base: {m: vars(i) for m, i in intervals.items()}})
+                    "best": best, "best_against_" + base: against_base})
     _save_json(args.out or f"evaluation/fine_tune_{which}.json", summary)
     return 0
 
 
 def scout(args: argparse.Namespace) -> int:
     """Print a scouting report on a Lichess player, and save it if asked. Return the exit status."""
-    if args.max_games < 1 or not MIN_PLIES <= args.max_plies <= MAX_PLIES:
-        print(f"--max-games must be at least 1, and --max-plies from {MIN_PLIES} to {MAX_PLIES}", file=sys.stderr)
+    if not MIN_PLIES <= args.max_plies <= MAX_PLIES:
+        print(f"--max-plies must be from {MIN_PLIES} to {MAX_PLIES}", file=sys.stderr)
         return 1
     stages = {"download": f"Downloading {args.username}'s games...", "fine-tune": "Fine-tuning the network on them...",
               "evaluate": "Evaluating each game's position after the opening...", "report": "Building the report..."}
@@ -686,7 +722,7 @@ def scout(args: argparse.Namespace) -> int:
     except (ValueError, GameSourceError) as error:
         print(f"Could not get the games: {error}", file=sys.stderr)
         return 1
-    except (OSError, RuntimeError, KeyError) as error:
+    except NETWORK_ERRORS as error:
         print(f"Could not load the network: {error}", file=sys.stderr)
         return 1
     print()
@@ -698,7 +734,7 @@ def scout(args: argparse.Namespace) -> int:
     return 0
 
 
-def serve(args: argparse.Namespace) -> int:
+def serve_api(args: argparse.Namespace) -> int:
     """Run the scouting API until stopped. Return the exit status."""
     try:
         import torch  # noqa: F401  - scouting fine-tunes the network
@@ -717,10 +753,6 @@ def serve(args: argparse.Namespace) -> int:
     return 0
 
 
-def _values(interval: evaluation_report.Interval) -> tuple[float, float, float]:
-    return interval.value, interval.low, interval.high
-
-
 def main(argv: Optional[list[str]] = None) -> None:
     """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
@@ -729,24 +761,9 @@ def main(argv: Optional[list[str]] = None) -> None:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    if args.command == "build-table":
-        sys.exit(build_table(args))
-    if args.command == "pick-players":
-        sys.exit(pick_players(args))
-    if args.command == "evaluate":
-        sys.exit(evaluate(args))
-    if args.command == "learning-curve":
-        sys.exit(learning_curve(args))
-    if args.command == "fine-tune":
-        sys.exit(fine_tune(args))
-    if args.command == "scout":
-        sys.exit(scout(args))
-    if args.command == "serve":
-        sys.exit(serve(args))
-    if args.command == "export-training":
-        sys.exit(export_training(args))
-    if args.command == "train":
-        sys.exit(train_net(args))
+    command: Optional[Callable[[argparse.Namespace], int]] = getattr(args, "run", None)
+    if command is not None:
+        sys.exit(command(args))
     try:
         run()
     except (EOFError, KeyboardInterrupt):

@@ -59,7 +59,21 @@ class Predictor(ABC):
         return [self.predict(situation) for situation in situations]
 
 
-class CachedPredictor(Predictor):
+class BatchPredictor(Predictor):
+    """
+    A predictor that works on many situations at once: it implements predict_many, and a single
+    prediction is a batch of one.
+    """
+
+    def predict(self, situation: Situation) -> Prediction:
+        return self.predict_many([situation])[0]
+
+    @abstractmethod
+    def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
+        """Return a prediction for each situation, in order."""
+
+
+class CachedPredictor(BatchPredictor):
     """
     Another predictor's predictions, remembered by situation, so a prior that several predictors
     lean on is only worked out once. Situations are told apart by identity, not by position.
@@ -69,9 +83,6 @@ class CachedPredictor(Predictor):
         self._inner = inner
         self._memo: dict[Situation, Prediction] = {}
         self.name = inner.name
-
-    def predict(self, situation: Situation) -> Prediction:
-        return self.predict_many([situation])[0]
 
     def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
         todo = list(dict.fromkeys(s for s in situations if s not in self._memo))

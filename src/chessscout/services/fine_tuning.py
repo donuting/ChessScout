@@ -60,6 +60,9 @@ class FineTuneSettings:
         return f"lr {self.learning_rate:g}, {self.passes} pass{'' if self.passes == 1 else 'es'}, {self.layers}"
 
 
+# The defaults every function here starts from, unless told otherwise.
+DEFAULTS = FineTuneSettings()
+
 # Chosen on the validation moves in Phase 4 (docs/architecture.md, "Fine-tuning per player").
 TUNED = FineTuneSettings(learning_rate=1e-4, passes=4)
 TUNED_STRENGTH = 2.0  # how many games' worth the fine-tuned network weighs against the player's own history
@@ -82,7 +85,8 @@ def training_moves(examples: Sequence[Example]) -> tuple[torch.Tensor, torch.Ten
 
 
 def fine_tune(net: MoveNet, planes: torch.Tensor, targets: torch.Tensor, learning_rate: float, passes: Iterable[int],
-              layers: str = "all", batch_size: int = 64, seed: int = 0) -> Iterator[tuple[int, MoveNet]]:
+              layers: str = DEFAULTS.layers, batch_size: int = DEFAULTS.batch_size,
+              seed: int = DEFAULTS.seed) -> Iterator[tuple[int, MoveNet]]:
     """
     Train a copy of net on the moves given, and yield it after each number of passes asked for
     (in increasing order), so several can be scored from one run. The copy is changed in place
@@ -132,8 +136,8 @@ def history_name(settings: FineTuneSettings, strength: Optional[float] = None) -
 
 
 def fine_tuned_predictors(net: MoveNet, data: PlayerData, learning_rate: float, passes: Sequence[int],
-                          layers: str = "all", for_test: bool = False, games: Optional[int] = None,
-                          batch_size: int = 64, seed: int = 0) -> list[NeuralPredictor]:
+                          layers: str = DEFAULTS.layers, for_test: bool = False, games: Optional[int] = None,
+                          batch_size: int = DEFAULTS.batch_size, seed: int = DEFAULTS.seed) -> list[NeuralPredictor]:
     """
     Fine-tune the network on the player's own moves in their most recent that many games from
     before the ones being predicted (None for all of them), and return it after each number of
@@ -154,8 +158,9 @@ def fine_tuned_predictors(net: MoveNet, data: PlayerData, learning_rate: float, 
 
 
 def score_fine_tuning(players: Iterable[PlayerData], net: MoveNet, learning_rates: Sequence[float],
-                      passes: Sequence[int], layers: Sequence[str] = ("all",), for_test: bool = False,
-                      network_strength: float = NETWORK_STRENGTH, batch_size: int = 64, seed: int = 0,
+                      passes: Sequence[int], layers: Sequence[str] = (DEFAULTS.layers,), for_test: bool = False,
+                      network_strength: float = NETWORK_STRENGTH, batch_size: int = DEFAULTS.batch_size,
+                      seed: int = DEFAULTS.seed,
                       on_player: Optional[Callable[[PlayerData], None]] = None,
                       tuned_strengths: Optional[Sequence[float]] = None) -> list[PlayerResult]:
     """
@@ -215,16 +220,16 @@ def personalised_predictor(net: MoveNet, games: Sequence[Game], player: str,
                             strength=strength, name="player history + fine-tuned network")
 
 
-def moves_per_second(net: MoveNet, examples: Sequence[Example], batch_size: int = 64) -> float:
+def moves_per_second(net: MoveNet, examples: Sequence[Example], batch_size: int = DEFAULTS.batch_size) -> float:
     """Return how many of the player's moves one pass of fine-tuning goes through per second, for planning."""
     planes, targets = training_moves(examples)
     start = time.perf_counter()
-    for _ in fine_tune(net, planes, targets, 1e-4, [1], batch_size=batch_size):
+    for _ in fine_tune(net, planes, targets, TUNED.learning_rate, [1], batch_size=batch_size):
         pass
     seconds = time.perf_counter() - start
     return len(targets) / seconds if seconds > 0 else math.inf
 
 
-__all__ = ["FineTuneSettings", "LAYERS", "fine_tune", "fine_tuned_name", "fine_tuned_predictors", "history_name",
+__all__ = ["DEFAULTS", "FineTuneSettings", "LAYERS", "fine_tune", "fine_tuned_name", "fine_tuned_predictors", "history_name",
            "load_network", "moves_per_second", "personalised_predictor", "score_fine_tuning", "training_moves",
            "TUNED", "TUNED_STRENGTH"]

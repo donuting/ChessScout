@@ -38,10 +38,11 @@ from typing import Callable, Mapping, Optional, Sequence
 
 import chess
 
-from chessscout.domain.game import Game, Result
+from chessscout.domain.game import Game, Result, colour_of
 from chessscout.ingest import engine
 from chessscout.models.base import Context, Predictor, Situation
 from chessscout.services.evaluation_players import SPEEDS
+from chessscout.services.games import DEFAULT_MAX_GAMES
 
 # The network trained in Phase 3 on 12.1M positions (data/nets/net_32x4_full.pt), shipped with the
 # package so a fresh install or a container can scout without the training data.
@@ -52,6 +53,9 @@ DEFAULT_SPEEDS = SPEEDS
 
 # The fewest games a 95% range is given for. With fewer, the range from the games' spread is unreliable.
 RANGE_GAMES = 10
+
+# How many standard deviations of the mean either side of it a 95% range spans (a normal approximation).
+Z_95 = 1.96
 
 # How many engines evaluate positions side by side: one per core, up to 2, so a small server
 # isn't swamped. Each uses one thread.
@@ -247,6 +251,9 @@ class ScoutingReport:
     engine: Optional[str] = None  # what evaluated the positions after the opening, None if nothing did
     opening_plies: Optional[int] = None  # how many plies the opening was taken to last, with an engine
     middlegame_plies: Optional[int] = None  # and the middlegame
+    # What the report was built with, so whoever shows it needn't copy its thresholds.
+    settings: ReportSettings = ReportSettings()
+    range_games: int = RANGE_GAMES
 
 
 def expected_score(rating: int, opponent: int) -> float:
@@ -287,26 +294,19 @@ def performance(games: Sequence[Game], colour: chess.Color) -> Optional[Performa
     >>> p.games, p.score, p.expected, p.difference, p.low
     (4, 0.75, 0.5, 0.25, None)
     """
-    differences, scores, expectations = [], [], []
+    scores, expectations = [], []
     for game in games:
         points = points_for(game, colour)
         if points is None or game.white_rating is None or game.black_rating is None:
             continue
         own, other = ((game.white_rating, game.black_rating) if colour == chess.WHITE
                       else (game.black_rating, game.white_rating))
-        expected = expected_score(own, other)
         scores.append(points)
-        expectations.append(expected)
-        differences.append(points - expected)
-    count = len(differences)
-    if not count:
+        expectations.append(expected_score(own, other))
+    if not scores:
         return None
-    mean = sum(differences) / count
-    low = high = None
-    if count >= RANGE_GAMES:
-        spread = math.sqrt(sum((d - mean) ** 2 for d in differences) / (count - 1))
-        margin = 1.96 * spread / math.sqrt(count)
-        low, high = mean - margin, mean + margin
+    count = len(scores)
+    mean, low, high = _mean_range([points - expected for points, expected in zip(scores, expectations)])
     return Performance(count, sum(scores) / count, sum(expectations) / count, mean, low, high)
 
 
@@ -322,14 +322,29 @@ def win_chance(centipawns: int) -> float:
 
 
 def _mean_range(values: Sequence[float]) -> tuple[float, Optional[float], Optional[float]]:
-    """Return the mean of values, with a 95% range from their spread if there are at least RANGE_GAMES."""
+    """
+    Return the mean of values, with a 95% range from their spread if there are at least RANGE_GAMES.
+
+    >>> _mean_range([1.0, 3.0])
+    (2.0, None, None)
+    """
     count = len(values)
     mean = sum(values) / count
     if count < RANGE_GAMES:
         return mean, None, None
     spread = math.sqrt(sum((v - mean) ** 2 for v in values) / (count - 1))
-    margin = 1.96 * spread / math.sqrt(count)
+    margin = Z_95 * spread / math.sqrt(count)
     return mean, mean - margin, mean + margin
+
+
+def _for(colour: chess.Color, white_chance: float) -> float:
+    """Return White's win chance as the win chance of the player with colour."""
+    return white_chance if colour == chess.WHITE else 1 - white_chance
+
+
+def _value(values: Mapping[str, float], game: Game) -> Optional[float]:
+    """Return the game's value by its id, or None if it has no id or no value."""
+    return None if game.game_id is None else values.get(game.game_id)
 
 
 def position_value(games: Sequence[Game], colour: chess.Color,
@@ -344,15 +359,10 @@ def position_value(games: Sequence[Game], colour: chess.Color,
     >>> p.games, round(p.value, 2), p.low
     (2, 0.7, None)
     """
-    found = [values[g.game_id] for g in games if g.game_id is not None and g.game_id in values]
+    found = [_for(colour, value) for value in (_value(values, g) for g in games) if value is not None]
     if not found:
         return None
-    mean, low, high = _mean_range([v if colour == chess.WHITE else 1 - v for v in found])
-    return PositionValue(len(found), mean, low, high)
-
-
-def _for(colour: chess.Color, white_chance: float) -> float:
-    return white_chance if colour == chess.WHITE else 1 - white_chance
+    return PositionValue(len(found), *_mean_range(found))
 
 
 def _share(amounts: Sequence[float]) -> Share:
@@ -374,11 +384,11 @@ def phases(games: Sequence[Game], colour: chess.Color, opening: Mapping[str, flo
     parts = []
     for game in games:
         points = points_for(game, colour)
-        key = game.game_id or ""
-        if points is None or key not in opening or key not in middlegame:
+        at_opening, at_middlegame = _value(opening, game), _value(middlegame, game)
+        if points is None or at_opening is None or at_middlegame is None:
             continue
-        after_opening = _for(colour, opening[key])
-        after_middlegame = _for(colour, middlegame[key])
+        after_opening = _for(colour, at_opening)
+        after_middlegame = _for(colour, at_middlegame)
         parts.append((after_opening - 0.5, after_middlegame - after_opening, points - after_middlegame))
     if not parts:
         return None
@@ -395,10 +405,10 @@ def conversion(games: Sequence[Game], colour: chess.Color, middlegame: Mapping[s
     losing: list[float] = []
     for game in games:
         points = points_for(game, colour)
-        key = game.game_id or ""
-        if points is None or len(game.moves) <= plies or key not in middlegame:
+        value = _value(middlegame, game)
+        if points is None or len(game.moves) <= plies or value is None:
             continue
-        chance = _for(colour, middlegame[key])
+        chance = _for(colour, value)
         if chance >= WINNING:
             winning.append(points)
         elif chance <= 1 - WINNING:
@@ -457,28 +467,33 @@ def opening_positions(games: Sequence[Game], plies: int = OPENING_PLIES) -> dict
     Return, by game id, each game's position after plies moves, or its last if it ended
     sooner. Games without an id, or with a move that can't be played, are left out.
     """
-    boards = {}
+    return positions_after(games, (plies,))[plies]
+
+
+def positions_after(games: Sequence[Game], plies: Sequence[int]) -> dict[int, dict[str, chess.Board]]:
+    """
+    Return, for each number of plies, what opening_positions returns for it. Each game is played
+    through once, however many numbers are asked for, so a game with a move that can't be played
+    is left out only of the numbers that reach that move.
+
+    >>> found = positions_after([Game(moves=("e4", "e5", "Qxe5"), game_id="g")], (1, 3))
+    >>> found[1]["g"].fen().split()[0], "g" in found[3]
+    ('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR', False)
+    """
+    wanted = sorted(set(plies))
+    found: dict[int, dict[str, chess.Board]] = {n: {} for n in wanted}
     for game in games:
         if game.game_id is None:
             continue
         board = chess.Board()
         try:
-            for move in game.moves[:plies]:
-                board.push_san(move)
+            for n in wanted:
+                for move in game.moves[len(board.move_stack):n]:
+                    board.push_san(move)
+                found[n][game.game_id] = board.copy(stack=False)
         except ValueError:
             continue
-        boards[game.game_id] = board
-    return boards
-
-
-def colour_of(game: Game, username: str) -> Optional[chess.Color]:
-    """Return the colour username played in game, ignoring case, or None if they didn't play it."""
-    wanted = username.lower()
-    if (game.white or "").lower() == wanted:
-        return chess.WHITE
-    if (game.black or "").lower() == wanted:
-        return chess.BLACK
-    return None
+    return found
 
 
 def build_report(username: str, games: Sequence[Game], predictor: Predictor,
@@ -496,7 +511,7 @@ def build_report(username: str, games: Sequence[Game], predictor: Predictor,
                                     predictor, settings, openings or {}, values or {}, middlegame_values or {})
                for name, colour in COLOURS.items()}
     return ScoutingReport(username, sum(report.games for report in reports.values()), speeds, predictor.name,
-                          reports["white"], reports["black"])
+                          reports["white"], reports["black"], settings=settings)
 
 
 def _colour_report(username: str, games: list[Game], colour: chess.Color, predictor: Predictor,
@@ -596,7 +611,8 @@ def evaluate_games(games: Sequence[Game], engine_path: str, plies: Sequence[int]
     after that many plies (or its last), as evaluated by the engine at engine_path. Evaluations
     are kept in cache_dir.
     """
-    boards = {f"{n}:{game_id}": board for n in plies for game_id, board in opening_positions(games, n).items()}
+    boards = {f"{n}:{game_id}": board for n, by_game in positions_after(games, plies).items()
+              for game_id, board in by_game.items()}
     evaluations = engine.evaluate_cached(boards, engine_path, nodes, workers, cache_dir, open_engine)
     found: dict[int, dict[str, float]] = {n: {} for n in plies}
     for key, centipawns in evaluations.items():
@@ -605,7 +621,7 @@ def evaluate_games(games: Sequence[Game], engine_path: str, plies: Sequence[int]
     return found
 
 
-def scout(username: str, network_path: str, max_games: int = 500, speeds: Optional[str] = DEFAULT_SPEEDS,
+def scout(username: str, network_path: str, max_games: int = DEFAULT_MAX_GAMES, speeds: Optional[str] = DEFAULT_SPEEDS,
           settings: ReportSettings = ReportSettings(),
           on_stage: Optional[Callable[[str], None]] = None,
           engine_path: Optional[str] = None, use_engine: bool = True) -> ScoutingReport:
@@ -641,8 +657,9 @@ def scout(username: str, network_path: str, max_games: int = 500, speeds: Option
     name = None
     if path is not None:
         start = stage("evaluate")
-        name = f"{engine.engine_name(path)}, {engine.DEFAULT_NODES:,} nodes"
-        values = evaluate_games(games, path)
+        nodes = engine.DEFAULT_NODES
+        name = f"{engine.engine_name(path)}, {nodes:,} nodes"
+        values = evaluate_games(games, path, nodes=nodes)
         seconds["evaluate"] = time.perf_counter() - start
     start = stage("report")
     report = build_report(username, games, predictor, settings, speeds, opening_names(settings.max_plies),
@@ -653,8 +670,9 @@ def scout(username: str, network_path: str, max_games: int = 500, speeds: Option
                                middlegame_plies=MIDDLEGAME_PLIES if values else None)
 
 
-__all__ = ["BUNDLED_NETWORK", "DEFAULT_SPEEDS", "ENGINE_WORKERS", "LATER", "MIDDLEGAME_PLIES", "OPENING", "OPENING_PLIES",
-           "TIME_FORFEIT", "UNCLEAR", "WINNING", "ColourReport", "Conversion", "Performance", "Phases", "PositionValue",
-           "ReportNode", "ReportSettings", "ScoutingReport", "Share", "Spot", "build_report", "cause", "colour_of",
-           "conversion", "evaluate_games", "expected_score", "find_engine", "opening_positions", "performance",
-           "phases", "points_for", "position_value", "RANGE_GAMES", "scout", "time_results", "win_chance"]
+__all__ = ["BUNDLED_NETWORK", "DEFAULT_MAX_GAMES", "DEFAULT_SPEEDS", "ENGINE_WORKERS", "LATER", "MIDDLEGAME_PLIES",
+           "OPENING", "OPENING_PLIES", "TIME_FORFEIT", "UNCLEAR", "WINNING", "Z_95", "ColourReport", "Conversion",
+           "Performance", "Phases", "PositionValue", "ReportNode", "ReportSettings", "ScoutingReport", "Share", "Spot",
+           "build_report", "cause", "colour_of", "conversion", "evaluate_games", "expected_score", "find_engine",
+           "opening_positions", "performance", "phases", "points_for", "position_value", "positions_after",
+           "RANGE_GAMES", "scout", "time_results", "win_chance"]

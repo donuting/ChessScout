@@ -19,8 +19,8 @@ from typing import Iterable, Mapping, Optional, Sequence
 import chess
 
 from chessscout.domain.position import position_hash
-from chessscout.models.base import (CountQuery, MoveCounts, Prediction, Predictor, Situation, legal_moves, smoothed,
-                                    toward, uniform)
+from chessscout.models.base import (BatchPredictor, CountQuery, MoveCounts, Prediction, Predictor, Situation,
+                                    legal_moves, smoothed, toward, uniform)
 
 
 class UniformPredictor(Predictor):
@@ -32,7 +32,7 @@ class UniformPredictor(Predictor):
         return Prediction(uniform(legal_moves(situation.board)), known=False)
 
 
-class PopularityPredictor(Predictor):
+class PopularityPredictor(BatchPredictor):
     """
     Moves are as likely as they were popular: how often counted games played each one from the
     same position, with additive smoothing so unplayed legal moves keep a little probability.
@@ -66,9 +66,6 @@ class PopularityPredictor(Predictor):
         self._strength = strength
         self.name = name
 
-    def predict(self, situation: Situation) -> Prediction:
-        return self.predict_many([situation])[0]
-
     def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
         # Situations that share a query are counted together, in one lookup.
         groups: dict[CountQuery, list[int]] = defaultdict(list)
@@ -94,7 +91,7 @@ class PopularityPredictor(Predictor):
         return query
 
 
-PositionCounts = Mapping[int, Mapping[str, int]]
+PositionCounts = Mapping[int, Mapping[str, int]]  # by position hash, how often each move was played
 
 
 def count_history(moves: Iterable[tuple[chess.Board, str]]) -> dict[int, Counter[str]]:
@@ -105,7 +102,7 @@ def count_history(moves: Iterable[tuple[chess.Board, str]]) -> dict[int, Counter
     return dict(history)
 
 
-class HistoryPredictor(Predictor):
+class HistoryPredictor(BatchPredictor):
     """
     Moves are as likely as the player chose them before in the same position: history is what
     count_history returns for their earlier games. With a prior (e.g. popularity), positions the
@@ -119,9 +116,6 @@ class HistoryPredictor(Predictor):
         self._strength = strength
         self._smoothing = smoothing
         self.name = name
-
-    def predict(self, situation: Situation) -> Prediction:
-        return self.predict_many([situation])[0]
 
     def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
         counts = [self._history.get(position_hash(situation.board), {}) for situation in situations]

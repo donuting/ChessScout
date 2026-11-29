@@ -30,8 +30,15 @@ import pyarrow as pa
 
 from chessscout.domain.game import Game, Result
 from chessscout.domain.position import position_hash
+from chessscout.storage.rows import Row, table_from_rows
 
 UNKNOWN_MONTH = "unknown"
+
+# How far a game is followed by default, in plies: well into the opening, where games still meet.
+DEFAULT_MAX_PLIES = 20
+
+# How many rows build up before they are written out as a file.
+BATCH_ROWS = 1_000_000
 
 SCHEMA = pa.schema([
     ("game_id", pa.string()),
@@ -50,8 +57,7 @@ SCHEMA = pa.schema([
     ("previous_hash", pa.uint64()),  # the position before, so how a position was reached can be counted
 ])
 
-# Row tuples are in SCHEMA's column order.
-Row = tuple
+# Row tuples (storage.rows.Row) are in SCHEMA's column order.
 
 
 class HashCache:
@@ -153,9 +159,7 @@ def _position_hashes(moves: Sequence[str], cache: Optional[HashCache]) -> list[i
 
 def rows_to_table(rows: Sequence[Row]) -> pa.Table:
     """Return the rows as an Arrow table with the table's schema."""
-    columns = list(zip(*rows)) if rows else [[] for _ in SCHEMA]
-    return pa.Table.from_arrays([pa.array(column, type=field.type) for column, field in zip(columns, SCHEMA)],
-                                schema=SCHEMA)
+    return table_from_rows(rows, SCHEMA)
 
 
 def write_rows(root: str, table: pa.Table) -> None:
@@ -180,7 +184,7 @@ class WriteResult:
 
 
 def write_games(root: str, games: Iterable[Game], max_plies: int, cache: Optional[HashCache] = None,
-                batch_rows: int = 1_000_000) -> WriteResult:
+                batch_rows: int = BATCH_ROWS) -> WriteResult:
     """Add the games to the dataset at root, writing a file each time batch_rows rows have built up."""
     cache = cache if cache is not None else HashCache()
     pending: list[Row] = []

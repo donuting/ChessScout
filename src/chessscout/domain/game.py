@@ -6,6 +6,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
+import chess
+
 
 class Result(Enum):
     """How a finished game ended. An unfinished or unknown result is None on the Game."""
@@ -48,3 +50,20 @@ class Game:
     tournament: Optional[str] = None
     white_title: Optional[str] = None
     black_title: Optional[str] = None
+
+
+def colour_of(game: Game, player: str) -> Optional[chess.Color]:
+    """
+    Return the colour player had in game, comparing names ignoring case (as Lichess does), or
+    None if they didn't play it.
+
+    >>> game = Game(white="Alice", black="Bob")
+    >>> colour_of(game, "alice") == chess.WHITE, colour_of(game, "BOB") == chess.BLACK, colour_of(game, "carol")
+    (True, True, None)
+    """
+    wanted = player.lower()
+    if (game.white or "").lower() == wanted:
+        return chess.WHITE
+    if (game.black or "").lower() == wanted:
+        return chess.BLACK
+    return None

@@ -243,12 +243,25 @@ def format_performance(p: Optional[Performance]) -> str:
     """
     if p is None or p.low is None or p.high is None:
         return ""
-    return f"{_points(p.difference)} ({_points(p.low)} to {_points(p.high)})"
+    return _with_range(p.difference, p.low, p.high)
 
 
 def _points(value: float) -> str:
     rounded = round(value * 100)  # an int, so -0.4 shows as 0, not -0
     return f"{rounded:+d}" if rounded else "0"
+
+
+def _with_range(value: float, low: Optional[float], high: Optional[float], level: float = 0.0) -> str:
+    """
+    Return value against level in points per 100 games, with its 95% range if there is one.
+
+    >>> _with_range(0.6, 0.55, 0.65, level=0.5), _with_range(0.2, None, None)
+    ('+10 (+5 to +15)', '+20')
+    """
+    shown = _points(value - level)
+    if low is None or high is None:
+        return shown
+    return f"{shown} ({_points(low - level)} to {_points(high - level)})"
 
 
 def format_position(p: Optional[PositionValue]) -> str:
@@ -263,7 +276,7 @@ def format_position(p: Optional[PositionValue]) -> str:
     """
     if p is None or p.low is None or p.high is None:
         return ""
-    return f"{_points(p.value - 0.5)} ({_points(p.low - 0.5)} to {_points(p.high - 0.5)})"
+    return _with_range(p.value, p.low, p.high, level=0.5)
 
 
 def format_cause(spot: Spot, weak: bool) -> str:
@@ -292,9 +305,7 @@ def format_share(share: Share) -> str:
     >>> format_share(Share(0.071, 0.05, 0.09)), format_share(Share(-0.2, None, None))
     ('+7 (+5 to +9)', '-20')
     """
-    if share.low is None or share.high is None:
-        return _points(share.value)
-    return f"{_points(share.value)} ({_points(share.low)} to {_points(share.high)})"
+    return _with_range(share.value, share.low, share.high)
 
 
 def format_time_results(report: ColourReport) -> str:
@@ -384,7 +395,7 @@ def format_scouting_report(report: ScoutingReport) -> str:
              f"moves predicted by {report.predictor}.",
              "CHANCE is how likely they are to play a move; in brackets, how often their opponents played it.",
              "VS EXPECTED is their score against what the ratings predicted, in points per 100 games, "
-             "with a 95% range; blank with under 10 games."]
+             f"with a 95% range; blank with under {report.range_games} games."]
     if report.engine and report.opening_plies:
         lines.append(f"AFTER OPENING is how good their position was after move {report.opening_plies // 2}, "
                      f"against a level one, in points per 100 games, by {report.engine}.")

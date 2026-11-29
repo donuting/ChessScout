@@ -287,7 +287,7 @@ def test_scout_command_without_an_engine(monkeypatch, tmp_path, capsys):
 
 
 @pytest.mark.parametrize("option, message", [(["not a name"], "Could not get the games"),
-                                             (["alice", "--max-plies", "30"], "--max-plies from 1 to 20"),
+                                             (["alice", "--max-plies", "30"], "--max-plies must be from 1 to 20"),
                                              (["alice", "--network", "missing.pt"], "Could not load the network")])
 def test_scout_command_says_what_went_wrong(monkeypatch, tmp_path, capsys, option, message):
     from chessscout.services import games as game_service

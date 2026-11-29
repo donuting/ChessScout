@@ -20,13 +20,14 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from chessscout.domain.errors import GameSourceError
-from chessscout.services.games import valid_username
+# SPEED_NAMES, the speeds Lichess knows, is also the order they are kept in a job's key.
+from chessscout.services.games import DEFAULT_MAX_GAMES, SPEED_NAMES, valid_username
 from chessscout.services.scouting import DEFAULT_SPEEDS, ScoutingReport, scout
 
-# The speeds Lichess knows, in the order they are kept in a job's key.
-SPEED_NAMES = ("ultraBullet", "bullet", "blitz", "rapid", "classical", "correspondence")
-
 QUEUED, DONE, FAILED = "queued", "done", "failed"  # with the scout's stages between: download, fine-tune, evaluate, report
+
+KEEP_FOR = 6 * 3600  # how long a finished report is kept, in seconds
+MAX_QUEUED = 20  # how many reports may wait at once
 
 # Builds a report: (username, speeds, on_stage) -> report.
 Scout = Callable[[str, str, Callable[[str], None]], ScoutingReport]
@@ -40,7 +41,7 @@ class QueueFull(Exception):
 class Job:
     """
     One report asked for. state is QUEUED, then each stage of scouting.scout as it starts
-    ("download", "fine-tune", "report"), then DONE or FAILED. Times are from the clock given
+    ("download", "fine-tune", "evaluate" with an engine, "report"), then DONE or FAILED. Times are from the clock given
     to ReportJobs, in seconds.
     """
     username: str
@@ -96,7 +97,7 @@ class ReportJobs:
     - max_queued: how many jobs may wait at once; request raises QueueFull beyond that
     """
 
-    def __init__(self, scout: Scout, keep_for: float = 6 * 3600, max_queued: int = 20,
+    def __init__(self, scout: Scout, keep_for: float = KEEP_FOR, max_queued: int = MAX_QUEUED,
                  clock: Callable[[], float] = time.time) -> None:
         self._scout = scout
         self._keep_for = keep_for
@@ -216,8 +217,8 @@ class ReportJobs:
                 del self._jobs[key]
 
 
-def scouting_jobs(network_path: str, max_games: int = 500, keep_for: float = 6 * 3600,
-                  max_queued: int = 20, engine_path: Optional[str] = None, use_engine: bool = True) -> ReportJobs:
+def scouting_jobs(network_path: str, max_games: int = DEFAULT_MAX_GAMES, keep_for: float = KEEP_FOR,
+                  max_queued: int = MAX_QUEUED, engine_path: Optional[str] = None, use_engine: bool = True) -> ReportJobs:
     """
     Return a queue that builds real reports: max_games of the player's games, the network
     saved at network_path fine-tuned on them, and their positions after the opening evaluated
@@ -230,4 +231,4 @@ def scouting_jobs(network_path: str, max_games: int = 500, keep_for: float = 6 *
     return ReportJobs(build, keep_for, max_queued)
 
 
-__all__ = ["DONE", "FAILED", "Job", "QUEUED", "QueueFull", "ReportJobs", "SPEED_NAMES", "job_key", "normal_speeds", "scouting_jobs"]
+__all__ = ["DONE", "FAILED", "KEEP_FOR", "MAX_QUEUED", "Job", "QUEUED", "QueueFull", "ReportJobs", "SPEED_NAMES", "job_key", "normal_speeds", "scouting_jobs"]

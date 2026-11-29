@@ -37,7 +37,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from chessscout.models.base import Prediction, Predictor, Situation
+from chessscout.models.base import BatchPredictor, Prediction, Situation
 from chessscout.models.encoding import (BLACK_KINGSIDE, BLACK_QUEENSIDE, NO_SQUARE, WHITE_KINGSIDE, WHITE_QUEENSIDE,
                                         board_fields)
 
@@ -91,13 +91,17 @@ def encode_positions(columns: Mapping[str, np.ndarray]) -> np.ndarray:
 
     en_passant = np.asarray(columns["en_passant"], dtype=np.int64)
     has_square = en_passant != NO_SQUARE
-    squares = np.where(white_to_move, en_passant, en_passant ^ 56)
+    squares = np.where(white_to_move, en_passant, en_passant ^ MIRROR)
     planes[np.flatnonzero(has_square), 16, squares[has_square]] = 1.0
 
     rating = np.asarray(columns["rating"], dtype=np.float64)
     known = np.isfinite(rating) & (rating > 0)
     planes[:, 17] = np.where(known, (rating - RATING_CENTRE) / RATING_SCALE, 0.0)[:, None]
     return planes.reshape(count, PLANES, 8, 8)
+
+
+# Mirroring a square top to bottom (a1 <-> a8) flips the bits of its rank.
+MIRROR = 56
 
 
 def move_index(from_square: int, to_square: int, white_to_move: bool) -> int:
@@ -108,16 +112,26 @@ def move_index(from_square: int, to_square: int, white_to_move: bool) -> int:
     (796, 796)
     """
     if not white_to_move:
-        from_square, to_square = from_square ^ 56, to_square ^ 56
+        from_square, to_square = from_square ^ MIRROR, to_square ^ MIRROR
     return from_square * 64 + to_square
+
+
+def uci_squares(moves: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
+    """Return the from and to squares of each move in UCI ("e2e4", "e7e8q")."""
+    from_squares = np.array([chess.parse_square(move[:2]) for move in moves], dtype=np.int64)
+    to_squares = np.array([chess.parse_square(move[2:4]) for move in moves], dtype=np.int64)
+    return from_squares, to_squares
+
+
+def square_indices(from_squares: np.ndarray, to_squares: np.ndarray, white_to_move: np.ndarray) -> np.ndarray:
+    """Return move_index for many moves at once, given as arrays of squares."""
+    flip = np.where(np.asarray(white_to_move, dtype=bool), 0, MIRROR)
+    return (from_squares ^ flip) * 64 + (to_squares ^ flip)
 
 
 def move_indices(moves: Sequence[str], white_to_move: np.ndarray) -> np.ndarray:
     """Return move_index for each move in UCI, such as the move column of the training examples."""
-    from_squares = np.array([chess.parse_square(move[:2]) for move in moves], dtype=np.int64)
-    to_squares = np.array([chess.parse_square(move[2:4]) for move in moves], dtype=np.int64)
-    flip = np.where(np.asarray(white_to_move, dtype=bool), 0, 56)
-    return (from_squares ^ flip) * 64 + (to_squares ^ flip)
+    return square_indices(*uci_squares(moves), white_to_move)
 
 
 # ---------------------------------------------------------------- the network
@@ -185,7 +199,7 @@ def load_net(path: str) -> tuple[MoveNet, dict]:
 
 # ---------------------------------------------------------------- predicting
 
-class NeuralPredictor(Predictor):
+class NeuralPredictor(BatchPredictor):
     """
     Moves are as likely as the network says, among the legal ones. It answers for any position,
     seen before or not, so its predictions are always marked known.
@@ -195,9 +209,6 @@ class NeuralPredictor(Predictor):
         self._net = net
         self._batch_size = batch_size
         self.name = name
-
-    def predict(self, situation: Situation) -> Prediction:
-        return self.predict_many([situation])[0]
 
     def predict_many(self, situations: Sequence[Situation]) -> list[Prediction]:
         self._net.eval()

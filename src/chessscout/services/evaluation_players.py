@@ -19,11 +19,12 @@ from typing import Callable, Iterable, Iterator, Mapping, Optional, Sequence
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
-from chessscout.ingest.lichess import fetch_games_by_id, fetch_user_games
+from chessscout.ingest.lichess import (DEFAULT_CACHE_DIR, DEFAULT_MAX_GAMES, OVER_THE_BOARD, fetch_games_by_id,
+                                      fetch_user_games)
 from chessscout.ingest.pgn import read_pgn_headers
 from chessscout.models.base import MoveCounts, Predictor
 from chessscout.models.baselines import HistoryPredictor, PopularityPredictor, UniformPredictor, count_history
-from chessscout.services.evaluation import Example, Split, player_examples, time_split
+from chessscout.services.evaluation import MAX_PLIES, Example, Split, player_examples, time_split
 
 # (lowest rating, first rating above the band, label). None leaves that end open.
 RATING_BANDS: tuple[tuple[Optional[int], Optional[int], str], ...] = (
@@ -35,7 +36,7 @@ RATING_BANDS: tuple[tuple[Optional[int], Optional[int], str], ...] = (
 )
 
 # Standard chess at every speed except correspondence. Variants aren't asked for.
-SPEEDS = "ultraBullet,bullet,blitz,rapid,classical"
+SPEEDS = OVER_THE_BOARD
 
 BOT_TITLE = "BOT"
 
@@ -95,7 +96,8 @@ def pick_players(games: Iterable[Game], per_band: int = 10, min_games: int = 5, 
         if key in bots or len(ratings[key]) < min_games:
             continue
         median = int(statistics.median(ratings[key]))
-        candidates[rating_band(median)].append(PlayerPick(names[key], rating_band(median), median, len(ratings[key])))
+        band = rating_band(median)
+        candidates[band].append(PlayerPick(names[key], band, median, len(ratings[key])))
 
     rng = random.Random(seed)
     picks = []
@@ -131,7 +133,8 @@ class Fetched:
     failed: dict[str, str]  # player name -> why their games couldn't be fetched
 
 
-def fetch_players_games(picks: Iterable[PlayerPick], max_games: int = 500, cache_dir: Optional[str] = "data/games",
+def fetch_players_games(picks: Iterable[PlayerPick], max_games: int = DEFAULT_MAX_GAMES,
+                        cache_dir: Optional[str] = DEFAULT_CACHE_DIR,
                         on_player: Optional[Callable[[PlayerPick, int], None]] = None,
                         fetch: Callable[..., list[Game]] = fetch_user_games, update: bool = True) -> Fetched:
     """
@@ -180,7 +183,7 @@ def read_pinned_games(path: str) -> dict[str, list[str]]:
     return dict(pinned)
 
 
-def load_pinned_games(pinned: Mapping[str, Sequence[str]], cache_dir: Optional[str] = "data/games",
+def load_pinned_games(pinned: Mapping[str, Sequence[str]], cache_dir: Optional[str] = DEFAULT_CACHE_DIR,
                       fetch: Callable[..., list[Game]] = fetch_games_by_id) -> dict[str, list[Game]]:
     """
     Return each player's pinned games, downloading them by id (or reading a saved download).
@@ -213,7 +216,7 @@ def after_population(players: Iterable[PlayerData], population_end: Optional[dat
     return kept, dropped
 
 
-def player_data(pick: PlayerPick, games: Iterable[Game], max_plies: int = 20,
+def player_data(pick: PlayerPick, games: Iterable[Game], max_plies: int = MAX_PLIES,
                 validation: float = 0.15, test: float = 0.15) -> PlayerData:
     """Return the player's games split by date, with the moves they chose in the validation and test games."""
     split = time_split(games, validation, test)
@@ -230,7 +233,7 @@ def earlier_games(data: PlayerData, for_test: bool = False) -> list[Game]:
     return data.split.train + (data.split.validation if for_test else [])
 
 
-def player_history(data: PlayerData, for_test: bool = False, max_plies: int = 20,
+def player_history(data: PlayerData, for_test: bool = False, max_plies: int = MAX_PLIES,
                    games: Optional[int] = None) -> dict[int, Counter[str]]:
     """
     Return the player's own move counts by position, from only the games before the ones being

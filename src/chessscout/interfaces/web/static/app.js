@@ -10,9 +10,21 @@
 const DEMO = window.CHESSSCOUT_DEMO || null;
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const FILES = "abcdefgh";
 const POLL_MS = 1500;
 const STAGES = ["queued", "download", "fine-tune", "evaluate", "report"];
 const GLYPHS = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+
+// What a report is built with (services/scouting.py). Reports say so themselves; these are for
+// reports saved before they did.
+const DEFAULT_SETTINGS = { min_games: 3, spot_games: 10 };
+const DEFAULT_OPENING_PLIES = 24;
+const DEFAULT_MIDDLEGAME_PLIES = 60;
+
+// Moves less likely than this get no arrow, so the board isn't covered in faint ones.
+const MIN_ARROW = 0.05;
+// How many leaning lines to show when no line is clearly weak (or strong).
+const LEANING = 3;
 
 const page = {
   report: null,      // the report, as the API gives it
@@ -20,6 +32,7 @@ const page = {
   path: [],          // the moves walked so far: report nodes, from the first move
   polling: null,
   startedAt: 0,
+  request: 0,        // counts the reports asked for, so an answer to an earlier one is ignored
 };
 
 const $ = (id) => document.getElementById(id);
@@ -43,8 +56,13 @@ function moveLabel(move, ply) {
   return `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? "." : "..."} ${move}`;
 }
 
+// A move as written in a line from the start: White's with its number, Black's without.
+function lineMove(move, i) {
+  return i % 2 === 0 ? `${i / 2 + 1}. ${move}` : move;
+}
+
 function lineText(moves) {
-  return moves.map((move, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${move}` : move)).join(" ");
+  return moves.map(lineMove).join(" ");
 }
 
 function points(value) {
@@ -52,22 +70,26 @@ function points(value) {
   return rounded > 0 ? `+${rounded}` : `${rounded === 0 ? 0 : "−" + Math.abs(rounded)}`;
 }
 
-// The score against the ratings' prediction, in points per 100 games, with its 95% range.
-// Blank with too few games for a range, as the difference alone would mostly be luck.
-function vsExpected(p) {
-  if (!p || p.low === null || p.high === null) return { text: "", tone: "" };
-  const tone = p.high < 0 ? "weak" : p.low > 0 ? "strong" : "";
-  const range = `${points(p.low)} to ${points(p.high)}`;
-  return { text: `${points(p.difference)} (${range})`, main: points(p.difference), range, tone };
+// A value against level (0 for a difference in points, 0.5 for a win chance), in points per 100
+// games, with its 95% range if it has one. tone is weak if the whole range is below level, and
+// strong if above. text, the value with its range, is blank without a range: with too few games,
+// the value alone would mostly be luck.
+function ranged(value, low, high, level = 0) {
+  const hasRange = low !== null && low !== undefined && high !== null && high !== undefined;
+  const main = points(value - level);
+  const range = hasRange ? `${points(low - level)} to ${points(high - level)}` : "";
+  const tone = hasRange && high < level ? "weak" : hasRange && low > level ? "strong" : "";
+  return { text: hasRange ? `${main} (${range})` : "", main, range, tone };
 }
 
-// How good their position was after the opening, against a level one, in points per 100 games,
-// with its 95% range. Blank with too few games for a range.
+// The score against the ratings' prediction (see ranged).
+function vsExpected(p) {
+  return p ? ranged(p.difference, p.low, p.high) : { text: "", tone: "" };
+}
+
+// How good their position was after the opening, against a level one (see ranged).
 function afterOpening(position) {
-  if (!position || position.low === null || position.high === null) return { text: "", tone: "" };
-  const tone = position.high < 0.5 ? "weak" : position.low > 0.5 ? "strong" : "";
-  const range = `${points(position.low - 0.5)} to ${points(position.high - 0.5)}`;
-  return { text: `${points(position.value - 0.5)} (${range})`, main: points(position.value - 0.5), range, tone };
+  return position ? ranged(position.value, position.low, position.high, 0.5) : { text: "", tone: "" };
 }
 
 // A table cell with a number, and its 95% range on a smaller line under it.
@@ -88,19 +110,26 @@ function causeOf(position, weak) {
   return position.value <= 0.5 ? "later" : "unclear";
 }
 
+// The move the opening is taken to end after, and the middlegame.
 function openingMove() {
-  return page.report.opening_plies ? Math.floor(page.report.opening_plies / 2) : 12;
+  return Math.floor((page.report.opening_plies || DEFAULT_OPENING_PLIES) / 2);
 }
 
 function middlegameMove() {
-  return page.report.middlegame_plies ? Math.floor(page.report.middlegame_plies / 2) : 30;
+  return Math.floor((page.report.middlegame_plies || DEFAULT_MIDDLEGAME_PLIES) / 2);
+}
+
+function colourName(colour) {
+  return colour === "white" ? "White" : "Black";
+}
+
+function settings() {
+  return { ...DEFAULT_SETTINGS, ...(page.report.settings || {}) };
 }
 
 // An amount per game, in points per 100 games, with its 95% range if there is one.
 function share(s) {
-  const hasRange = s.low !== null && s.high !== null;
-  const tone = hasRange && s.high < 0 ? "weak" : hasRange && s.low > 0 ? "strong" : "";
-  return { main: points(s.value), range: hasRange ? `${points(s.low)} to ${points(s.high)}` : "", tone };
+  return ranged(s.value, s.low, s.high);
 }
 
 // Where their points go: the opening, the middlegame and the rest, from a level start.
@@ -171,9 +200,17 @@ async function callApi(method, url) {
   return body;
 }
 
+// Start a new request for a report, and return a check of whether it is still the latest one.
+// An answer that arrives after another report was asked for belongs to the old one, and is dropped.
+function newRequest() {
+  stopPolling();
+  const request = ++page.request;
+  return () => request === page.request;
+}
+
 async function scout(username, speeds) {
   if (DEMO) return showDemoReport(username);
-  stopPolling();
+  const current = newRequest();
   showOnly("progress");
   $("go").disabled = true;
   $("progress-title").textContent = `Scouting ${username}…`;
@@ -184,13 +221,13 @@ async function scout(username, speeds) {
   history.replaceState(null, "", `?${query}`);
   try {
     const status = await callApi("POST", reportUrl(username, speeds));
-    follow(status, username, speeds);
+    if (current()) follow(status, username, speeds, current);
   } catch (error) {
-    fail(error.message);
+    if (current()) fail(error.message);
   }
 }
 
-function follow(status, username, speeds) {
+function follow(status, username, speeds, current) {
   showStage(status);
   if (status.state === "done") {
     $("go").disabled = false;
@@ -203,9 +240,10 @@ function follow(status, username, speeds) {
   }
   page.polling = setTimeout(async () => {
     try {
-      follow(await callApi("GET", reportUrl(username, speeds)), username, speeds);
+      const next = await callApi("GET", reportUrl(username, speeds));
+      if (current()) follow(next, username, speeds, current);
     } catch (error) {
-      fail(error.message);
+      if (current()) fail(error.message);
     }
   }, POLL_MS);
 }
@@ -217,6 +255,7 @@ function demoPlayer(username) {
 }
 
 async function showDemoReport(username) {
+  const current = newRequest();
   const player = demoPlayer(username);
   if (!player) {
     const names = DEMO.players.map((p) => p.username).join(", ");
@@ -228,9 +267,10 @@ async function showDemoReport(username) {
   try {
     const response = await fetch(player.file);
     if (!response.ok) throw new Error(`The report on ${player.username} couldn't be loaded (${response.status}).`);
-    showReport(await response.json(), player.scouted);
+    const report = await response.json();
+    if (current()) showReport(report, player.scouted);
   } catch (error) {
-    fail(error.message);
+    if (current()) fail(error.message);
   }
 }
 
@@ -290,7 +330,10 @@ function showReport(report, scouted = null) {
   const evaluated = Boolean(report.engine);
   document.querySelector("table.options").classList.toggle("no-positions", !evaluated);
   $("after-help").hidden = !evaluated;
-  $("after-head").textContent = `After move ${evaluated ? openingMove() : 12}`;
+  // The column's heading, and its line under "Reading the numbers", name the move the opening ends after.
+  for (const label of [$("after-head"), $("after-help").querySelector("b")]) {
+    if (label) label.textContent = `After move ${openingMove()}`;
+  }
   // Show the colour they've played more as, first.
   setColour(report.black.games > report.white.games ? "black" : "white");
   showOnly("report");
@@ -303,7 +346,7 @@ function setColour(colour) {
     tab.setAttribute("aria-selected", String(tab.dataset.colour === colour));
   });
   const side = page.report[colour];
-  const name = colour === "white" ? "White" : "Black";
+  const name = colourName(colour);
   const summary = $("summary");
   summary.replaceChildren();
   summary.append(el("b", { text: `As ${name}: ${side.games} games` }));
@@ -370,12 +413,12 @@ function showPosition() {
   none.hidden = options.length > 0;
   if (!options.length) {
     if (!node && page.report[page.colour].games === 0) {
-      none.textContent = `None of their recent games were with ${page.colour === "white" ? "White" : "Black"}.`;
+      none.textContent = `None of their recent games were with ${colourName(page.colour)}.`;
     } else if (node && node.games === 0) {
       none.textContent = "They haven't played this here; the network expects it from their other games. " +
         "The tree stops here.";
     } else {
-      none.textContent = "Fewer than 3 of their games went further this way, so the tree stops here.";
+      none.textContent = `Fewer than ${settings().min_games} of their games went further this way, so the tree stops here.`;
     }
   }
 }
@@ -395,8 +438,8 @@ function showLine() {
   line.replaceChildren();
   if (!page.path.length) line.append(el("li", { class: "empty", text: "Starting position: pick a move to begin." }));
   page.path.forEach((node, i) => {
-    const label = i % 2 === 0 ? `${i / 2 + 1}. ${node.move}` : node.move;
-    const button = el("button", { type: "button", text: label, onclick: () => back(page.path.length - i - 1) });
+    const button = el("button", { type: "button", text: lineMove(node.move, i),
+      onclick: () => back(page.path.length - i - 1) });
     if (i === page.path.length - 1) button.setAttribute("aria-current", "step");
     line.append(el("li", {}, button));
   });
@@ -406,16 +449,14 @@ function showLine() {
 
 // When no line is clearly weak (or strong), the lines that lean that way the most, so there is
 // always something to look at. They're marked as not clear: their 95% range still crosses zero.
-const SPOT_GAMES = 10;
-const LEANING = 3;
-
 function leaningSpots(side, weak) {
   const found = [];
+  const spotGames = settings().spot_games;
   const visit = (nodes, line) => {
     for (const node of nodes) {
       const longer = [...line, node.move];
       const p = node.performance;
-      if (p && p.low !== null && p.games >= SPOT_GAMES && (weak ? p.difference < 0 : p.difference > 0)) {
+      if (p && p.low !== null && p.games >= spotGames && (weak ? p.difference < 0 : p.difference > 0)) {
         found.push({ line: longer, opening: node.opening, performance: p, position: node.position || null,
           middlegame: node.middlegame || null });
       }
@@ -493,7 +534,7 @@ function drawBoard(fen, lastUci, options, theirTurn) {
     let file = 0;
     for (const ch of row) {
       if (/\d/.test(ch)) file += Number(ch);
-      else pieces[`${"abcdefgh"[file++]}${8 - r}`] = ch;
+      else pieces[`${FILES[file++]}${8 - r}`] = ch;
     }
   });
   const last = lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : [];
@@ -503,7 +544,7 @@ function drawBoard(fen, lastUci, options, theirTurn) {
     for (let x = 0; x < 8; x++) {
       const file = flipped ? 7 - x : x;
       const rank = flipped ? y : 7 - y;
-      const square = `${"abcdefgh"[file]}${rank + 1}`;
+      const square = `${FILES[file]}${rank + 1}`;
       const cell = el("div", { class: `square ${(file + rank) % 2 ? "light" : "dark"}` });
       if (last.includes(square)) cell.classList.add("last");
       // Clicking where a move lands plays it: the likeliest, if several land there.
@@ -520,7 +561,7 @@ function drawBoard(fen, lastUci, options, theirTurn) {
         cell.append(el("span", { class: `piece ${white ? "w" : "b"}`, text: GLYPHS[piece.toLowerCase()],
           "aria-label": `${white ? "white" : "black"} ${piece.toLowerCase()} on ${square}` }));
       }
-      if (y === 7) cell.append(el("span", { class: "coord file", text: "abcdefgh"[file] }));
+      if (y === 7) cell.append(el("span", { class: "coord file", text: FILES[file] }));
       if (x === 0) cell.append(el("span", { class: "coord rank", text: String(rank + 1) }));
       board.append(cell);
     }
@@ -546,7 +587,7 @@ function drawArrows(options, theirTurn, flipped) {
   defs.append(marker);
   svg.append(defs);
   for (const option of options) {
-    if (!option.uci || option.probability < 0.05) continue;
+    if (!option.uci || option.probability < MIN_ARROW) continue;
     const [x1, y1] = squareXY(option.uci.slice(0, 2), flipped);
     const [x2, y2] = squareXY(option.uci.slice(2, 4), flipped);
     const dx = x2 - x1, dy = y2 - y1;
@@ -602,8 +643,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if (location.hash === "#how-it-works") $("intro").showModal();
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
+  // ← goes back a move, unless the reader is typing, or reading About or How it works over the board.
   document.addEventListener("keydown", (event) => {
-    if (!page.report || $("report").hidden || (event.target instanceof Element && event.target.closest("input, select, textarea"))) return;
+    if (!page.report || $("report").hidden || document.querySelector("dialog[open]")) return;
+    if (event.target instanceof Element && event.target.closest("input, select, textarea")) return;
     if (event.key === "ArrowLeft") back();
   });
 

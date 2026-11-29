@@ -31,6 +31,9 @@ from chessscout.services.report_jobs import DONE, Job, QueueFull, ReportJobs
 
 STATIC = Path(__file__).parent / "static"
 
+# When a full queue tells callers to try again, in seconds: about two reports' time.
+RETRY_AFTER = 120
+
 
 def _time(seconds: Optional[float]) -> Optional[str]:
     return None if seconds is None else datetime.fromtimestamp(seconds, timezone.utc).isoformat()
@@ -78,7 +81,7 @@ def create_app(jobs: ReportJobs, run_worker: bool = True) -> FastAPI:
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from None
         except QueueFull as error:
-            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "120"}) from None
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": str(RETRY_AFTER)}) from None
         response.status_code = 200 if job.state == DONE else 202
         return job_status(job, jobs.place(job))
 

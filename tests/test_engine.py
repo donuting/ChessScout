@@ -1,6 +1,7 @@
 """ingest.engine: evaluating positions, with a fake engine so Stockfish isn't needed (one test uses it if it's there)."""
 import json
 import threading
+from contextlib import closing
 
 import chess
 import chess.engine
@@ -83,8 +84,9 @@ def test_evaluate_cached_only_asks_for_new_positions(tmp_path):
     first = {"a": board("e4", "d5", "exd5"), "b": board("e4"), "c": board("e4")}
     assert engine.evaluate_cached(first, "fake", 500, 1, str(tmp_path), open_fake) == {"a": 10, "b": 0, "c": 0}
     assert len(engines[0].analysed) == 2  # b and c are the same position
-    saved = json.loads((tmp_path / "engine_500.json").read_text())
-    assert saved[first["a"].fen()] == 10
+    with closing(engine.open_cache(str(tmp_path), 500)) as cache:
+        saved = dict(cache.execute("SELECT fen, centipawns FROM evaluations"))
+    assert saved[first["a"].fen()] == 10 and len(saved) == 2
 
     again = engine.evaluate_cached({"a": first["a"], "d": board("d4")}, "fake", 500, 1, str(tmp_path), open_fake)
     assert again == {"a": 10, "d": 0}
@@ -92,6 +94,39 @@ def test_evaluate_cached_only_asks_for_new_positions(tmp_path):
     # Nothing new: no engine is started at all.
     engine.evaluate_cached({"d": board("d4")}, "fake", 500, 1, str(tmp_path), open_fake)
     assert len(engines) == 2
+
+
+def test_a_new_cache_starts_with_the_evaluations_saved_as_json(tmp_path):
+    old = board("e4", "d5", "exd5")
+    (tmp_path / "engine_500.json").write_text(json.dumps({old.fen(): 123}))
+
+    def no_engine(path):
+        raise AssertionError("the saved evaluation should be used")
+
+    assert engine.evaluate_cached({"a": old}, "fake", 500, 1, str(tmp_path), no_engine) == {"a": 123}
+
+
+def test_without_a_cache_nothing_is_saved(tmp_path):
+    assert engine.evaluate_cached({"a": board("e4")}, "fake", 500, 1, None, lambda path: FakeEngine()) == {"a": 0}
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_many_positions_are_looked_up_in_pieces(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, "_LOOKUP_SIZE", 7)
+    boards = {}
+    for move in board().legal_moves:  # 20 first moves, then each of Black's 20 replies
+        after = board()
+        after.push(move)
+        for reply in after.legal_moves:
+            position = after.copy()
+            position.push(reply)
+            boards[f"{move}{reply}"] = position
+    first = engine.evaluate_cached(boards, "fake", 500, 2, str(tmp_path), lambda path: FakeEngine())
+
+    def no_engine(path):
+        raise AssertionError("every position is saved already")
+
+    assert engine.evaluate_cached({**boards, **boards}, "fake", 500, 2, str(tmp_path), no_engine) == first
 
 
 def test_with_the_real_engine_if_there_is_one():
