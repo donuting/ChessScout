@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import dataclasses
 import math
-import os
 import time
 from collections import Counter
 from pathlib import Path
@@ -57,9 +56,9 @@ RANGE_GAMES = 10
 # How many standard deviations of the mean either side of it a 95% range spans (a normal approximation).
 Z_95 = 1.96
 
-# How many engines evaluate positions side by side: one per core, up to 2, so a small server
-# isn't swamped. Each uses one thread.
-ENGINE_WORKERS = max(1, min(2, os.cpu_count() or 1))
+# How many engines evaluate positions side by side. One, with one thread: the demo runs on a free
+# 1 GB server, where a second engine only pushed memory into swap.
+ENGINE_WORKERS = 1
 
 COLOURS = {"white": chess.WHITE, "black": chess.BLACK}
 

@@ -212,6 +212,7 @@ async function scout(username, speeds) {
   if (DEMO) return showDemoReport(username);
   const current = newRequest();
   showOnly("progress");
+  $("try").hidden = true;
   $("go").disabled = true;
   $("progress-title").textContent = `Scouting ${username}…`;
   page.startedAt = Date.now();
@@ -285,6 +286,17 @@ function setUpDemo() {
     const button = el("button", { type: "button", text: player.username, onclick: () => showDemoReport(player.username) });
     $(player === mine ? "demo-featured" : "demo-players").append(el("li", {}, button));
   }
+}
+
+// With the API, a player to try first, whose report is quick to make. It goes once any scout starts.
+function setUpTry() {
+  const button = document.querySelector("#try button");
+  $("try").hidden = false;
+  button.addEventListener("click", () => {
+    $("username").value = button.dataset.username;
+    $("speeds").value = "";
+    scout(button.dataset.username, "");
+  });
 }
 
 function stopPolling() {
@@ -606,6 +618,7 @@ function drawArrows(options, theirTurn, flipped) {
 
 document.addEventListener("DOMContentLoaded", () => {
   if (DEMO) setUpDemo();
+  else setUpTry();
   $("scout").addEventListener("submit", (event) => {
     event.preventDefault();
     const username = $("username").value.trim();
