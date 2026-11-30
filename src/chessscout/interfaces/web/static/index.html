@@ -28,7 +28,7 @@
             <line x1="34.5" y1="27.5" x2="46" y2="39"/>
           </g>
         </svg>ChessScout</h1>
-      <p>An insightful tool to analyze a chess player's favourite moves (and weaknesses). Made by a chess lover.</p>
+      <p>An insightful tool to analyze a chess player's favourite moves and weaknesses. Made by a chess lover.</p>
     </div>
     <form id="scout" class="ask" autocomplete="off">
       <label class="field">
@@ -53,11 +53,16 @@
 
   <main>
 
+    <section id="try" class="panel demo" hidden>
+      <p>New here? Try <button type="button" data-username="polnocks">polnocks</button>, with only a few hundred games. It's one of my accounts!</p>
+    </section>
+
     <section id="demo" class="panel demo" hidden>
       <p><b>This is a static demo.</b> Its reports were built ahead of time, on these players:</p>
       <ul id="demo-players" class="demo-players"></ul>
       <p id="demo-mine" data-username="Halaow11">If you want to see my chess games being analyzed, click on the username below.</p>
       <ul id="demo-featured" class="demo-players"></ul>
+      <p>If you want to try the real site, you can at <a href="https://chessscout.duckdns.org/">https://chessscout.duckdns.org/</a>.</p>
     </section>
 
 
@@ -70,7 +75,7 @@
         <li data-stage="evaluate">Evaluating their positions after the opening</li>
         <li data-stage="report">Building the report</li>
       </ol>
-      <p class="muted"><span id="elapsed">0</span> s so far. Usually under a minute.</p>
+      <p class="muted"><span id="elapsed">0</span> s so far. It runs on a free server, so this may take a few minutes.</p>
     </section>
 
     <section id="problem" class="panel problem" hidden role="alert"></section>
