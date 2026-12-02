@@ -164,6 +164,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .about-table td + td, .about-table th + th { text-align: right; white-space: nowrap; }
 .problem { border-color: var(--weak); color: var(--weak); }
 .demo p { margin: 0.25rem 0; }
+.demo-results { margin: 0.25rem 0; padding-left: 1.25rem; }
+.demo-results li { margin: 0.15rem 0; }
 .demo-players { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0.5rem 0; }
 .demo-players button { font: inherit; }
 

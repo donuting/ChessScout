@@ -63,6 +63,12 @@
       <p id="demo-mine" data-username="Halaow11">If you want to see my chess games being analyzed, click on the username below.</p>
       <ul id="demo-featured" class="demo-players"></ul>
       <p>If you want to try the real site, you can at <a href="https://chessscout.duckdns.org/">https://chessscout.duckdns.org/</a>.</p>
+      <p>If you're interested in how this compares to Maia-2, a much more advanced move predictor trained on far more games, check it out <a href="https://github.com/donuting/ChessScout/blob/main/docs/writeup.md#comparing-with-maia-2">here</a>. In short, on the same players' later games:</p>
+      <ul class="demo-results">
+        <li>In the opening (each side's first 10 moves), ChessScout's model, fine-tuned on each player, names the move they played <b>64.6%</b> of the time, and Maia-2 <b>63.2%</b>.</li>
+        <li>A blend of the two does better than either, at <b>66.6%</b>.</li>
+        <li>Past the opening, Maia-2 is far ahead, at 51% against 27%: ChessScout's network only learned openings.</li>
+      </ul>
     </section>
 
 
