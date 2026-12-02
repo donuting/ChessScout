@@ -146,8 +146,10 @@ def player_examples(games: Iterable[Game], player: str, max_plies: int = MAX_PLI
         color = colour_of(game, player)
         if color is None:
             continue
-        rating = game.white_rating if color == chess.WHITE else game.black_rating
-        context = Context(player=player, rating=rating, time_control=game.time_control, played_at=game.played_at)
+        rating, opponent = ((game.white_rating, game.black_rating) if color == chess.WHITE
+                            else (game.black_rating, game.white_rating))
+        context = Context(player=player, rating=rating, time_control=game.time_control, played_at=game.played_at,
+                          opponent_rating=opponent, increment=game.increment)
         board = chess.Board()
         seen = {position_hash(board)}
         for ply, move in enumerate(game.moves[:max_plies]):

@@ -65,6 +65,12 @@ def test_examples_are_the_moves_the_player_chose():
     assert (black[0].situation.context.rating, black[0].situation.context.time_control) == (1700, 180)
 
 
+def test_examples_know_the_opponents_rating():
+    white, black = player_examples([GAME], "alice"), player_examples([GAME], "bob")
+    assert (white[0].situation.context.rating, white[0].situation.context.opponent_rating) == (1500, 1700)
+    assert (black[0].situation.context.rating, black[0].situation.context.opponent_rating) == (1700, 1500)
+
+
 def test_examples_skip_other_players_games_and_respect_the_ply_limit():
     assert player_examples([GAME], "carol") == []
     assert [e.move for e in player_examples([GAME], "alice", max_plies=3)] == ["e4", "Nf3"]

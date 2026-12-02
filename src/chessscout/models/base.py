@@ -19,8 +19,10 @@ class Context:
     """Who is to move, and in what kind of game. Anything unknown is None."""
     player: Optional[str] = None
     rating: Optional[int] = None
-    time_control: Optional[int] = None
+    time_control: Optional[int] = None  # starting time per player, in seconds
     played_at: Optional[datetime] = None
+    opponent_rating: Optional[int] = None
+    increment: Optional[int] = None  # seconds added per move
 
 
 @dataclass(frozen=True)

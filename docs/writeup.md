@@ -13,6 +13,7 @@ Two things pushed it further. The first was [Maia](https://maiachess.com), a neu
 So I rebuilt the explorer in phases, each measured before the next began. Where it ended up:
 
 - **A model that predicts one player's moves.** A small neural network learns how people play from 12 million positions. It is then fine-tuned on one player's own games in about 20 seconds on a CPU. On held-out later games of 45 players, it names the move they actually played **64.6%** of the time in the first 20 plies (half-moves). Counting which moves are popular gets **30.5%**.
+- **Checked against Maia-2.** On the same moves, the personalised model matches Maia-2, a network trained on far more games, and a blend of the two beats both by 2 to 3.5 points. Past the opening, Maia-2 is far ahead, as the network never learned that part of the game.
 - **Every gain is measured against a baseline, on data the model never saw.** Each player's games are split by date, so nothing learns from the future. Each comparison gets a 95% range from resampling players.
 - **A product around it.** A command-line report, an API that builds reports in the background, a web page to walk through them on a board, and a static demo.
 - **Reports that explain themselves.** Stockfish evaluates each game's position after moves 12 and 30. So a report says not just that a player does badly in a line, but whether the opening leaves them worse off or they lose the points later. It also shows where in the game their points come from.
@@ -24,6 +25,10 @@ So I rebuilt the explorer in phases, each measured before the next began. Where 
 | The player's own history, backed off to popularity | 45.7% | 2.05 |
 | The player's history, backed off to the network | 59.7% | 1.36 |
 | **The player's history, backed off to the network fine-tuned on them** | **64.6%** | **1.18** |
+| The player's history, backed off to Maia-2, for comparison | 63.2% | 1.18 |
+| The player's history, backed off to a blend of the fine-tuned network and Maia-2 | 66.6% | 1.05 |
+
+The last two rows are from [Comparing with Maia-2](#comparing-with-maia-2). The blend isn't in the scouting report yet.
 
 Top-1 is how often the predictor's first choice was the move played. Log loss is the average of −ln(probability given to the move played). Lower is better, and it punishes being confidently wrong, which matters when the probabilities are shown to a reader.
 
@@ -78,6 +83,30 @@ The network knows how people play, but not how *this* player plays. Following Mc
 - **A learning curve** cut each player's history to 0, 10, 25, 50, 100 and 200 games. Fine-tuning helps from 10 games on. With **50 games** it matches the untuned network with all of a player's games, about a seventh of the data. That matters for a scout, as the opponent you know least about is the one you most need to read.
 - **Calibration.** A scout shows probabilities, so they have to mean what they say. Sorting predictions into bins, the first choice's stated probability is off from how often it was played by about **2 points** on average. The combined predictor is slightly overconfident: it says 65% for moves played about 61% of the time.
 
+## Comparing with Maia-2
+
+Borrowing Maia's design invites the obvious question: how does this compare with Maia itself? The numbers in the papers can't answer it. They score every move of the game after the first 10 plies, where these score the first 20 plies, where players repeat themselves most. So I ran [Maia-2](https://github.com/CSSLab/maia2) (Tang et al., NeurIPS 2024, MIT licence) on exactly the same moves, as one more predictor behind the same interface. It is given both players' ratings, and its blitz or rapid model by the game's speed. Maia-2 learned from far more games than this network's one morning. It isn't fine-tuned here, as its released code doesn't document how.
+
+**In the opening, plies 1 to 20:**
+
+- **Alone, the two networks are level.** On the validation moves, Maia-2 gets 42.9% and this network 44.2%. The 95% range for the difference crosses zero. Maia-2 is weak in the first five moves (34% against 46%) and strong in moves 6 to 10 (52% against 43%).
+- **Behind the player's history, Maia-2 is better than the untuned network**, by 4.0 points (+3.3 to +4.6).
+- **Fine-tuning closes that gap.** On the test moves, history backed off to the fine-tuned network gets 64.6%, and history backed off to Maia-2 63.2%: +1.4 points for the fine-tuned network (+0.1 to +2.8), with equal log loss. On validation, the two were level.
+
+**A blend beats both.** The two networks are good at different moves, so I mixed their probabilities: each move's probability is the geometric mean of the two networks' (scaled to add up to 1), behind the player's history. The weight, the way of mixing and the history's strength were chosen on validation, out of 24 settings. Mixing equally was clearly best. On the test moves, scored once:
+
+| Prior behind the player's history, 31,554 test moves | Top-1 | Top-3 | Log loss |
+| --- | --- | --- | --- |
+| Maia-2 | 63.2% | 85.0% | 1.18 |
+| The fine-tuned network | 64.6% | 85.0% | 1.18 |
+| **A blend of the two** | **66.6%** | **87.9%** | **1.05** |
+
+The blend gains **+2.0 points** over the fine-tuned network (+1.5 to +2.6) and **+3.5** over Maia-2 (+2.6 to +4.4), and has a lower log loss than either by 0.13. On validation it gained 2.4 and 3.0 points, so the choice of settings didn't overfit. It gains in every rating band, and most in moves 6 to 10: 57.3% against 53.1% and 53.7%.
+
+**Past the opening, Maia-2 is far ahead.** Scored like the Maia papers, on plies 11 to 60 of the validation games, Maia-2 gets **51.2%**, in line with what the Maia papers report. This network gets 27.4%. From move 11 on, it falls to 23%, as it never saw a position past ply 20. The player's history doesn't help there either: it had seen the position before only 3% of the time. So the 64.6% above says how predictable players are in their openings, not that a small network beats Maia.
+
+`chessscout compare-maia` reruns all of it (see [evaluation/README.md](../evaluation/README.md#comparing-with-maia-2)).
+
 ## From a model to a product
 
 The report needs only the 350 KB network and the Lichess API, so it ships inside the package.
@@ -109,6 +138,7 @@ The web side is kept small on purpose. A report takes about a minute, so the API
 ## What's borrowed
 
 - The idea of fine-tuning a move-prediction network per player comes from McIlroy-Young, Sen, Kleinberg and Anderson (KDD 2022). The network's design follows Maia's, at half its width (32 channels against 64) and two thirds of its depth (4 blocks against 6).
+- [Maia-2](https://github.com/CSSLab/maia2) (Tang et al., NeurIPS 2024, MIT licence) is used as an outside benchmark and as half of the blend. Its weights aren't in the repository.
 - The win-chance curve is Lichess's. Opening names come from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
 - python-chess handles the rules, PyTorch the training, and Stockfish the evaluations.
 
@@ -116,5 +146,5 @@ The web side is kept small on purpose. A report takes about a minute, so the API
 
 - **One morning of population data.** The network learned from 8 hours of one day, which over-represents some time zones. More months of games would likely help: its gains hadn't levelled off.
 - **Small samples per line.** With 500 games, most lines have too few games for a clear verdict. Doubling to 1,000 took the demo from 1 clear weak spot to 8 weak and 26 strong spots. 22 of those 34 now say why. The live server stays at 500 games to keep a first report near a minute.
-- **The opening only, for prediction.** The network predicts the first 20 plies. The phase split looks at the whole game, but only at three points in it.
+- **The opening only, for prediction.** The network predicts the first 20 plies. Past them, Maia-2 predicts about twice as well. The phase split looks at the whole game, but only at three points in it.
 - **Next steps:** temperature scaling to fix the slight overconfidence; more population data; and a short written summary per player, generated from the report's numbers.

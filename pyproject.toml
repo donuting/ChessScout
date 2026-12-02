@@ -32,6 +32,10 @@ ml = [
     "torch>=2.2",
     "numpy>=1.26",
 ]
+# For comparing with Maia-2 (chessscout compare-maia). It pins PyTorch 2.8, so it may need an environment of its own.
+maia = [
+    "maia2>=0.11,<0.12",
+]
 
 [project.scripts]
 chessscout = "chessscout.interfaces.cli.app:main"
