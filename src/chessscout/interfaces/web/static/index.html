@@ -58,17 +58,12 @@
     </section>
 
     <section id="demo" class="panel demo" hidden>
-      <p><b>This is a static demo.</b> Its reports were built ahead of time, on these players:</p>
+      <h2>Welcome to ChessScout</h2>
+      <p>It explores personalised chess move prediction, by fine-tuning a model to learn how one player plays. It started as a passion project, from my love of chess, and works on almost any player on <a href="https://lichess.org/">Lichess</a>.</p>
+      <h2>About this demo</h2>
+      <p>This is a static demo of ChessScout. To try the full application, visit the <a href="https://chessscout.duckdns.org/">live ChessScout site</a>. Its analyses were made ahead of time, from the games of the six players below. I also compared ChessScout with Maia-2, a more advanced move predictor trained on far more games. <a href="#maia-2" id="maia-link">See how they compare</a>.</p>
       <ul id="demo-players" class="demo-players"></ul>
-      <p id="demo-mine" data-username="Halaow11">If you want to see my chess games being analyzed, click on the username below.</p>
-      <ul id="demo-featured" class="demo-players"></ul>
-      <p>If you want to try the real site, you can at <a href="https://chessscout.duckdns.org/">https://chessscout.duckdns.org/</a>.</p>
-      <p>If you're interested in how this compares to Maia-2, a much more advanced move predictor trained on far more games, check it out <a href="https://github.com/donuting/ChessScout/blob/main/docs/writeup.md#comparing-with-maia-2">here</a>. In short, on the same players' later games:</p>
-      <ul class="demo-results">
-        <li>In the opening (each side's first 10 moves), ChessScout's model, fine-tuned on each player, names the move they played <b>64.6%</b> of the time, and Maia-2 <b>63.2%</b>.</li>
-        <li>A blend of the two does better than either, at <b>66.6%</b>.</li>
-        <li>Past the opening, Maia-2 is far ahead, at 51% against 27%: ChessScout's network only learned openings.</li>
-      </ul>
+      <p id="demo-mine" data-username="Halaow11">If you want to check out games that I've played, click <span id="demo-featured" class="demo-featured"></span>.</p>
     </section>
 
 
@@ -281,6 +276,29 @@
           </ul>
         </div>
       </div>
+    </dialog>
+
+    <dialog id="maia" class="modal maia" aria-labelledby="maia-title">
+      <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
+      <h2 id="maia-title">ChessScout compared with Maia-2</h2>
+      <p>Maia-2 is a move-prediction model trained on a far larger collection of Lichess games. On the later games of the 45 players ChessScout is tested on, I compared how often each model predicted the move the player actually made. Both models were also given the player's own history of moves.</p>
+      <h3>Move prediction accuracy</h3>
+      <div class="about-table"><table>
+        <thead><tr><th>Model</th><th>Opening</th><th>Beyond the opening</th></tr></thead>
+        <tbody>
+          <tr><td>ChessScout, fine-tuned on each player</td><td>64.6%</td><td>31%</td></tr>
+          <tr><td>Maia-2</td><td>63.2%</td><td>52%</td></tr>
+          <tr><td>The two combined</td><td><b>66.6%</b></td><td>—</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">The opening is each side's first 10 moves, scored on the test games. Beyond the opening is moves 6 to 30, scored on the validation games.</p>
+      <h3>Key findings</h3>
+      <ul>
+        <li><b>In the opening,</b> ChessScout was slightly ahead of Maia-2, predicting the move played 64.6% of the time against 63.2%.</li>
+        <li><b>Combining the two</b> raised it to 66.6%, better than either alone.</li>
+        <li><b>Beyond the opening,</b> Maia-2 was far ahead, at 52% against 31%. ChessScout's network was only trained on openings, so it hasn't learned to predict later positions.</li>
+      </ul>
+      <p>These results show both what fine-tuning on one player can do, and the limits of the current approach.</p>
     </dialog>
 
     <dialog id="intro" class="modal intro" aria-labelledby="intro-title">

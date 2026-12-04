@@ -284,7 +284,8 @@ function setUpDemo() {
   $("demo-mine").hidden = !mine;
   for (const player of DEMO.players) {
     const button = el("button", { type: "button", text: player.username, onclick: () => showDemoReport(player.username) });
-    $(player === mine ? "demo-featured" : "demo-players").append(el("li", {}, button));
+    if (player === mine) $("demo-featured").append(button);
+    else $("demo-players").append(el("li", {}, button));
   }
 }
 
@@ -627,9 +628,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tabs button").forEach((tab) => {
     tab.addEventListener("click", () => setColour(tab.dataset.colour));
   });
-  // "About" and "How it works" open on top of the page. Esc, the ×, or a click outside closes them.
-  // #about or #how-it-works in the address opens one straight away.
-  for (const [link, id] of [["about-link", "about"], ["how-link", "intro"]]) {
+  // "About", "How it works" and the demo's Maia-2 comparison open on top of the page. Esc, the ×,
+  // or a click outside closes them. #about, #how-it-works or #maia-2 in the address opens one straight away.
+  for (const [link, id] of [["about-link", "about"], ["how-link", "intro"], ["maia-link", "maia"]]) {
     const dialog = $(id);
     $(link).addEventListener("click", (event) => {
       event.preventDefault();
@@ -654,6 +655,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   if (location.hash === "#about") $("about").showModal();
   if (location.hash === "#how-it-works") $("intro").showModal();
+  if (location.hash === "#maia-2" && DEMO) $("maia").showModal();
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
   // ← goes back a move, unless the reader is typing, or reading About or How it works over the board.
