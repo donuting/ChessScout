@@ -10,8 +10,8 @@ show the players it was built with.
 `scout` runs `chessscout scout` on each player, so it needs the `ml` extra, and Stockfish to
 evaluate positions, and takes a few minutes each. It saves the reports in demo/reports/, with the date each was made in
 demo/reports/index.json; they're committed, so the site can be built anywhere. `build` needs
-only Python: it copies the page from src/chessscout/interfaces/web/static/, the reports next to
-it, and tells the page which players it has. The "Static demo" workflow runs it on every push
+only Python: it copies the pages from src/chessscout/interfaces/web/static/, the reports next to
+them, and tells the Home page which players it has. The "Static demo" workflow runs it on every push
 to main and publishes the result to GitHub Pages.
 """
 from __future__ import annotations
@@ -86,6 +86,10 @@ def build(out: Path, reports: Path = REPORTS, static: Path = STATIC) -> list[str
     settings = json.dumps({"players": players}).replace("</", "<\\/")
     page = page.replace(SCRIPT_TAG, f"<script>window.CHESSSCOUT_DEMO = {settings};</script>\n  {SCRIPT_TAG}")
     (out / "index.html").write_text(page, encoding="utf-8")
+    # The other pages (the write-up) need no settings: they're copied next to it as they are.
+    for other in sorted(static.glob("*.html")):
+        if other.name != "index.html":
+            shutil.copy2(other, out / other.name)
     # GitHub Pages would otherwise run the site through Jekyll.
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [player["username"] for player in players]

@@ -10,7 +10,7 @@ Building a report takes about a minute, so asking for one and getting it are sep
   queue, and the report itself when done. 404 if it was never asked for (or has been dropped).
 - GET /api/health: whether the server is up, and how many reports are waiting.
 - GET /: the page that asks for a report and shows it (static/), served from the same app so it
-  needs no separate web server.
+  needs no separate web server. GET /research.html: the write-up, with its figures.
 
 Both report routes take ?speeds=blitz,rapid, for example; by default every speed but
 correspondence. Times are in UTC, as ISO 8601.
@@ -69,6 +69,10 @@ def create_app(jobs: ReportJobs, run_worker: bool = True) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/research.html", include_in_schema=False)
+    def research() -> FileResponse:
+        return FileResponse(STATIC / "research.html")
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

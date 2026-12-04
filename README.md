@@ -8,6 +8,10 @@ It's also an opponent scout: enter a Lichess username, and see what that player 
 
 **The write-up:** [docs/writeup.md](docs/writeup.md) tells the whole story in one place: how the evaluation is kept honest, the baselines, the network, fine-tuning per player, and the product, with every result measured.
 
+| Home | A scouting report | The write-up |
+|---|---|---|
+| [![The Home page: a username box, and a board with Fins's likeliest first moves](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Fins's report as White: headline numbers, where their points go, the board and their likely moves](docs/screenshots/report.png)](docs/screenshots/report.png) | [![The Research page: the write-up with its contents and headline results](docs/screenshots/research.png)](docs/screenshots/research.png) |
+
 ## Features
 
 - **Built from real games, organised by position.** Different move orders that reach the same position (`1. d4 Nf6 2. c4` and `1. c4 Nf6 2. d4`) are treated as one position, so its statistics combine every game that got there.
@@ -23,8 +27,8 @@ It's also an opponent scout: enter a Lichess username, and see what that player 
 You need Python 3.10 or newer.
 
 ```
-git clone https://github.com/donuting/ChessOpeningAnalyzer.git
-cd ChessOpeningAnalyzer
+git clone https://github.com/donuting/ChessScout.git
+cd ChessScout
 pip install .
 chessscout
 ```

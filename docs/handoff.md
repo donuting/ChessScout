@@ -34,8 +34,8 @@ ChessScout is becoming an **opponent scout**: enter a Lichess username, and see 
 ## Getting set up
 
 ```
-git clone https://github.com/donuting/ChessOpeningAnalyzer
-cd ChessOpeningAnalyzer
+git clone https://github.com/donuting/ChessScout
+cd ChessScout
 python -m venv .venv
 .venv\Scripts\activate          # Windows; on Linux or macOS: source .venv/bin/activate
 pip install -e ".[dev,ml]" --extra-index-url https://download.pytorch.org/whl/cpu
