@@ -164,6 +164,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .about-table td + td, .about-table th + th { text-align: right; white-space: nowrap; }
 .problem { border-color: var(--weak); color: var(--weak); }
 .demo p { margin: 0.25rem 0; }
+.demo h2 { margin: 0.75rem 0 0.25rem; font-size: 1.05rem; }
+.demo h2:first-child { margin-top: 0; }
+.demo-featured button { font: inherit; }
+.maia { line-height: 1.55; }
+.maia h3 { font-size: 1.05rem; margin: 18px 0 6px; }
+.maia ul { padding-left: 1.25rem; }
+.maia li { margin: 4px 0; }
 .demo-players { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0.5rem 0; }
 .demo-players button { font: inherit; }
 

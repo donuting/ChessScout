@@ -309,6 +309,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                            "(default: --network-strength only)")
     tune.add_argument("--out", help="Where to save the results "
                                     "(default: evaluation/fine_tune_validation.json, or _test.json)")
+    maia = commands.add_parser("compare-maia",
+                               help="Score Maia-2 beside the network and the fine-tuned network, and blends of them "
+                                    "(needs the maia extra).")
+    _add_scoring_arguments(maia)
+    maia.set_defaults(run=compare_maia, network=scouting.BUNDLED_NETWORK)
+    maia.add_argument("--span", choices=("opening", "late"), default="opening",
+                      help="opening: plies 1-20, as the other evaluations; late: plies 11-60, skipping the first "
+                           "10 as the Maia papers do (default: %(default)s)")
+    maia.add_argument("--blends", default="",
+                      help="Blends of Maia-2 and the fine-tuned network to score, as weight on Maia-2 and "
+                           "geometric or linear, e.g. 0.5:geometric,0.25:linear (default: none)")
+    maia.add_argument("--strengths", default=",".join(f"{s:g}" for s in (0.5, 1, 2)),
+                      help="How many games' worth each prior weighs against a player's own history, separated by "
+                           "commas (default: %(default)s)")
+    maia.add_argument("--models", default="data/maia2_models",
+                      help="Where Maia-2's weights are kept, downloaded the first time (default: %(default)s)")
+    maia.add_argument("--out", help="Where to save the results (default: evaluation/maia2_<span>_<moves>.json)")
     scout_parser = commands.add_parser("scout", help="Scout a Lichess player: what they'll likely play, and where "
                                                      "they do badly (needs the ml extra).")
     scout_parser.set_defaults(run=scout)
@@ -698,6 +715,87 @@ def fine_tune(args: argparse.Namespace) -> int:
                     "tuned_strengths": strengths, "batch_size": args.batch_size, "left_out": [player.pick.name for player in dropped],
                     "best": best, "best_against_" + base: against_base})
     _save_json(args.out or f"evaluation/fine_tune_{which}.json", summary)
+    return 0
+
+
+def _parse_blends(text: str) -> list:
+    """Return the blends in --blends. Raise ValueError if any is malformed."""
+    from chessscout.services.maia_comparison import BLEND_MODES, BlendSetting
+    blends = []
+    for part in filter(None, (p.strip() for p in text.split(","))):
+        weight, _, mode = part.partition(":")
+        setting = BlendSetting(float(weight), mode or "geometric")
+        if not 0 <= setting.weight <= 1 or setting.mode not in BLEND_MODES:
+            raise ValueError(part)
+        blends.append(setting)
+    return blends
+
+
+def compare_maia(args: argparse.Namespace) -> int:
+    """Score Maia-2 beside ChessScout's networks, print the results and save them. Return the exit status."""
+    try:
+        _require_table(args.population)
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+    try:
+        from chessscout.services import fine_tuning, maia_comparison
+        maia_comparison.require_maia2()
+    except ImportError:
+        print('Comparing with Maia-2 needs PyTorch and the maia2 package: pip install -e ".[ml,maia]"',
+              file=sys.stderr)
+        return 1
+    try:
+        blends = _parse_blends(args.blends)
+        strengths = [float(s) for s in args.strengths.split(",")]
+        if not strengths or any(s <= 0 for s in strengths):
+            raise ValueError
+    except ValueError:
+        print("--blends must be weights from 0 to 1, each with :geometric or :linear if wanted, and --strengths "
+              "positive numbers, each separated by commas", file=sys.stderr)
+        return 1
+    try:
+        net = fine_tuning.load_network(args.network)
+        data = _players_data(args)
+    except NETWORK_ERRORS as error:
+        print(f"Could not load the network: {error}", file=sys.stderr)
+        return 1
+    except _CommandError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    which = "validation" if args.validation else "test"
+    with open_population(args.population) as counts:
+        kept, dropped = _after_population(data, counts.latest_played_at(), which)
+    if not kept:
+        print("No players to score.", file=sys.stderr)
+        return 1
+    span = maia_comparison.SPANS[args.span]
+    maia = maia_comparison.load_maia(args.models)
+    print(f"Scoring {len(kept)} players' {which} moves, plies {span.first_ply + 1}-{span.max_plies}...")
+    results = maia_comparison.score_against_maia(kept, net, maia, span, for_test=not args.validation, blends=blends,
+                                                 strengths=strengths, on_player=lambda d: print(f"  {d.pick.name}"))
+
+    summary = evaluation_report.summary(results)
+    print()
+    print(format_scores_table(f"All {summary['moves']:,} {which} moves of {summary['players']} players", summary["overall"]))
+    for title, groups in (("Stage", summary["by_stage"]), ("Rating band", summary["by_band"])):
+        for name, rows in groups.items():
+            print()
+            print(format_scores_table(f"{title}: {name}", rows))
+    names = summary["overall"]
+    pairs = [("maia-2", "network"), ("maia-2", "fine-tuned"),
+             (maia_comparison.MAIA, maia_comparison.FINE_TUNED)]
+    if maia_comparison.BEST_BLEND in names:
+        pairs += [(maia_comparison.BEST_BLEND, maia_comparison.FINE_TUNED),
+                  (maia_comparison.BEST_BLEND, maia_comparison.MAIA)]
+    comparisons = {f"{better} against {base}": _compare(results, better, base, f"{better}, against {base}")
+                   for better, base in pairs if better in names and base in names}
+    summary.update({"moves_scored": which, "span": vars(span), "network": args.network,
+                    "fine_tuning": vars(fine_tuning.TUNED), "blends": [vars(b) for b in blends],
+                    "strengths": strengths, "left_out": [player.pick.name for player in dropped],
+                    "comparisons": comparisons})
+    _save_json(args.out or f"evaluation/maia2_{span.name}_{which}.json", summary)
     return 0
 
 
