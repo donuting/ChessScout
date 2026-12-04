@@ -1,5 +1,6 @@
 """interfaces.web.api: the scouting API, with a stand-in for building reports. Skipped without FastAPI."""
 import importlib.util
+import re
 import threading
 
 import pytest
@@ -42,6 +43,17 @@ def test_the_page_is_served(setup):
     assert script.status_code == 200 and "/api/reports/" in script.text
     assert client.get("/static/style.css").status_code == 200
     assert client.get("/static/missing.js").status_code == 404
+
+
+def test_the_research_page_is_served_and_links_back(setup):
+    client, _, _ = setup
+    page = client.get("/research.html")
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert 'href="static/style.css"' in page.text and 'href="./"' in page.text
+    # Every link to a section of the write-up has its section.
+    for anchor in re.findall(r'href="#([^"]+)"', page.text):
+        assert f'id="{anchor}"' in page.text, anchor
+    assert 'href="research.html"' in client.get("/").text
 
 
 def test_the_report_gives_the_page_each_position(setup):

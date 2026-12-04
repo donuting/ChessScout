@@ -34,6 +34,8 @@ def test_the_site_has_the_page_its_files_and_each_report(tmp_path):
     assert (out / "static" / "app.js").exists() and (out / "static" / "style.css").exists()
     assert json.loads((out / "reports" / "drnykterstein.json").read_text(encoding="utf-8")) == {"username": "DrNykterstein"}
     assert (out / ".nojekyll").exists()
+    # The write-up sits next to the Home page, where its links (./, static/) expect it.
+    assert (out / "research.html").read_text(encoding="utf-8") == (site.STATIC / "research.html").read_text(encoding="utf-8")
     page = (out / "index.html").read_text(encoding="utf-8")
     # The settings come before app.js, which reads them as it starts.
     assert page.index("window.CHESSSCOUT_DEMO") < page.index('src="static/app.js"')

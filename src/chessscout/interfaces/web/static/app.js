@@ -13,7 +13,8 @@ const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const FILES = "abcdefgh";
 const POLL_MS = 1500;
 const STAGES = ["queued", "download", "fine-tune", "evaluate", "report"];
-const GLYPHS = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+// Each glyph is followed by U+FE0E, which asks for the plain text form rather than an emoji.
+const GLYPHS = { k: "♚\uFE0E", q: "♛\uFE0E", r: "♜\uFE0E", b: "♝\uFE0E", n: "♞\uFE0E", p: "♟\uFE0E" };
 
 // What a report is built with (services/scouting.py). Reports say so themselves; these are for
 // reports saved before they did.
@@ -180,6 +181,22 @@ function causeText(spot, weak) {
   return ["Unclear: ", `after move ${move}, ${after}.${then}`];
 }
 
+// A headline number on a card: a label, the value, and a line under it.
+function kpi(label, value, note = "", tone = "") {
+  const card = el("div", { class: "card kpi" },
+    el("span", { class: "kpi-label", text: label }),
+    el("span", { class: `kpi-value ${tone}`.trim(), text: value }));
+  if (note) card.append(el("span", { class: "kpi-note", text: note }));
+  return card;
+}
+
+// Which of the artwork colours (--art-1 to --art-6) a player gets: always the same for a name.
+function artIndex(name) {
+  let hash = 5381;
+  for (const ch of name.toLowerCase()) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0;
+  return (hash % 6) + 1;
+}
+
 function percent(x) {
   return `${Math.round(x * 100)}%`;
 }
@@ -275,18 +292,16 @@ async function showDemoReport(username) {
   }
 }
 
+// The demo can only show the players it has reports on: the gallery drops any others, and the
+// card that invites scouting anyone.
 function setUpDemo() {
   $("demo").hidden = false;
   $("speeds-field").hidden = true;
   $("username").placeholder = "a player below";
-  // The page's owner, if the demo has a report on them, gets a line of their own.
-  const mine = demoPlayer($("demo-mine").dataset.username || "");
-  $("demo-mine").hidden = !mine;
-  for (const player of DEMO.players) {
-    const button = el("button", { type: "button", text: player.username, onclick: () => showDemoReport(player.username) });
-    if (player === mine) $("demo-featured").append(button);
-    else $("demo-players").append(el("li", {}, button));
-  }
+  $("gallery-cta").hidden = true;
+  document.querySelectorAll(".players-grid [data-scout]").forEach((card) => {
+    if (!demoPlayer(card.dataset.scout)) card.closest("li").hidden = true;
+  });
 }
 
 // With the API, a player to try first, whose report is quick to make. It goes once any scout starts.
@@ -323,10 +338,35 @@ function fail(message) {
   showOnly("problem");
 }
 
+// The page is the Home page until a report is asked for; then it shows the progress, the
+// problem, or the report instead.
 function showOnly(id) {
-  for (const section of ["progress", "problem", "report"]) {
+  const leavingHome = !$("home").hidden && id !== "home";
+  for (const section of ["home", "progress", "problem", "report"]) {
     $(section).hidden = section !== id;
   }
+  // A player card is far down the Home page: start what replaces it from the top.
+  if (leavingHome) window.scrollTo(0, 0);
+  // If the focused button was just hidden, keyboard focus moves to what replaced it.
+  if (document.activeElement && document.activeElement.closest("[hidden]")) {
+    const target = $(id).querySelector("h2") || $(id);
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }
+}
+
+// Back to the Home page, with the username box ready. A report still on its way is dropped.
+function showHome() {
+  newRequest();
+  $("go").disabled = false;
+  history.replaceState(null, "", location.pathname);
+  showOnly("home");
+}
+
+function focusScout() {
+  if ($("home").hidden) showHome();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  $("username").focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- the report
@@ -335,6 +375,9 @@ function showReport(report, scouted = null) {
   page.report = report;
   page.path = [];
   $("report-title").textContent = report.username;
+  const avatar = $("report-avatar");
+  avatar.textContent = report.username.charAt(0).toUpperCase();
+  avatar.style.background = `var(--art-${artIndex(report.username)})`;
   const seconds = Object.values(report.seconds || {}).reduce((a, b) => a + b, 0);
   const speeds = report.speeds ? report.speeds.replaceAll(",", ", ") : "every speed";
   $("report-meta").textContent = `${report.games} recent games (${speeds})` +
@@ -360,21 +403,20 @@ function setColour(colour) {
   });
   const side = page.report[colour];
   const name = colourName(colour);
+  // The side's headline numbers, one card each.
   const summary = $("summary");
-  summary.replaceChildren();
-  summary.append(el("b", { text: `As ${name}: ${side.games} games` }));
-  if (side.rating) summary.append(`, rating ${side.rating}`);
+  summary.replaceChildren(kpi(`Games as ${name}`, String(side.games)));
+  if (side.rating) summary.append(kpi("Rating", String(side.rating)));
   if (side.performance) {
     const p = side.performance;
     const vs = vsExpected(p);
-    summary.append(`. Scored ${percent(p.score)} against ${percent(p.expected)} expected from the ratings`);
-    if (vs.text) summary.append(": ", el("span", { class: `vs ${vs.tone}`, text: vs.text }), " per 100 games");
-    summary.append(".");
+    summary.append(kpi("Scored", percent(p.score), `against ${percent(p.expected)} expected from the ratings`));
+    if (vs.text) summary.append(kpi("Vs expected", vs.main, `per 100 games, ${vs.range}`, vs.tone));
   }
   const after = afterOpening(side.position);
   if (after.text) {
-    summary.append(` After move ${openingMove()}, their position is worth `,
-      el("span", { class: `vs ${after.tone}`, text: after.text }), " per 100 games against a level one.");
+    summary.append(kpi(`Position after move ${openingMove()}`, after.main,
+      `per 100 games against a level one, ${after.range}`, after.tone));
   }
   showPhases(side);
   showSpots(side);
@@ -541,15 +583,7 @@ function squareXY(square, flipped) {
 
 function drawBoard(fen, lastUci, options, theirTurn) {
   const flipped = page.colour === "black";
-  const rows = fen.split(" ")[0].split("/");
-  const pieces = {};
-  rows.forEach((row, r) => {
-    let file = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) file += Number(ch);
-      else pieces[`${FILES[file++]}${8 - r}`] = ch;
-    }
-  });
+  const pieces = piecesOf(fen);
   const last = lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : [];
   const board = $("board");
   board.replaceChildren();
@@ -579,19 +613,31 @@ function drawBoard(fen, lastUci, options, theirTurn) {
       board.append(cell);
     }
   }
-  drawArrows(options, theirTurn, flipped);
+  drawArrows($("arrows"), options, theirTurn ? "--arrow-player" : "--arrow-faced", flipped);
 }
 
-// An arrow for each move offered, thicker the likelier it is.
-function drawArrows(options, theirTurn, flipped) {
-  const svg = $("arrows");
+// The pieces of a position, by square, from its FEN.
+function piecesOf(fen) {
+  const pieces = {};
+  fen.split(" ")[0].split("/").forEach((row, r) => {
+    let file = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) file += Number(ch);
+      else pieces[`${FILES[file++]}${8 - r}`] = ch;
+    }
+  });
+  return pieces;
+}
+
+// An arrow on svg for each move offered, thicker the likelier it is, in the colour named by token.
+function drawArrows(svg, options, token, flipped) {
   const ns = "http://www.w3.org/2000/svg";
   svg.replaceChildren();
-  const colour = getComputedStyle(document.documentElement)
-    .getPropertyValue(theirTurn ? "--arrow-player" : "--arrow-faced").trim();
+  const colour = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const head = `${svg.id}-head`;
   const defs = document.createElementNS(ns, "defs");
   const marker = document.createElementNS(ns, "marker");
-  for (const [k, v] of Object.entries({ id: "head", viewBox: "0 0 10 10", refX: "5", refY: "5", markerWidth: "3",
+  for (const [k, v] of Object.entries({ id: head, viewBox: "0 0 10 10", refX: "5", refY: "5", markerWidth: "3",
     markerHeight: "3", orient: "auto-start-reverse", markerUnits: "strokeWidth" })) marker.setAttribute(k, v);
   const tip = document.createElementNS(ns, "path");
   tip.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
@@ -610,16 +656,55 @@ function drawArrows(options, theirTurn, flipped) {
     const width = 0.07 + 0.16 * option.probability;
     for (const [k, v] of Object.entries({ x1: x1 + 0.5, y1: y1 + 0.5, x2: x2 + 0.5 - dx * shorten,
       y2: y2 + 0.5 - dy * shorten, stroke: colour, "stroke-width": width, "stroke-linecap": "round",
-      "marker-end": "url(#head)", opacity: String(0.45 + 0.55 * option.probability) })) line.setAttribute(k, v);
+      "marker-end": `url(#${head})`, opacity: String(0.45 + 0.55 * option.probability) })) line.setAttribute(k, v);
     svg.append(line);
   }
+}
+
+// The Home page's board: the starting position, with Fins's first moves as White, from the demo
+// report made on 26 November 2026 (the same numbers as the list under it).
+const HERO_MOVES = [
+  { move: "Nf3", uci: "g1f3", probability: 0.736 },
+  { move: "e4", uci: "e2e4", probability: 0.122 },
+  { move: "d4", uci: "d2d4", probability: 0.1 },
+];
+
+function drawHeroBoard() {
+  const board = $("hero-board");
+  const pieces = piecesOf(START_FEN);
+  board.replaceChildren();
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const square = `${FILES[x]}${8 - y}`;
+      const cell = el("div", { class: `square ${(x + 7 - y) % 2 ? "light" : "dark"}` });
+      const piece = pieces[square];
+      if (piece) {
+        const white = piece === piece.toUpperCase();
+        cell.append(el("span", { class: `piece ${white ? "w" : "b"}`, text: GLYPHS[piece.toLowerCase()], "aria-hidden": "true" }));
+      }
+      board.append(cell);
+    }
+  }
+  drawArrows($("hero-arrows"), HERO_MOVES, "--arrow-player", false);
 }
 
 // ---------------------------------------------------------------- wiring up
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Old links to the About and Maia-2 dialogs now go to the Research page.
+  if (location.hash === "#about") return location.replace("research.html");
+  if (location.hash === "#maia-2") return location.replace("research.html#maia-2");
   if (DEMO) setUpDemo();
   else setUpTry();
+  drawHeroBoard();
+  // A player card (or the Home board) opens that player's report.
+  document.querySelectorAll("[data-scout]").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("username").value = button.dataset.scout;
+      $("speeds").value = "";
+      scout(button.dataset.scout, "");
+    });
+  });
   $("scout").addEventListener("submit", (event) => {
     event.preventDefault();
     const username = $("username").value.trim();
@@ -628,15 +713,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tabs button").forEach((tab) => {
     tab.addEventListener("click", () => setColour(tab.dataset.colour));
   });
-  // "About", "How it works" and the demo's Maia-2 comparison open on top of the page. Esc, the ×,
-  // or a click outside closes them. #about, #how-it-works or #maia-2 in the address opens one straight away.
-  for (const [link, id] of [["about-link", "about"], ["how-link", "intro"], ["maia-link", "maia"]]) {
+  // "How it works" opens on top of the page. Esc, the ×, or a click outside closes it.
+  // #how-it-works in the address opens it straight away.
+  for (const [links, id] of [[["how-link", "how-more"], "intro"]]) {
     const dialog = $(id);
-    $(link).addEventListener("click", (event) => {
-      event.preventDefault();
-      dialog.showModal();
-      dialog.scrollTop = 0;
-    });
+    for (const link of links) {
+      $(link).addEventListener("click", (event) => {
+        event.preventDefault();
+        dialog.showModal();
+        dialog.scrollTop = 0;
+      });
+    }
     // A click on the dimmed page around it closes it. The dialog's own padding counts as inside.
     dialog.addEventListener("click", (event) => {
       if (event.target !== dialog) return;
@@ -646,19 +733,37 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!inside) dialog.close();
     });
   }
-  // The About contents list scrolls the write-up to a section, without changing the address.
-  document.querySelectorAll(".about-toc a").forEach((link) => {
+  // "Scout a player" takes the reader to the username box on the Home page, ready to type.
+  for (const link of [$("scout-link"), ...document.querySelectorAll("[data-focus-scout]")]) {
     link.addEventListener("click", (event) => {
       event.preventDefault();
-      document.querySelector(link.getAttribute("href")).scrollIntoView({ behavior: "smooth", block: "start" });
+      focusScout();
     });
+  }
+  // The brand goes Home without reloading, when a report is showing.
+  document.querySelector(".brand").addEventListener("click", (event) => {
+    if ($("home").hidden) {
+      event.preventDefault();
+      showHome();
+      window.scrollTo(0, 0);
+    }
   });
-  if (location.hash === "#about") $("about").showModal();
   if (location.hash === "#how-it-works") $("intro").showModal();
-  if (location.hash === "#maia-2" && DEMO) $("maia").showModal();
+  // The arrows take their colour from the theme: draw them again when it changes.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    drawHeroBoard();
+    if (page.report) showPosition();
+  });
+  // Players is a section of the Home page: from a report, go back Home first.
+  document.querySelector('.nav-links a[href="#players"]').addEventListener("click", (event) => {
+    if (!$("home").hidden) return;
+    event.preventDefault();
+    showHome();
+    $("players").scrollIntoView();
+  });
   $("back").addEventListener("click", () => back());
   $("start").addEventListener("click", () => back(page.path.length));
-  // ← goes back a move, unless the reader is typing, or reading About or How it works over the board.
+  // ← goes back a move, unless the reader is typing, or reading How it works over the board.
   document.addEventListener("keydown", (event) => {
     if (!page.report || $("report").hidden || document.querySelector("dialog[open]")) return;
     if (event.target instanceof Element && event.target.closest("input, select, textarea")) return;
@@ -672,5 +777,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("username").value = username;
     $("speeds").value = params.get("speeds") || "";
     scout(username, params.get("speeds") || "");
+  } else if (location.hash === "#scout") {
+    $("username").focus();
   }
 });

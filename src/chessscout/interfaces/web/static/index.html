@@ -6,17 +6,18 @@
   <title>ChessScout</title>
   <meta name="description" content="Scout a Lichess player's openings: what they'll likely play, and where they do badly.">
   <link rel="icon" href="static/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Pixelify+Sans:wght@600&display=swap">
   <link rel="stylesheet" href="static/style.css">
   <script src="static/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <nav class="top-links">
-      <a href="#about" id="about-link">About</a>
-      <a href="#how-it-works" id="how-link">How it works</a>
-    </nav>
-    <div class="brand">
-      <h1><svg class="logo" viewBox="1 -1 56 58" aria-hidden="true">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-nav">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="ChessScout home">
+        <svg class="logo" viewBox="1 -1 56 58" aria-hidden="true">
           <g class="pawn">
             <circle cx="24" cy="17" r="8"/>
             <ellipse cx="24" cy="28.5" rx="8.5" ry="2.8"/>
@@ -27,45 +28,176 @@
             <circle cx="24" cy="17" r="14"/>
             <line x1="34.5" y1="27.5" x2="46" y2="39"/>
           </g>
-        </svg>ChessScout</h1>
-      <p>An insightful tool to analyze a chess player's favourite moves and weaknesses.</p>
+        </svg><span class="brand-word">ChessScout</span></a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#players">Players</a>
+        <a href="#how-it-works" id="how-link">How it works</a>
+        <a href="research.html">Research</a>
+      </nav>
+      <div class="nav-end">
+        <a class="icon-btn" href="https://github.com/donuting/ChessScout" aria-label="ChessScout on GitHub" title="GitHub">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#scout" id="scout-link">Scout a player</a>
+      </div>
     </div>
-    <form id="scout" class="ask" autocomplete="off">
-      <label class="field">
-        <span>Lichess username</span>
-        <input id="username" name="u" required minlength="2" maxlength="30" pattern="[A-Za-z0-9_\-]{2,30}"
-               placeholder="their username" spellcheck="false">
-      </label>
-      <label class="field" id="speeds-field">
-        <span>Speeds</span>
-        <select id="speeds" name="speeds">
-          <option value="">All but correspondence</option>
-          <option value="bullet">Bullet</option>
-          <option value="blitz">Blitz</option>
-          <option value="rapid">Rapid</option>
-          <option value="classical">Classical</option>
-          <option value="blitz,rapid">Blitz and rapid</option>
-        </select>
-      </label>
-      <button id="go" type="submit">Scout</button>
-    </form>
   </header>
 
-  <main>
+  <main id="content">
+    <div id="home">
+      <section class="hero">
+        <div class="hero-text">
+          <p class="eyebrow">Opponent scout · Lichess</p>
+          <h1>Know their openings before the <span class="pixel">clock</span> starts.</h1>
+          <p class="lead">Enter a Lichess username. ChessScout learns how that one player plays, then shows what they'll likely play, and where they lose points.</p>
+        <form id="scout" class="ask card" autocomplete="off">
+          <label class="field">
+            <span>Lichess username</span>
+            <input id="username" name="u" required minlength="2" maxlength="30" pattern="[A-Za-z0-9_\-]{2,30}"
+                   placeholder="their username" spellcheck="false">
+          </label>
+          <label class="field" id="speeds-field">
+            <span>Speeds</span>
+            <select id="speeds" name="speeds">
+              <option value="">All but correspondence</option>
+              <option value="bullet">Bullet</option>
+              <option value="blitz">Blitz</option>
+              <option value="rapid">Rapid</option>
+              <option value="classical">Classical</option>
+              <option value="blitz,rapid">Blitz and rapid</option>
+            </select>
+          </label>
+          <button id="go" class="btn btn-primary" type="submit">Scout</button>
+        </form>
+          <p id="try" class="try" hidden>New here? Try <button type="button" data-username="polnocks">polnocks</button>, with only a few hundred games. It's one of my accounts!</p>
+          <div id="demo" class="card demo-note" hidden>
+            <p><b>This is the static demo.</b> Its reports were made ahead of time, on the players below. To scout anyone else, use the <a href="https://chessscout.duckdns.org/">live ChessScout site</a>. I also compared ChessScout with Maia-2, a move predictor trained on far more games: <a href="research.html#maia-2">see how they compare</a>.</p>
+          </div>
+        </div>
+        <div class="card hero-board">
+          <div class="card-head"><span class="eyebrow">Fins · as White · move 1</span><span class="eyebrow">967 games</span></div>
+          <div class="board-wrap">
+            <div id="hero-board" class="board" aria-label="The starting position, with arrows for Fins's likeliest first moves as White"></div>
+            <svg id="hero-arrows" class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+          </div>
+          <ul class="hero-moves">
+            <li><b>Nf3</b><span class="bar"><span style="width: 73.6%"></span></span><span>74%</span><span class="muted">362 games</span></li>
+            <li><b>e4</b><span class="bar"><span style="width: 12.2%"></span></span><span>12%</span><span class="muted">60 games</span></li>
+            <li><b>d4</b><span class="bar"><span style="width: 10%"></span></span><span>10%</span><span class="muted">49 games</span></li>
+          </ul>
+          <button type="button" class="btn btn-sm hero-open" data-scout="Fins">Open Fins's report</button>
+        </div>
+      </section>
 
-    <section id="try" class="panel demo" hidden>
-      <p>New here? Try <button type="button" data-username="polnocks">polnocks</button>, with only a few hundred games. It's one of my accounts!</p>
-    </section>
+      <dl class="stats">
+        <div><dt>Opening moves predicted</dt><dd>64.6%</dd><dd class="note">against 30.5% for popularity</dd></div>
+        <div><dt>Test moves</dt><dd>31,554</dd><dd class="note">of 45 players, in later games</dd></div>
+        <div><dt>Fine-tuning</dt><dd>~20 s</dd><dd class="note">per player, on a laptop CPU</dd></div>
+        <div><dt>Tests</dt><dd>558</dd><dd class="note">type-checked on every push</dd></div>
+      </dl>
 
-    <section id="demo" class="panel demo" hidden>
-      <h2>Welcome to ChessScout</h2>
-      <p>It explores personalised chess move prediction, by fine-tuning a model to learn how one player plays. It started as a passion project, from my love of chess, and works on almost any player on <a href="https://lichess.org/">Lichess</a>.</p>
-      <h2>About this demo</h2>
-      <p>This is a static demo of ChessScout. To try the full application, visit the <a href="https://chessscout.duckdns.org/">live ChessScout site</a>. Its analyses were made ahead of time, from the games of the six players below. I also compared ChessScout with Maia-2, a more advanced move predictor trained on far more games. <a href="#maia-2" id="maia-link">See how they compare</a>.</p>
-      <ul id="demo-players" class="demo-players"></ul>
-      <p id="demo-mine" data-username="Halaow11">If you want to check out games that I've played, click <span id="demo-featured" class="demo-featured"></span>.</p>
-    </section>
+      <section class="block" id="how">
+        <div class="block-head"><div><p class="eyebrow">How it works</p><h2>From a username to a report in about a minute.</h2></div>
+          <a class="btn btn-sm" href="#how-it-works" id="how-more">More detail</a></div>
+        <ol class="how-steps">
+          <li class="card"><span class="n" style="background: var(--art-1)">01</span><h3>Download</h3><p>Their recent Lichess games, cached, so the next report only fetches new ones.</p></li>
+          <li class="card"><span class="n" style="background: var(--art-2)">02</span><h3>Fine-tune</h3><p>A small network, trained on 12 million positions, adapts to this one player's moves.</p></li>
+          <li class="card"><span class="n" style="background: var(--art-3)">03</span><h3>Evaluate</h3><p>Stockfish scores each game after moves 12 and 30, so every weak spot says why.</p></li>
+          <li class="card"><span class="n" style="background: var(--art-4)">04</span><h3>Report</h3><p>A tree of their likely moves, scored against what their ratings predicted.</p></li>
+        </ol>
+      </section>
 
+      <section class="block" id="players">
+        <div class="block-head"><div><p class="eyebrow">Players</p><h2>Reports on strong players, ready to explore.</h2></div></div>
+        <ul class="players-grid">
+          <li><button type="button" class="card player-card" data-scout="Fins">
+            <span class="player-art" style="background: var(--art-2)"><span class="player-initial" aria-hidden="true">F</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">Fins</span><span class="player-rating">2711</span></span>
+              <span class="player-facts"><span>967 games</span><span class="strong">6 strong</span><span class="">0 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="EricRosen">
+            <span class="player-art" style="background: var(--art-4)"><span class="player-initial" aria-hidden="true">E</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">EricRosen</span><span class="player-rating">2896</span></span>
+              <span class="player-facts"><span>999 games</span><span class="strong">3 strong</span><span class="weak">2 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="DrNykterstein">
+            <span class="player-art" style="background: var(--art-2)"><span class="player-initial" aria-hidden="true">D</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">DrNykterstein</span><span class="player-rating">3195</span></span>
+              <span class="player-facts"><span>1,000 games</span><span class="strong">4 strong</span><span class="weak">2 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="alireza2003">
+            <span class="player-art" style="background: var(--art-3)"><span class="player-initial" aria-hidden="true">A</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">alireza2003</span><span class="player-rating">3178</span></span>
+              <span class="player-facts"><span>1,000 games</span><span class="strong">3 strong</span><span class="weak">3 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="penguingim1">
+            <span class="player-art" style="background: var(--art-4)"><span class="player-initial" aria-hidden="true">P</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">penguingim1</span><span class="player-rating">3173</span></span>
+              <span class="player-facts"><span>1,000 games</span><span class="strong">4 strong</span><span class="">0 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="RealDavidNavara">
+            <span class="player-art" style="background: var(--art-5)"><span class="player-initial" aria-hidden="true">R</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">RealDavidNavara</span><span class="player-rating">2921</span></span>
+              <span class="player-facts"><span>987 games</span><span class="strong">3 strong</span><span class="weak">1 weak</span></span>
+            </span>
+          </button></li>
+          <li><button type="button" class="card player-card" data-scout="Halaow11">
+            <span class="player-art" style="background: var(--art-6)"><span class="player-initial" aria-hidden="true">H</span><span class="mini back"></span><span class="mini"></span></span>
+            <span class="player-body">
+              <span class="player-row"><span class="player-name">Halaow11</span><span class="player-rating">2504</span></span>
+              <span class="player-facts"><span>999 games</span><span class="strong">3 strong</span><span class="">0 weak</span><span class="tag">The author</span></span>
+            </span>
+          </button></li>
+          <li id="gallery-cta"><div class="card player-cta"><p class="eyebrow">Your opponent</p><p class="cta-title">Scout anyone on Lichess</p><a class="btn btn-primary btn-sm" href="#scout" data-focus-scout>Scout a player</a></div></li>
+        </ul>
+        <p class="muted small">Games and spots, as White and Black together, from reports made on 26 November 2026 on up to 1,000 recent games each.</p>
+      </section>
+
+      <section class="block split">
+        <div>
+          <p class="eyebrow">Research</p>
+          <h2>Every gain measured on games the model never saw.</h2>
+          <p class="muted">Each player's games are split by date: learned from, tuned on, then tested once on the latest. Baselines first, then a network, then fine-tuning on the player.</p>
+          <a class="btn" href="research.html">Read the write-up</a>
+        </div>
+        <figure class="card figure">
+<svg class="chart" viewBox="0 0 560 228" role="img" aria-label="How often each predictor names the move played: uniform guess 3.8%, popularity 30.5%, history and popularity 45.7%, history and network 59.7%, history and fine-tuned network 64.6%.">
+  <text x="0" y="25">Uniform guess</text>
+  <rect class="track" x="176" y="12" width="320" height="20" rx="5"/>
+  <rect class="bar-base" x="176" y="12" width="17.4" height="20" rx="5"/>
+  <text class="v" x="201.4" y="26">3.8%</text>
+  <text x="0" y="69">Popularity</text>
+  <rect class="track" x="176" y="56" width="320" height="20" rx="5"/>
+  <rect class="bar-base" x="176" y="56" width="139.4" height="20" rx="5"/>
+  <text class="v" x="323.4" y="70">30.5%</text>
+  <text x="0" y="113">History + popularity</text>
+  <rect class="track" x="176" y="100" width="320" height="20" rx="5"/>
+  <rect class="bar-base" x="176" y="100" width="208.9" height="20" rx="5"/>
+  <text class="v" x="392.9" y="114">45.7%</text>
+  <text x="0" y="157">History + network</text>
+  <rect class="track" x="176" y="144" width="320" height="20" rx="5"/>
+  <rect class="bar-net" x="176" y="144" width="272.9" height="20" rx="5"/>
+  <text class="v" x="456.9" y="158">59.7%</text>
+  <text x="0" y="201">History + fine-tuned</text>
+  <rect class="track" x="176" y="188" width="320" height="20" rx="5"/>
+  <rect class="bar-best" x="176" y="188" width="295.3" height="20" rx="5"/>
+  <text class="v" x="479.3" y="202">64.6%</text>
+</svg>
+          <figcaption>How often each predictor names the move played, on 31,554 test moves of 45 players.</figcaption>
+        </figure>
+      </section>
+    </div>
 
     <section id="progress" class="panel" hidden>
       <h2 id="progress-title">Scouting…</h2>
@@ -83,16 +215,20 @@
 
     <section id="report" hidden>
       <div class="report-head">
-        <h2 id="report-title"></h2>
-        <p id="report-meta" class="muted"></p>
+        <div id="report-avatar" class="avatar" aria-hidden="true"></div>
+        <div class="report-name">
+          <p class="eyebrow">Scouting report</p>
+          <h2 id="report-title"></h2>
+          <p id="report-meta" class="muted"></p>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-colour="white" aria-selected="true">As White</button>
+          <button type="button" role="tab" data-colour="black" aria-selected="false">As Black</button>
+        </div>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-colour="white" aria-selected="true">As White</button>
-        <button type="button" role="tab" data-colour="black" aria-selected="false">As Black</button>
-      </div>
-      <p id="summary" class="summary"></p>
-      <div id="phases" class="phases" hidden>
+      <div id="summary" class="kpis"></div>
+      <div id="phases" class="phases card" hidden>
         <h3>Where their points go</h3>
         <p class="muted phases-note">Starting from a level position, how much each part of the game added to their score, in points per 100 games, with a 95% range.</p>
         <div id="phase-cells" class="phase-cells"></div>
@@ -100,7 +236,7 @@
       </div>
 
       <div class="layout">
-        <div class="board-column">
+        <div class="board-column card">
           <div class="board-wrap">
             <div id="board" class="board" aria-label="Chess board"></div>
             <svg id="arrows" class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
@@ -113,6 +249,7 @@
         </div>
 
         <div class="explore-column">
+          <div class="card explore-card">
           <h3 id="turn"></h3>
           <p class="hint muted">Click a move below, or the square an arrow points to, to play it on the board.
             Click an earlier move under the board, or press ←, to go back.</p>
@@ -124,13 +261,14 @@
             <tbody id="options"></tbody>
           </table>
           <p id="no-options" class="muted" hidden></p>
+          </div>
 
           <div class="spots">
-            <div>
+            <div class="card">
               <h3>Weak spots</h3>
               <ul id="weak" class="spot-list"></ul>
             </div>
-            <div>
+            <div class="card">
               <h3>Strong spots</h3>
               <ul id="strong" class="spot-list"></ul>
             </div>
@@ -154,153 +292,6 @@
     </section>
   </main>
 
-    <dialog id="about" class="modal about" aria-labelledby="about-title">
-      <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
-      <h2 id="about-title">ChessScout: scouting a chess opponent from their games</h2>
-      <div class="about-layout">
-        <nav class="about-toc" aria-label="Contents">
-          <p class="toc-title">Contents</p>
-          <ol>
-            <li><a href="#about-why-i-started-this">Why I started this</a></li>
-            <li><a href="#about-how-the-project-started">How the project started</a></li>
-            <li><a href="#about-the-problem">The problem</a></li>
-            <li><a href="#about-keeping-the-evaluation-honest">Keeping the evaluation honest</a></li>
-            <li><a href="#about-baselines-first">Baselines first</a></li>
-            <li><a href="#about-a-small-network-that-generalises">A small network that generalises</a></li>
-            <li><a href="#about-personalising-from-few-games">Personalising from few games</a></li>
-            <li><a href="#about-from-a-model-to-a-product">From a model to a product</a></li>
-            <li><a href="#about-architecture">Architecture</a></li>
-            <li><a href="#about-engineering">Engineering</a></li>
-            <li><a href="#about-what-s-borrowed">What's borrowed</a></li>
-            <li><a href="#about-limitations-and-what-i-d-do-next">Limitations, and what I'd do next</a></li>
-          </ol>
-        </nav>
-        <div class="about-body">
-          <h3 id="about-why-i-started-this">Why I started this</h3>
-          <p>My journey in chess began in 2020, and since then I've become a 2500 rated player on <a href="https://lichess.org/@/Halaow11" target="_blank" rel="noopener">lichess</a>. Chess has become one of my biggest passions, and as an avid chess fan (and player!), I always wanted a tool that could tell the strength of my opponent at a glance. Being able to see the types of moves, or openings they liked to play, would not only help me understand my opponent, but also myself, as I would see similar mistakes that I often made.</p>
-          <h3 id="about-how-the-project-started">How the project started</h3>
-          <p>The project started as a small opening explorer (<code>ChessOpeningAnalyzer</code>): load a set of games, then walk through the moves played, position by position, with how often each was chosen and how those games turned out. It showed what a player had done, but not what they would do next, or why they lost.</p>
-          <p>Two things pushed it further. The first was Maia, a neural network trained to play like a human of a given rating rather than to find the best move. If a network can learn how people at a rating play, it should be able to learn how one person plays. The second was my interest in large language models. A move predictor works much like one: a language model learns from millions of sentences to predict the next word, and a move predictor learns from millions of positions to predict the next move. LLMs are also adapted the same way: pre-train a general model on lots of data, then fine-tune it on a little data of your own. That is how a general move predictor can become a model of one player.</p>
-          <p>So I rebuilt the explorer in phases, each measured before the next began. Where it ended up:</p>
-          <ul>
-          <li><b>A model that predicts one player's moves.</b> A small neural network learns how people play from 12 million positions. It is then fine-tuned on one player's own games in about 20 seconds on a CPU. On held-out later games of 45 players, it names the move they actually played <b>64.6%</b> of the time in the first 20 plies (half-moves). Counting which moves are popular gets <b>30.5%</b>.</li>
-          <li><b>Every gain is measured against a baseline, on data the model never saw.</b> Each player's games are split by date, so nothing learns from the future. Each comparison gets a 95% range from resampling players.</li>
-          <li><b>A product around it.</b> A command-line report, an API that builds reports in the background, a web page to walk through them on a board, and a static demo.</li>
-          <li><b>Reports that explain themselves.</b> Stockfish evaluates each game's position after moves 12 and 30. So a report says not just that a player does badly in a line, but whether the opening leaves them worse off or they lose the points later. It also shows where in the game their points come from.</li>
-          </ul>
-          <div class="about-table"><table>
-          <thead><tr><th>Predictor, on 31,554 test moves of 45 players</th><th>Top-1</th><th>Log loss</th></tr></thead>
-          <tbody>
-          <tr><td>Uniform guess among the legal moves</td><td>3.8%</td><td>3.39</td></tr>
-          <tr><td>Popularity: what everyone plays here</td><td>30.5%</td><td>2.54</td></tr>
-          <tr><td>The player's own history, backed off to popularity</td><td>45.7%</td><td>2.05</td></tr>
-          <tr><td>The player's history, backed off to the network</td><td>59.7%</td><td>1.36</td></tr>
-          <tr><td><b>The player's history, backed off to the network fine-tuned on them</b></td><td><b>64.6%</b></td><td><b>1.18</b></td></tr>
-          </tbody></table></div>
-          <p>Top-1 is how often the predictor's first choice was the move played. Log loss is the average of −ln(probability given to the move played). Lower is better, and it punishes being confidently wrong, which matters when the probabilities are shown to a reader.</p>
-          <h3 id="about-the-problem">The problem</h3>
-          <p>Preparing for an opponent means reading their games, and there are far too many. Lichess makes every game public, but an active player has hundreds or thousands of them. Its explorer shows what someone has played. It doesn't say what they're likely to play next, especially in positions they've rarely reached, or where they lose points.</p>
-          <p>The obvious shortcuts mislead. A line can look weak only because it was played against stronger opponents. A few bad results can look like a pattern when they're luck. And a bad result says nothing about whether the opening went wrong or the game was lost thirty moves later.</p>
-          <p>So a scout has to answer two questions, and be honest about how sure it is:</p>
-          <ol>
-          <li><b>What will they play?</b> That's a prediction problem: given a position and a player, a probability for each legal move.</li>
-          <li><b>Where do they do badly, and why?</b> That's a measurement problem: which lines score below what the ratings predicted, by more than luck explains, and whether the opening or the later game is the reason.</li>
-          </ol>
-          <h3 id="about-keeping-the-evaluation-honest">Keeping the evaluation honest</h3>
-          <p>Most of the work that makes the numbers believable is here, so it comes first.</p>
-          <ul>
-          <li><b>Test players.</b> 50 players were picked at random from one Lichess monthly dump, 10 from each of five rating bands, leaving out bots. Their 500 most recent games were downloaded and pinned by game id, so the results can be reproduced. 45 players remain after the date rule below.</li>
-          <li><b>Split by date, not at random.</b> Each player's earliest 70% of games are for learning, the next 15% for tuning, and the latest 15% for the final test. A random split would let a model learn from games played after the ones it is tested on.</li>
-          <li><b>No data from the future anywhere.</b> The population data (648,377 games from the morning of 1 September 2026) is older than every test game. Players whose validation games start before it ends are left out. The network is trained only on that sample.</li>
-          <li><b>Tuned on validation, tested once.</b> Every setting was chosen on the validation moves. The test moves were scored once per phase, at the end. Test figures came within about half a point of validation ones, so the tuning didn't overfit.</li>
-          <li><b>Ranges from resampling players, not moves.</b> One player's moves aren't independent of each other, so resampling moves would make the ranges look narrower than they are.</li>
-          </ul>
-          <h3 id="about-baselines-first">Baselines first</h3>
-          <p>Before any neural network, I built the simplest predictors that could work, and scored them the same way.</p>
-          <ul>
-          <li><b>Popularity</b> counts what everyone played in the same position. It knows the first few moves well, but by moves 6 to 10 most positions aren't in the sample at all. It had counts for only 31% of them.</li>
-          <li><b>The player's own history</b> counts what they played there before.</li>
-          <li><b>Backing off</b> blends the two. A narrow count is pulled towards a broader one, harder the fewer games it has: p(move) = (games here that played it + k × the broader probability) / (games here + k). Tuning k on validation showed players repeat themselves: one earlier game in a position counts for about twice the population's opinion.</li>
-          </ul>
-          <p>Knowing the player added <b>+15.2 points of top-1</b> over popularity (95% range +12.4 to +17.8). It reached 70% in the first five moves. But in moves 6 to 10 every baseline was stuck near <b>21%</b>, because they can only use positions seen before. That gap set the goal for the next phase.</p>
-          <h3 id="about-a-small-network-that-generalises">A small network that generalises</h3>
-          <p>Rather than looking up the same position, a network can learn from similar ones. The design follows Maia, a network trained to play like humans, at a much smaller size:</p>
-          <ul>
-          <li><b>Input:</b> the board as 18 planes of 8×8, seen from the side to move. That's one plane per piece type and colour, plus castling, en passant and the player's rating.</li>
-          <li><b>Body:</b> 4 residual blocks of 32 channels, <b>81,600 weights</b>, small enough to train on a 2-core laptop CPU.</li>
-          <li><b>Output:</b> a score for each from-square × to-square, with a softmax over the legal moves only.</li>
-          <li><b>Training:</b> one pass over 12.1 million positions in about 2 hours. I compared two sizes on a 2-million-example subset first, and made training 1.65 times faster by storing the tensors "channels last".</li>
-          </ul>
-          <p>Alone, the network beats popularity by <b>+14.1 points</b>. Behind the player's history, it beats history + popularity by <b>+14.0 points</b> (+13.2 to +14.9). It does so in every rating band. In moves 6 to 10, top-1 went from <b>20.9% to 46.4%</b>.</p>
-          <h3 id="about-personalising-from-few-games">Personalising from few games</h3>
-          <p>The network knows how people play, but not how <i>this</i> player plays. Following McIlroy-Young et al., <i>Learning Models of Individual Behavior in Chess</i> (KDD 2022), I fine-tuned a copy of it on each player's own earlier moves: a few passes at a small learning rate, so it shifts towards their habits without forgetting the rest. Their work used Maia and players with thousands of games. This is a much smaller version, with about 350 games per player.</p>
-          <ul>
-          <li><b>The gain:</b> <b>+4.9 points of top-1</b> over the untuned network behind the same history (+3.7 to +6.3). Log loss fell by 0.18. It helps most where counting can't, in moves 6 to 10: <b>46.4% to 53.1%</b>.</li>
-          <li><b>The settings were chosen by a grid on validation.</b> I tried learning rates 0.00003 to 0.001, 1 to 8 passes, and all the weights against the output layer only. Too high a learning rate visibly memorised: its log loss rose with more passes.</li>
-          <li><b>A learning curve</b> cut each player's history to 0, 10, 25, 50, 100 and 200 games. Fine-tuning helps from 10 games on. With <b>50 games</b> it matches the untuned network with all of a player's games, about a seventh of the data. That matters for a scout, as the opponent you know least about is the one you most need to read.</li>
-          <li><b>Calibration.</b> A scout shows probabilities, so they have to mean what they say. Sorting predictions into bins, the first choice's stated probability is off from how often it was played by about <b>2 points</b> on average. The combined predictor is slightly overconfident: it says 65% for moves played about 61% of the time.</li>
-          </ul>
-          <h3 id="about-from-a-model-to-a-product">From a model to a product</h3>
-          <p>The report needs only the 350 KB network and the Lichess API, so it ships inside the package.</p>
-          <ul>
-          <li><b>The report.</b> For each colour, it builds a tree of the player's likely moves and the replies they've faced, 10 plies deep. Each line's score is compared with the Elo expectation from both players' ratings, with a 95% range. A <b>weak spot</b> is a line whose whole range is below zero. The report checks dozens of lines, so about one in twenty such spots can be luck, and the page says so.</li>
-          <li><b>Why a spot happens.</b> Stockfish evaluates each game's position after move 12. Each evaluation becomes a win chance with the curve Lichess fits to its own games, and is averaged per line. A weak spot is then marked "the opening" if the position after move 12 was already clearly worse, and "later" if it was level or better. It's marked "unclear" otherwise.</li>
-          <li><b>Where the points go.</b> With the position after move 30 evaluated too, each colour's score splits into three parts that add up exactly to it: the opening, the middlegame and the rest. The report adds how they score from winning and losing positions, and how many games they lose on time. On the demo players, this shows, for example, two strong players who build their whole edge as White before move 30 and add almost nothing after it.</li>
-          <li><b>The API.</b> FastAPI, with one background worker. A report takes about a minute, so asking for one and fetching it are separate calls, with progress stages. Reports are kept for 6 hours, so two people scouting the same player share one build.</li>
-          <li><b>The page.</b> Plain HTML, CSS and JavaScript, with no framework or build step. The server sends each position and move's squares, so the page needs no rules of chess. It draws the board with arrows sized by probability. It works on a phone and in dark mode.</li>
-          <li><b>Hosting.</b> A Dockerfile and a Caddy setup for any Linux server, and a static demo on GitHub Pages with reports built ahead of time. The static demo was built when the free Oracle Cloud servers ran out of capacity.</li>
-          </ul>
-          <p>A first report on 500 games takes about a minute on the development machine, plus about a minute of Stockfish. Rebuilding the demo reports on 1,000 games, with half of each player's games already downloaded and evaluated, took 25 to 44 s fine-tuning and about 2 minutes evaluating per player. Downloads and evaluations are cached, so a later report only fetches and evaluates new games.</p>
-          <h3 id="about-architecture">Architecture</h3>
-          <p>ChessScout is one Python package with clear internal layers, rather than separate services. Each layer may only use the ones below it. At the bottom is the domain: what a game, a result and a position are. Above it sit the parts that deal with the outside world: reading game files and the Lichess API, the moves table, the prediction models, and the chess engine. Above those, the services do what the app is for: the explorer, evaluation, training and the scouting report. At the top, the command line and the web API only parse input and format output. CI fails the build if an import breaks this.</p>
-          <p>There are two paths through it. The offline path turns Lichess's monthly database files into a moves table: one row per position in each game, with the move played from it, stored as Parquet files and queried with DuckDB. Millions of games can then be counted without loading them into memory, and filtering by player, rating or date is a query rather than a rebuild. Each position is identified by a hash of the board, so different move orders that reach the same position are counted together. The network's training examples are exported from this table. The online path starts from a username: download the player's new games (earlier ones are cached), fine-tune the saved network on them, evaluate their positions with Stockfish, and build the report.</p>
-          <p>Every predictor, from the popularity count to the fine-tuned network, implements one small interface: given a position and the player, return a probability for each legal move. So a single evaluation service scores them all in the same way, and the report can use any of them.</p>
-          <p>The web side is kept small on purpose. A report takes about a minute, so the API queues requests for a single background worker, which also keeps to Lichess's rule of one request at a time. The page is plain HTML, CSS and JavaScript: the server works out every position and move, so the page only draws them. The same page runs as the static demo, reading reports saved ahead of time instead of calling the API.</p>
-          <h3 id="about-engineering">Engineering</h3>
-          <ul>
-          <li><b>558 tests,</b> including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.</li>
-          <li><b>The data pipeline</b> reads Lichess's monthly dumps into Parquet, queried with DuckDB. Every speed-up was measured before being kept, such as a position-hash cache (1.35 times faster) and sorted files (5 times faster lookups). So was one that didn't help: parallel workers on a memory-starved 2-core machine.</li>
-          </ul>
-          <h3 id="about-what-s-borrowed">What's borrowed</h3>
-          <ul>
-          <li>The idea of fine-tuning a move-prediction network per player comes from McIlroy-Young, Sen, Kleinberg and Anderson (KDD 2022). The network's design follows Maia's, at half its width (32 channels against 64) and two thirds of its depth (4 blocks against 6).</li>
-          <li>The win-chance curve is Lichess's. Opening names come from lichess-org/chess-openings (CC0).</li>
-          <li>python-chess handles the rules, PyTorch the training, and Stockfish the evaluations.</li>
-          </ul>
-          <h3 id="about-limitations-and-what-i-d-do-next">Limitations, and what I'd do next</h3>
-          <ul>
-          <li><b>One morning of population data.</b> The network learned from 8 hours of one day, which over-represents some time zones. More months of games would likely help: its gains hadn't levelled off.</li>
-          <li><b>Small samples per line.</b> With 500 games, most lines have too few games for a clear verdict. Doubling to 1,000 took the demo from 1 clear weak spot to 8 weak and 26 strong spots. 22 of those 34 now say why. The live server stays at 500 games to keep a first report near a minute.</li>
-          <li><b>The opening only, for prediction.</b> The network predicts the first 20 plies. The phase split looks at the whole game, but only at three points in it.</li>
-          <li><b>Next steps:</b> temperature scaling to fix the slight overconfidence; more population data; and a short written summary per player, generated from the report's numbers.</li>
-          </ul>
-        </div>
-      </div>
-    </dialog>
-
-    <dialog id="maia" class="modal maia" aria-labelledby="maia-title">
-      <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
-      <h2 id="maia-title">ChessScout compared with Maia-2</h2>
-      <p>Maia-2 is a move-prediction model trained on a far larger collection of Lichess games. On the later games of the 45 players ChessScout is tested on, I compared how often each model predicted the move the player actually made. Both models were also given the player's own history of moves.</p>
-      <h3>Move prediction accuracy</h3>
-      <div class="about-table"><table>
-        <thead><tr><th>Model</th><th>Opening</th><th>Beyond the opening</th></tr></thead>
-        <tbody>
-          <tr><td>ChessScout, fine-tuned on each player</td><td>64.6%</td><td>31%</td></tr>
-          <tr><td>Maia-2</td><td>63.2%</td><td>52%</td></tr>
-          <tr><td>The two combined</td><td><b>66.6%</b></td><td>—</td></tr>
-        </tbody>
-      </table></div>
-      <p class="muted">The opening is each side's first 10 moves, scored on the test games. Beyond the opening is moves 6 to 30, scored on the validation games.</p>
-      <h3>Key findings</h3>
-      <ul>
-        <li><b>In the opening,</b> ChessScout was slightly ahead of Maia-2, predicting the move played 64.6% of the time against 63.2%.</li>
-        <li><b>Combining the two</b> raised it to 66.6%, better than either alone.</li>
-        <li><b>Beyond the opening,</b> Maia-2 was far ahead, at 52% against 31%. ChessScout's network was only trained on openings, so it hasn't learned to predict later positions.</li>
-      </ul>
-      <p>These results show both what fine-tuning on one player can do, and the limits of the current approach.</p>
-    </dialog>
-
     <dialog id="intro" class="modal intro" aria-labelledby="intro-title">
       <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
       <h2 id="intro-title">How it works</h2>
@@ -314,8 +305,15 @@
       <p>To use it, pick a player, then click the moves beside the board to step through their openings.</p>
     </dialog>
 
-  <footer class="muted">
-    ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.
+  <footer class="site-foot">
+    <div class="wrap">
+      <p>ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.</p>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="https://github.com/donuting/ChessScout">GitHub</a>
+        <a href="research.html">Write-up</a>
+        <a href="https://lichess.org/">Lichess</a>
+      </nav>
+    </div>
   </footer>
 </body>
 </html>
