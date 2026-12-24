@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import itertools
+import multiprocessing
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -104,7 +105,9 @@ def _build_parallel(paths: list[str], root: str, max_plies: int, max_games: Opti
     games = written = 0
     pending: list[pa.Table] = []
     pending_rows = 0
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    # Spawn fresh worker processes on every platform. Forking (the Linux default before Python 3.14)
+    # copies this process while DuckDB's and Arrow's threads may hold locks, which can deadlock a worker.
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
         work = ((chunk, max_plies) for chunk in _chunks(paths, max_games, allow_truncated))
         for count, table in pool.map(_parse_chunk, work, chunksize=1):
             games += count
