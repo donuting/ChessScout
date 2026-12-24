@@ -21,14 +21,14 @@ from typing import Callable, Iterable, Optional, Sequence
 from chessscout.domain.game import Game
 from chessscout.models.base import CachedPredictor, Predictor
 from chessscout.models.baselines import HistoryPredictor, count_history
-from chessscout.models.ensemble import MODES as BLEND_MODES
+from chessscout.models.ensemble import MODES as BLEND_MODES  # re-exported for the CLI, which checks --blend against it
 from chessscout.models.ensemble import BlendPredictor
 from chessscout.models.maia import Maia2Predictor, load_maia2
 from chessscout.models.neural import MoveNet, NeuralPredictor
 from chessscout.services.evaluation import Example, evaluate, player_examples
 from chessscout.services.evaluation_players import PlayerData, earlier_games
 from chessscout.services.evaluation_report import PlayerResult
-from chessscout.services.fine_tuning import TUNED, TUNED_STRENGTH, fine_tune, training_moves
+from chessscout.services.fine_tuning import TUNED, TUNED_STRENGTH, fine_tuned_network, training_moves
 
 
 @dataclass(frozen=True)
@@ -105,9 +105,7 @@ def score_against_maia(players: Iterable[PlayerData], net: MoveNet, maia: Predic
         tuned_net = net
         if learn_from:
             planes, targets = training_moves(learn_from)
-            for _, tuned_net in fine_tune(net, planes, targets, TUNED.learning_rate, [TUNED.passes], TUNED.layers,
-                                          TUNED.batch_size, TUNED.seed):
-                pass
+            tuned_net = fine_tuned_network(net, planes, targets, TUNED)
 
         maia_here = CachedPredictor(maia)
         maia_here.name = "maia-2"
