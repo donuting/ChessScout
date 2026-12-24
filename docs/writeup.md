@@ -132,7 +132,7 @@ The web side is kept small on purpose. A report takes about a minute, so the API
 
 ## Engineering
 
-- **558 tests,** including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.
+- **550+ tests,** including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.
 - **The data pipeline** reads Lichess's monthly dumps into Parquet, queried with DuckDB. Every speed-up was measured before being kept, such as a position-hash cache (1.35 times faster) and sorted files (5 times faster lookups). So was one that didn't help: parallel workers on a memory-starved 2-core machine.
 
 ## What's borrowed

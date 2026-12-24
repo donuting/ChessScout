@@ -34,7 +34,7 @@
         <a href="research.html" aria-current="page">Research</a>
       </nav>
       <div class="nav-end">
-        <a class="icon-btn" href="https://bradyli-code.bradyli128.workers.dev/PKuQdodGNiqxQzuz/" aria-label="ChessScout source code" title="Source">
+        <a class="icon-btn" href="https://github.com/donuting/ChessScout" aria-label="ChessScout on GitHub" title="GitHub">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg>
         </a>
         <a class="btn btn-primary btn-sm" href="./#scout">Scout a player</a>
@@ -222,7 +222,7 @@
       <p>The web side is kept small on purpose. A report takes about a minute, so the API queues requests for a single background worker, which also keeps to Lichess's rule of one request at a time. The page is plain HTML, CSS and JavaScript: the server works out every position and move, so the page only draws them. The same page runs as the static demo, reading reports saved ahead of time instead of calling the API.</p>
       <h2 id="about-engineering">Engineering</h2>
       <ul>
-      <li><b>558 tests,</b> including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.</li>
+      <li><b>550+ tests,</b> including checks against a brute-force recount of the moves table, a fake Lichess server, a fake chess engine, and doctests. Pyright type checking runs on every push, on Python 3.10 to 3.12.</li>
       <li><b>The data pipeline</b> reads Lichess's monthly dumps into Parquet, queried with DuckDB. Every speed-up was measured before being kept, such as a position-hash cache (1.35 times faster) and sorted files (5 times faster lookups). So was one that didn't help: parallel workers on a memory-starved 2-core machine.</li>
       </ul>
       <h2 id="about-what-s-borrowed">What's borrowed</h2>
@@ -264,7 +264,7 @@
     <div class="wrap">
       <p>ChessScout uses public games from the <a href="https://lichess.org/api">Lichess API</a>. Moves are followed by move order, up to the 5th move.</p>
       <nav class="foot-links" aria-label="Footer">
-        <a href="https://bradyli-code.bradyli128.workers.dev/PKuQdodGNiqxQzuz/">Source</a>
+        <a href="https://github.com/donuting/ChessScout">GitHub</a>
         <a href="https://portfolio.bradyli128.workers.dev/#chessscout">Portfolio</a>
         <a href="research.html">Write-up</a>
         <a href="https://lichess.org/">Lichess</a>

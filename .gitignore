@@ -12,3 +12,4 @@
 /deploy/.env
 # The static demo, as deploy/static_site.py builds it.
 /_site/
+/.vscode
