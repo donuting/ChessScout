@@ -1,8 +1,6 @@
 """
-The command-line app.
-
-With no arguments, it asks where the games come from, stores them as a moves table, and hands
-over to the Traverser. `chessscout build-table` builds the moves table from .pgn or .pgn.zst files.
+The command-line app: serving the web page, scouting a player, and building and evaluating
+the move predictor. Run `chessscout --help` for the commands.
 """
 import argparse
 import dataclasses
@@ -16,7 +14,6 @@ from typing import Callable, Optional, Sequence, Union
 
 from chessscout.domain.errors import GameSourceError
 from chessscout.domain.game import Game
-from chessscout.interfaces.cli.shell import Traverser
 from chessscout.interfaces.cli.views import (format_calibration_table, format_curve_table, format_interval,
                                              format_scores_table, format_scouting_report)
 from chessscout.services import evaluation_players, evaluation_report, training_data
@@ -24,8 +21,9 @@ from chessscout.services.evaluation import open_population
 from chessscout.services import games as game_service
 from chessscout.services import learning_curve as curve_service
 from chessscout.services import scouting
-from chessscout.services.explorer import has_table, open_explorer, opening_names
+from chessscout.services.explorer import has_table
 from chessscout.services.table_builder import DEFAULT_MAX_PLIES, TableExistsError, build_moves_table
+
 
 MIN_PLIES = 1
 MAX_PLIES = DEFAULT_MAX_PLIES  # tables are built this deep, so there is nothing to see further
@@ -44,164 +42,6 @@ COMPARED = (("top1", "top-1", True), ("log_loss", "log loss", False))
 
 ENGINE_HELP = ("A UCI chess engine, such as Stockfish, to evaluate each game's position after the opening "
                "(default: the STOCKFISH environment variable, or stockfish on the PATH)")
-
-
-def start() -> None:
-    """
-    Welcome the user to the chess opening explorer.
-    """
-    print("\n=== Welcome to the Chess Opening Explorer ===")
-    print(
-        "You can navigate through chess openings, view statistics, "
-        "and explore moves under different time controls.\n")
-    print("Type 'help' to view a list of available commands.\n")
-    print("Starting Traverser...\n")
-
-
-def load_openings(plies: int) -> dict[tuple[str, ...], str]:
-    """Return the bundled opening names. Without them the app still works, just with no names."""
-    try:
-        return opening_names(plies)
-    except FileNotFoundError:
-        print("Opening names are not available, so positions won't be named.")
-        return {}
-
-
-def select_source() -> Union[list[Game], str]:
-    """
-    Ask where the games come from. Return the games loaded, or the folder of a moves table.
-
-    If loading fails (bad id, no network, missing file...), say why and ask again.
-    """
-    while True:
-        print("Select games to load:")
-        print("1. Your own .pgn file(s)")
-        print("2. Lichess tournament(s), downloaded by id or URL")
-        print("3. A Lichess user's recent games, downloaded")
-        print("4. A moves table made with 'chessscout build-table'")
-        choice = input("Enter your choice (1-4): ").strip()
-
-        try:
-            if choice == "1":
-                return load_pgn_files()
-            if choice == "2":
-                return load_lichess_tournaments()
-            if choice == "3":
-                return load_lichess_user()
-            if choice == "4":
-                return choose_table()
-            print("Invalid choice.\n")
-        except (ValueError, GameSourceError, OSError) as error:
-            print(f"Could not load games: {error}\n")
-
-
-def load_pgn_files() -> list[Game]:
-    """Ask for paths to .pgn files, and read them all."""
-    raw = input("Paths to .pgn files, separated by commas: ")
-    paths = [part.strip().strip('"') for part in raw.split(",") if part.strip()]
-    if not paths:
-        raise ValueError("no files given")
-    return game_service.load_pgn_files(paths)
-
-
-def choose_table() -> str:
-    """Ask for the folder of a moves table, and check it has one."""
-    folder = input(f"Folder of the moves table (default {MOVES_TABLE}): ").strip().strip('"') or MOVES_TABLE
-    if not has_table(folder):
-        raise ValueError(f"no moves table in {folder}")
-    return folder
-
-
-def load_lichess_tournaments() -> list[Game]:
-    """Ask for tournament ids or URLs, and download them all."""
-    raw = input("Tournament ids or URLs, separated by commas: ")
-    ids = [part for part in raw.replace(",", " ").split() if part]
-    if not ids:
-        raise ValueError("no tournaments given")
-    games: list[Game] = []
-    for tournament in ids:
-        print(f"Downloading {tournament}...")
-        games.extend(game_service.download_tournament(tournament))
-    return games
-
-
-def load_lichess_user() -> list[Game]:
-    """Ask for a username (and how many games / which speeds), and download their games."""
-    username = input("Lichess username: ").strip()
-    count = input(f"How many recent games (default {game_service.DEFAULT_MAX_GAMES}): ").strip()
-    speeds = input("Only these speeds, e.g. blitz or bullet,blitz (blank = all): ").strip()
-    print(f"Downloading games of {username}...")
-    return game_service.download_user_games(username, int(count) if count else game_service.DEFAULT_MAX_GAMES,
-                                            speeds or None)
-
-
-def choose_tournaments(games: list[Game]) -> list[Game]:
-    """
-    If the games come from several tournaments, let the user restrict them to some of them.
-    Return the (possibly filtered) games.
-    """
-    tournaments = game_service.count_by_tournament(games)
-    if len(tournaments) < 2:
-        return games
-    print("\nTournaments in these games:")
-    for name, count in tournaments.items():
-        print(f"  {name}: {count} games")
-    raw = input("Only use these tournament ids (comma-separated, blank = all): ")
-    wanted = [part for part in raw.replace(",", " ").split() if part]
-    if not wanted:
-        return games
-    filtered = game_service.filter_games(games, tournaments=wanted)
-    if not filtered:
-        print("No games in those tournaments. Using all games.")
-        return games
-    return filtered
-
-
-def max_moves() -> int:
-    """
-    Return max moves (plies) the user wants to use, from MIN_PLIES to MAX_PLIES
-    """
-    choice = None
-    while choice is None or not MIN_PLIES <= choice <= MAX_PLIES:
-        try:
-            choice = int(input(f"Enter maximum number of opening moves from {MIN_PLIES}-{MAX_PLIES}: "))
-            if not MIN_PLIES <= choice <= MAX_PLIES:
-                print(f"Please enter a number between {MIN_PLIES} and {MAX_PLIES}.")
-        except ValueError:
-            print(f"Please enter a number between {MIN_PLIES} and {MAX_PLIES}.")
-            choice = None
-    return choice
-
-
-def run() -> None:
-    """Load everything, store the games, and hand over to the user."""
-    start()
-    plies = max_moves()
-    print("Loading openings...")
-    openings_database = load_openings(plies)
-    print("Finished loading openings")
-    source = select_source()
-    if isinstance(source, str):
-        explore(source, plies, openings_database)
-        return
-    games = choose_tournaments(source)
-    if not games:
-        print("No games were loaded, so there is nothing to explore.")
-        return
-    print(f"Loaded {len(games)} games.")
-    with tempfile.TemporaryDirectory(prefix="chessscout-", ignore_cleanup_errors=True) as folder:
-        print("Storing games...")
-        game_service.store_games(games, folder, plies)
-        print("Finished storing games.")
-        explore(folder, plies, openings_database)
-
-
-def explore(folder: str, plies: int, openings: dict[tuple[str, ...], str]) -> None:
-    """Explore the moves table in folder until the user leaves."""
-    with open_explorer(folder, plies, openings) as explorer:
-        traverser = Traverser(explorer, explorer.most_common_time_control())
-        traverser.output_help()
-        traverser.interactive()
 
 
 def _add_scoring_arguments(parser: argparse.ArgumentParser) -> None:
@@ -245,8 +85,8 @@ def _add_scouting_arguments(parser: argparse.ArgumentParser, whose: str) -> None
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """Return the command-line arguments. With no command, the explorer runs interactively."""
-    parser = argparse.ArgumentParser(prog="chessscout", description="Explore how chess openings are played.")
+    """Return the command-line arguments. With no command, print the help and leave."""
+    parser = argparse.ArgumentParser(prog="chessscout", description="Scout a Lichess player's openings.")
     commands = parser.add_subparsers(dest="command")
     build = commands.add_parser("build-table", help="Build the moves table from .pgn or .pgn.zst files.")
     build.set_defaults(run=build_table)
@@ -364,7 +204,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                      help="Validation positions to check on (default: 50,000)")
     fit.add_argument("--validate-every", type=int, default=250, help="Check after this many batches (default: 250)")
     fit.add_argument("--seed", type=int, default=0, help="Seed for drawing examples and starting weights (default: 0)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        parser.exit()
+    return args
 
 
 def train_net(args: argparse.Namespace) -> int:
@@ -843,7 +687,7 @@ def serve_api(args: argparse.Namespace) -> int:
         print('Serving needs the ml and web extras: pip install -e ".[ml,web]"', file=sys.stderr)
         return 1
     if not os.path.exists(args.network):
-        print(f"No network at {args.network}. Pass --network, or see README.md to train one.", file=sys.stderr)
+        print(f"No network at {args.network}. Pass --network, or run chessscout train --help to train one.", file=sys.stderr)
         return 1
     from chessscout.services.report_jobs import scouting_jobs
     jobs = scouting_jobs(args.network, args.max_games, engine_path=args.engine, use_engine=not args.no_engine)
@@ -852,20 +696,14 @@ def serve_api(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[list[str]] = None) -> None:
-    """Run the app. Ctrl-C or end of input at any prompt leaves quietly."""
+    """Run the command asked for, and exit with its status."""
     # Windows uses a legacy encoding when output is piped or redirected. It can't represent the
-    # characters that 'tree' draws, so printing them would crash. Lines go out as they're printed,
+    # characters some output uses, so printing them would crash. Lines go out as they're printed,
     # so a long run's progress shows even when it's written to a file.
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    command: Optional[Callable[[argparse.Namespace], int]] = getattr(args, "run", None)
-    if command is not None:
-        sys.exit(command(args))
-    try:
-        run()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    sys.exit(args.run(args))
 
 
 if __name__ == '__main__':

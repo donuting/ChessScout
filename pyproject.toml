@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "chessscout"
 version = "0.1.0"
-description = "Explore how chess openings are really played, position by position, from your own or Lichess games."
+description = "Scout a Lichess player's openings: what they'll likely play, and where they do badly."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
