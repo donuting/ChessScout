@@ -1,18 +1,18 @@
 # ChessScout
 
-Know a player's openings before the game starts. Enter a Lichess username and ChessScout shows what that player is likely to play, where they lose points, and why.
+Know a player's openings before the game starts. Enter a Lichess username and ChessScout shows what that player is likely to play and where they lose points.
 
 **Live site:** [chessscout.duckdns.org](https://chessscout.duckdns.org/): scout anyone on Lichess.
 
 **Static demo:** [donuting.github.io/ChessScout](https://donuting.github.io/ChessScout/): ready-made reports on a few strong players (always available).
 
-**Write-up:** [docs/writeup.md](docs/writeup.md) covers the problem, the method and the results. [docs/architecture.md](docs/architecture.md) covers the design.
+**Background:** [docs/writeup.md](docs/writeup.md) covers the problem, the method, and the results. [docs/architecture.md](docs/architecture.md) covers the design.
 
 | Home | Scouting report | Documentation |
 |---|---|---|
 | [![The Home page: a username box, and a board with Fins's likeliest first moves](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Fins's report as White: headline numbers, where their points go, the board and their likely moves](docs/screenshots/report.png)](docs/screenshots/report.png) | [![The Research page: the write-up with its contents and headline results](docs/screenshots/research.png)](docs/screenshots/research.png) |
 
-## Why
+## Background
 
 Preparing for an opponent means reading their games, and an active player has thousands of them. An opening explorer shows what someone has played. ChessScout predicts what they are likely to play next, even in positions they have rarely reached, and shows where they lose points.
 
