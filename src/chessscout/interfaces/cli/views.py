@@ -2,42 +2,16 @@
 The view layer: every piece of text the CLI shows is built here.
 
 All functions are pure. They take data and return a string, and never print, so they can be
-tested directly. The Traverser (the controller) decides what to show and prints the result.
+tested directly. The command (in app.py) decides what to show and prints the result.
 """
 from __future__ import annotations
 
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
-from chessscout.domain.game import Result
-from chessscout.services.explorer import MoveReport, PositionReport, TreeNode
 from chessscout.services.scouting import (LATER, MIDDLEGAME_PLIES, OPENING, ColourReport, Performance, PositionValue,
                                           ReportNode, ScoutingReport, Share, Spot)
 
-# Column widths
-PADDING_STATS = 12
-PADDING_RATES = 12
-PADDING_NEXT_MOVE = 12
-PADDING_NAME = 50
 PADDING_COMMAND = 25
-
-UNNAMED = "(None)"
-NOT_AN_OPENING = "Not an opening"
-SEEN_ABOVE = " (transposition, see above)"
-
-# (usage, description) for every command. Traverser.COMMANDS must be covered by this table;
-# tests/test_views.py checks that the two do not drift apart.
-HELP_ENTRIES: list[tuple[str, str]] = [
-    ("ls [asc|desc|played]", "List common moves from the current position. Optional filters based on playrate."),
-    ("cd (move)", "Move to the position after a specified move. Chain moves with '/', e.g. cd e4/e5"),
-    ("cd ..", "Move back to the previous position"),
-    ("cd ~", "Move back to the starting position"),
-    ("stats [tc]", "Display winrate and playrate for this position (alias: info)"),
-    ("help", "Display the help menu"),
-    ("settc (tc)", "Set the global time control"),
-    ("timecontrols", "Display the time controls available"),
-    ("tree [depth]", "Display the moves from here, optionally limited to depth levels"),
-    ("exit", "Leave the explorer (alias: quit)"),
-]
 
 
 def percentify(val: float, dp: int = 2) -> str:
@@ -48,118 +22,6 @@ def percentify(val: float, dp: int = 2) -> str:
     '73.21%'
     """
     return f"{round(val * 100, dp)}%"
-
-
-def format_path(path: Sequence[str]) -> str:
-    """
-    Return the moves as a filesystem-style path, as shown in the prompt.
-
-    >>> format_path([])
-    '/'
-    >>> format_path(['e4', 'e5'])
-    '/e4/e5'
-    """
-    return "/" + "/".join(path)
-
-
-def format_stats(report: PositionReport, tc: int) -> str:
-    """Return the statistics of a position for the given time control, as a printable block."""
-    outcomes = report.outcomes
-    lines = [
-        report.name if report.name else NOT_AN_OPENING,
-        f"Move sequence: {list(report.line)}",
-        f"Chosen Timecontrol: {tc}",
-    ]
-    if outcomes.games == 0:
-        lines.append(f"<NO DATA FOR TC {tc} SECONDS>")
-        return "\n".join(lines)
-
-    lines.append(f"{'GAME RESULT':>{PADDING_STATS}}{'PERCENT':>{PADDING_STATS}}")
-    for result in Result:
-        percent = percentify(outcomes.rate(result), 2)
-        lines.append(f"{result.value:>{PADDING_STATS}}{percent:>{PADDING_STATS}}")
-
-    lines.append(f"PLAYS: {outcomes.games}")
-    if report.playrate is not None:  # the starting position has no previous move to compare against
-        lines.append(f"Players played this {percentify(report.playrate, 2)} "
-                     f"of the time after the previous move.")
-    if report.incoming > 1:
-        lines.append(f"Transposition: {report.incoming} different moves lead here, "
-                     f"and these numbers combine them.")
-    return "\n".join(lines)
-
-
-def format_move_table(moves: Sequence[MoveReport]) -> str:
-    """Return a table with one row of statistics per move."""
-    if not moves:
-        return "There's no more moves to list..."
-
-    lines = [f"{'NEXT MOVE':<{PADDING_NEXT_MOVE}}"
-             f"{'PLAYRATE':<{PADDING_RATES}}"
-             f"{'WHITE WIN':<{PADDING_RATES}}"
-             f"{'BLACK WIN':<{PADDING_RATES}}"
-             f"{'DRAW':<{PADDING_RATES}}"
-             f"{'NAME':<{PADDING_NAME}}".rstrip()]
-    for report in moves:
-        outcomes = report.outcomes
-        row = (f"{report.move:<{PADDING_NEXT_MOVE}}"
-               f"{percentify(report.playrate, 2):<{PADDING_RATES}}"
-               f"{percentify(outcomes.rate(Result.WHITE), 2):<{PADDING_RATES}}"
-               f"{percentify(outcomes.rate(Result.BLACK), 2):<{PADDING_RATES}}"
-               f"{percentify(outcomes.rate(Result.DRAW), 2):<{PADDING_RATES}}"
-               f"{report.name if report.name else UNNAMED:<{PADDING_NAME}}")
-        lines.append(row.rstrip())
-    return "\n".join(lines)
-
-
-def format_tree(node: TreeNode) -> str:
-    """
-    Return the tree as an indented outline (its top position first, labelled with the move that
-    reached it, if any). Branches cut off by a depth limit are marked with "...", and positions
-    whose moves were already written out higher up are marked as transpositions.
-    """
-    lines: list[str] = []
-    _tree_lines(node, 0, lines)
-    return "\n".join(lines)
-
-
-def _tree_lines(node: TreeNode, depth: int, lines: list[str]) -> None:
-    """Append the lines for node and what follows it; depth is its indentation level."""
-    if node.move is None:
-        lines.append('(Root)')  # the starting position is not a move, so it is not drawn like one
-    else:
-        line = '    ' * depth + '╚══ ' + node.move
-        if node.name:
-            line += ' | ' + node.name
-        lines.append(line + (SEEN_ABOVE if node.seen_above else ''))
-    if node.cut:
-        lines.append('    ' * (depth + 1) + '...')
-    for child in node.children:
-        _tree_lines(child, depth + 1, lines)
-
-
-def format_help() -> str:
-    """Return the help menu."""
-    lines = ["Note: tc means time control (game duration in seconds). [] is optional parameter. () is required.",
-             "Commands:"]
-    for usage, description in HELP_ENTRIES:
-        lines.append(f"  {usage:<{PADDING_COMMAND}}- {description}")
-    return "\n".join(lines)
-
-
-def format_timecontrols(time_controls: Iterable[int]) -> str:
-    """
-    Return the list of available time controls.
-
-    >>> format_timecontrols([60, 180])
-    'Time controls available: 60 sec, 180 sec'
-    >>> format_timecontrols([])
-    'No time controls available.'
-    """
-    available = sorted(time_controls)
-    if not available:
-        return "No time controls available."
-    return "Time controls available: " + ", ".join(f"{tc} sec" for tc in available)
 
 
 def format_scores_table(title: str, rows: Mapping[str, Mapping[str, float]]) -> str:
